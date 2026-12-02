@@ -78,7 +78,8 @@ Recorded in `internal/oakestra/doc.go`; read it before touching the client. In s
 refresh shapes, `POST /api/application/` returns all applications and 409 means it exists, service
 creation answers 200 even when a service failed (`failed_services`), nodes come from each cluster's
 resource abstractor and not the system manager, deleting a missing service answers 500, direct
-constraints match cluster and node names, SLA `cmd` replaces ENTRYPOINT and CMD, a volume's
+constraints match cluster and node names, SLA `cmd` replaces ENTRYPOINT and CMD, SLA `code` goes
+to containerd unnormalized so images must carry their registry (`QualifyImage`), a volume's
 `config` reaches the CSI driver as VolumeContext, and the scheduler only places a service on a node
 that advertises every CSI driver its volumes name.
 

@@ -136,7 +136,7 @@ Errors use the OpenAI shape `{"error":{"message","type","param","code"}}`:
 |---|---|
 | Name | The value clients pass as `model`. Unique; `auto` is reserved. Also the name the engine serves. |
 | ModelPack reference | OCI reference of the model, passed to the CSI driver. |
-| Engine image | Container image of the engine. Empty means `OOA_DEFAULT_ENGINE_IMAGE` (vLLM). |
+| Engine image | Container image of the engine. Empty means `OOA_DEFAULT_ENGINE_IMAGE` (vLLM). A short Docker Hub name such as `vllm/vllm-openai` is sent to Oakestra as `docker.io/vllm/vllm-openai`, because the node engine's containerd does not add the registry itself. |
 | Extra engine arguments | One per line, appended to the engine command. |
 | Command override | Optional argv, one element per line, for engines other than vLLM. |
 | Memory, GPUs | Resources requested in the SLA. Memory is entered in GB or MB. |
@@ -191,7 +191,7 @@ All variables are optional except the service account. Durations use Go syntax (
 | `OOA_APP_NAME` | `openaiapi` | Name of the one Oakestra application that owns every engine service. `^[a-zA-Z0-9]{1,32}$`. |
 | `OOA_APP_NS` | `ooa` | Namespace of that application. Same pattern. |
 | `OOA_ENGINE_PORT_RANGE` | `18000-18999` | Host ports engines are published on, per node IP. |
-| `OOA_DEFAULT_ENGINE_IMAGE` | `vllm/vllm-openai:v0.29.0` | Prefilled engine image. Pinned because the default argv is written against that vLLM. |
+| `OOA_DEFAULT_ENGINE_IMAGE` | `docker.io/vllm/vllm-openai:v0.29.0` | Prefilled engine image. Pinned because the default argv is written against that vLLM. |
 | `OOA_MODEL_CSI_DRIVER` | `model.csi.modelpack.org` | CSI driver name. Must equal the name the driver reports on the nodes. |
 | `OOA_MODEL_CSI_REF_KEY` | `model.csi.modelpack.org/reference` | Volume attribute that carries the OCI reference. |
 | `OOA_MODEL_MOUNT_PATH` | `/model` | Where the model appears inside the engine. Absolute path. |
