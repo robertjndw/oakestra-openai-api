@@ -151,6 +151,16 @@ entirely, so an image alone is not enough for an engine whose server is not star
 Your command must serve the OpenAI API on `{port}`, answer `/health` and `/v1/models`, and require
 `{api_key}` as bearer token.
 
+**GPUs that share memory with the host.** vLLM claims `--gpu-memory-utilization` (default 0.9) of
+the device memory it sees. On a node whose GPU reports no VRAM of its own, such as an NVIDIA GB10
+(DGX Spark), that memory is the node's RAM, so the default would take nearly all of it, starve the
+OS and leave no room for a second engine. When a GPU model runs `vllm serve` on such a node and
+neither the command nor the extra arguments set the flag, the addon appends
+`--gpu-memory-utilization=<memory / node total memory>`, rounded up to whole percent and kept
+between 0.01 and 0.9. A 16 GB model on a 128 GB Spark gets 0.13. vLLM then uses what the SLA
+reserves, so set Memory to what the model needs for weights plus KV cache. Set the flag yourself to
+override it; nodes with dedicated VRAM keep vLLM's default.
+
 While a model has deployments only "eligible for auto" and labels can be edited. A model can be
 deleted once its deployments are removed.
 
