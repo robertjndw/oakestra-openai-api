@@ -137,6 +137,18 @@ The addon's Playground page lets admins chat with any ready model or `auto`. Req
 `/v1/chat/completions` but needs no API key. Each reply shows latency and token counts. "Copy"
 puts the conversation on the clipboard as a curl command for the public endpoint.
 
+### Usage
+
+The Usage page shows requests, tokens, error rate and average time to first token for the last 24
+hours, 7 days or 30 days, grouped by source (API keys or Playground), API key, model or node. Click a
+key in the table to filter the page to that key.
+
+The gateway records one row per request that named a known model (unknown models and malformed
+requests are not counted) and keeps them for 31 days. Token counts come from the engine's `usage`
+object. For streamed chat and text completions the gateway sets `stream_options.include_usage` and strips
+the extra usage chunk again unless the client asked for it. Requests a scheduler strategy sends to a
+decision model are not recorded.
+
 ## Models page
 
 | Field | Meaning |

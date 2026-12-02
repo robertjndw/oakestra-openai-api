@@ -12,6 +12,7 @@ import {
   key,
   model,
   node,
+  usageReport,
   userMe,
 } from '../../test/backend';
 import { readChatStream } from '../chat-stream';
@@ -23,6 +24,7 @@ import { OverviewPage } from './OverviewPage';
 import { PlacementPage } from './PlacementPage';
 import { PlaygroundPage } from './PlaygroundPage';
 import { SettingsPage } from './SettingsPage';
+import { UsagePage } from './UsagePage';
 
 const render = (ui: React.ReactElement, addonFetch: (r: Request) => Promise<Response>) =>
   renderInHost(ui, { addon: { addonId: ADDON_ID }, addonFetch });
@@ -528,5 +530,86 @@ describe('readChatStream', () => {
   it('throws an error event from the engine', async () => {
     const body = new Response('data: {"error":{"message":"out of memory"}}\n\n').body!;
     await expect(readChatStream(body).next()).rejects.toThrow('out of memory');
+  });
+});
+
+describe('UsagePage', () => {
+  it('shows totals, the chart and the groups, and regroups on request', async () => {
+    const backend = createBackend({
+      'GET /v1/keys': () => ({ keys: [key] }),
+      'GET /v1/usage': (call) => usageReport({ group_by: call.query.get('group_by') as 'api_key' }),
+    });
+    render(<UsagePage />, backend.addonFetch);
+
+    expect(await screen.findByText('12K')).toBeTruthy();
+    expect(screen.getByText('8.6K in / 3.4K out')).toBeTruthy();
+    expect(screen.getByText('5.0%')).toBeTruthy();
+    expect(screen.getByText('600 ms')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Tokens per interval over the last 24h/ })).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Usage by source' });
+    expect(within(table).getByText('editor')).toBeTruthy();
+    expect(within(table).getByText('1.25 s')).toBeTruthy();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: 'Last 7d' }));
+    await waitFor(() =>
+      expect(backend.calls.some((c) => c.path === '/v1/usage' && c.query.get('range') === '7d')).toBe(true),
+    );
+    await user.click(screen.getByRole('radio', { name: 'Requests' }));
+    expect(await screen.findByText('Requests over time')).toBeTruthy();
+  });
+
+  it('narrows to one key from the table', async () => {
+    const backend = createBackend({
+      'GET /v1/keys': () => ({ keys: [key] }),
+      'GET /v1/usage': () => usageReport(),
+    });
+    render(<UsagePage />, backend.addonFetch);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'editor' }));
+
+    await waitFor(() => {
+      const last = backend.calls.filter((c) => c.path === '/v1/usage').at(-1)!;
+      expect(last.query.get('api_key_id')).toBe('k1');
+      expect(last.query.get('group_by')).toBe('model');
+    });
+    expect(await screen.findByText('API key: editor')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Show every API key' }));
+    await waitFor(() => expect(screen.queryByText('API key: editor')).toBeNull());
+  });
+
+  it('explains an empty window', async () => {
+    const { addonFetch } = createBackend({
+      'GET /v1/keys': () => ({ keys: [] }),
+      'GET /v1/usage': () =>
+        usageReport({
+          series: [],
+          groups: [],
+          total: { requests: 0, prompt_tokens: 0, completion_tokens: 0, errors: 0, avg_ttft_ms: 0 },
+        }),
+    });
+    render(<UsagePage />, addonFetch);
+    expect(await screen.findByText('No requests yet')).toBeTruthy();
+  });
+});
+
+describe('OverviewPage traffic', () => {
+  it('summarizes the last 24 hours and links to Usage', async () => {
+    const { addonFetch } = createBackend({
+      'GET /v1/overview': () => ({
+        public_url: 'https://llm.example.com/',
+        version: '1.2.3',
+        oakestra: { reachable: true },
+        models: 1,
+        deployments: { total: 1, ready: 1 },
+        keys: 1,
+        scheduler: 'least-inflight',
+      }),
+      'GET /v1/usage': () => usageReport({ group_by: 'source' }),
+    });
+    render(<OverviewPage />, addonFetch);
+    expect(await screen.findByText('40 requests and 12K tokens in the last 24 hours.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /View usage/ }).getAttribute('href')).toMatch(/\/usage$/);
+    expect(await screen.findByRole('img', { name: /Requests per interval/ })).toBeTruthy();
   });
 });

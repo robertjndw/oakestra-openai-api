@@ -14,6 +14,7 @@ import (
 	"github.com/robertjndw/oakestra-openai-api/internal/auth"
 	"github.com/robertjndw/oakestra-openai-api/internal/config"
 	"github.com/robertjndw/oakestra-openai-api/internal/deploy"
+	"github.com/robertjndw/oakestra-openai-api/internal/gateway"
 	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
 	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
 	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
@@ -42,6 +43,7 @@ type env struct {
 	t       *testing.T
 	db      *store.DB
 	gw      *recordingGateway
+	usage   *gateway.UsageStore
 	handler http.Handler
 	token   string
 }
@@ -101,9 +103,9 @@ func newEnv(t *testing.T, user *auth.User) *env {
 		t.Fatal(err)
 	}
 
-	e := &env{t: t, db: db, gw: &recordingGateway{}}
+	e := &env{t: t, db: db, gw: &recordingGateway{}, usage: gateway.NewUsageStore(db, nil)}
 	opts := Options{
-		DB: db, Deploy: m, Keys: auth.NewKeys(db), Gateway: e.gw,
+		DB: db, Deploy: m, Keys: auth.NewKeys(db), Gateway: e.gw, Usage: e.usage,
 		Scheduler: SchedulerSetting{Strategy: scheduler.LeastInflight, Config: json.RawMessage("null")},
 		Chat: func(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteJSON(w, http.StatusOK, map[string]string{"answered_by": "chat"})

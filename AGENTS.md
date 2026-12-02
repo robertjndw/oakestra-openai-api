@@ -43,7 +43,7 @@ internal/httpx        JSON helpers, error envelope, middleware, Serve
 internal/oakestra     Oakestra client, SLA builder, oakestratest fake
 internal/deploy       owns tables models and deployments; lifecycle loop, port allocation
 internal/scheduler    Strategy, registry, least-inflight; stdlib only
-internal/gateway      /v1 proxy; endpoint table fed by SetEndpoints
+internal/gateway      owns table usage; /v1 proxy; endpoint table fed by SetEndpoints
 internal/auth         owns table api_keys; dashboard token introspection
 internal/api          admin REST handlers (/admin/v1)
 frontend/addon        UI addon

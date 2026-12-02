@@ -1,5 +1,11 @@
 import { addonQueryKey, useAddonApi, useNotify, type AddonApi } from '@oakestra/dashboard-sdk';
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { ADDON_ID } from 'virtual:oakestra-addon';
 
@@ -15,6 +21,8 @@ import type {
   NodesResponse,
   Overview,
   Settings,
+  UsageFilter,
+  UsageReport,
 } from './types';
 
 /** A failed backend call. `message` is the backend's own text and safe to show as it is. */
@@ -119,6 +127,11 @@ export function createClient(api: AddonApi) {
     saveSettings: (scheduler: Settings['scheduler']) =>
       request<Settings>(api, '/v1/settings', jsonBody('PUT', { scheduler })),
     chat: (body: ChatRequest, signal?: AbortSignal) => chat(api, body, signal),
+    usage: (filter: UsageFilter, signal?: AbortSignal) => {
+      const params = new URLSearchParams({ range: filter.range, group_by: filter.groupBy });
+      if (filter.apiKeyId) params.set('api_key_id', filter.apiKeyId);
+      return request<UsageReport>(api, `/v1/usage?${params}`, { signal });
+    },
   };
 }
 
@@ -196,6 +209,18 @@ export const useSettings = () => {
   return useQuery(
     queryOptions({ queryKey: key('settings'), queryFn: ({ signal }) => client.settings(signal) }),
   );
+};
+
+export const useUsage = (filter: UsageFilter) => {
+  const client = useClient();
+  return useQuery({
+    queryKey: key('usage', filter.range, filter.groupBy, filter.apiKeyId),
+    queryFn: ({ signal }) => client.usage(filter, signal),
+    // Switching range or grouping keeps the old chart up until the new one arrives, instead of
+    // collapsing the page into a skeleton and back.
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });
 };
 
 // A failed mutation is toasted by the shell's MutationCache with meta.errorMessage as the title.
