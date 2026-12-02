@@ -8,6 +8,7 @@ import { KeysPage } from './pages/KeysPage';
 import { ModelsPage } from './pages/ModelsPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PlacementPage } from './pages/PlacementPage';
+import { PlaygroundPage } from './pages/PlaygroundPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export default defineAddon({
@@ -19,6 +20,7 @@ export default defineAddon({
     { path: 'placement', crumb: 'Placement', fullWidth: true, Component: PlacementPage },
     // roles keep other users off these pages, including by a typed URL; the backend still
     // enforces admin on every call.
+    { path: 'playground', crumb: 'Playground', roles: ['Admin'], Component: PlaygroundPage },
     { path: 'keys', crumb: 'API keys', roles: ['Admin'], Component: KeysPage },
     { path: 'settings', crumb: 'Settings', roles: ['Admin'], Component: SettingsPage },
   ],
@@ -33,6 +35,7 @@ export default defineAddon({
           { id: 'overview', label: 'Overview', path: '' },
           { id: 'models', label: 'Models', path: 'models' },
           { id: 'placement', label: 'Placement', path: 'placement' },
+          { id: 'playground', label: 'Playground', path: 'playground', roles: ['Admin'] },
           { id: 'keys', label: 'API keys', path: 'keys', roles: ['Admin'] },
           { id: 'settings', label: 'Settings', path: 'settings', roles: ['Admin'] },
         ],

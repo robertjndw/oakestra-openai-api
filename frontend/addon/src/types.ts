@@ -109,3 +109,24 @@ export interface Settings {
 export interface ErrorBody {
   error?: { code?: string; message?: string };
 }
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+/** The subset of an OpenAI chat completion request the playground sends. */
+export interface ChatRequest {
+  model: string;
+  messages: ChatMessage[];
+  stream: boolean;
+  temperature?: number;
+  max_tokens?: number;
+  stream_options?: { include_usage: boolean };
+}
+
+export interface ChatUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}

@@ -35,6 +35,18 @@ func (g *Gateway) Handler() http.Handler {
 	return g.requireKey(mux)
 }
 
+// ServeChat handles a chat completion like POST /v1/chat/completions, minus
+// the API key check. The admin playground uses it after authenticating the
+// dashboard user itself.
+func (g *Gateway) ServeChat(w http.ResponseWriter, r *http.Request) {
+	r = r.Clone(r.Context())
+	r.URL.Path, r.URL.RawPath, r.URL.RawQuery = "/v1/chat/completions", "", ""
+	// Start from empty headers so the dashboard token and cookies never reach
+	// an engine.
+	r.Header = http.Header{}
+	g.serveProxy(w, r, "chat.completions")
+}
+
 func (g *Gateway) requireKey(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		scheme, secret, ok := strings.Cut(r.Header.Get("Authorization"), " ")

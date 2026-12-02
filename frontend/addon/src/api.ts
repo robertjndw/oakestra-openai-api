@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { ADDON_ID } from 'virtual:oakestra-addon';
 
 import type {
+  ChatRequest,
   CreatedKey,
   Deployment,
   ErrorBody,
@@ -29,6 +30,20 @@ export class BackendError extends Error {
   }
 }
 
+async function errorFrom(response: Response): Promise<BackendError> {
+  let body: ErrorBody = {};
+  try {
+    body = (await response.json()) as ErrorBody;
+  } catch {
+    // nginx answers 502 and 504 with HTML while the backend is down; the status says enough.
+  }
+  return new BackendError(
+    response.status,
+    body.error?.code ?? 'unknown',
+    body.error?.message || `The backend answered with HTTP ${response.status}.`,
+  );
+}
+
 async function request<T>(api: AddonApi, path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -39,21 +54,31 @@ async function request<T>(api: AddonApi, path: string, init: RequestInit = {}): 
     if (init.signal?.aborted) throw error;
     throw new BackendError(0, 'network', 'The OpenAI API backend is not reachable.');
   }
-  if (!response.ok) {
-    let body: ErrorBody = {};
-    try {
-      body = (await response.json()) as ErrorBody;
-    } catch {
-      // nginx answers 502 and 504 with HTML while the backend is down; the status says enough.
-    }
-    throw new BackendError(
-      response.status,
-      body.error?.code ?? 'unknown',
-      body.error?.message || `The backend answered with HTTP ${response.status}.`,
-    );
-  }
+  if (!response.ok) throw await errorFrom(response);
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/**
+ * Sends a playground chat completion and returns the raw response so the caller can read a
+ * streamed answer as it arrives. Gateway errors have `error.message` like the admin envelope, so
+ * errorFrom handles both.
+ */
+async function chat(api: AddonApi, body: ChatRequest, signal?: AbortSignal): Promise<Response> {
+  let response: Response;
+  try {
+    response = await api.fetch('/v1/playground/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new BackendError(0, 'network', 'The OpenAI API backend is not reachable.');
+  }
+  if (!response.ok) throw await errorFrom(response);
+  return response;
 }
 
 const jsonBody = (method: string, body: unknown): RequestInit => ({
@@ -93,6 +118,7 @@ export function createClient(api: AddonApi) {
     settings: (signal?: AbortSignal) => request<Settings>(api, '/v1/settings', { signal }),
     saveSettings: (scheduler: Settings['scheduler']) =>
       request<Settings>(api, '/v1/settings', jsonBody('PUT', { scheduler })),
+    chat: (body: ChatRequest, signal?: AbortSignal) => chat(api, body, signal),
   };
 }
 

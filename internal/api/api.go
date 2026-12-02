@@ -1,6 +1,7 @@
 // Package api serves the admin REST API under /admin/v1, which the addon UI
 // reaches through its nginx. Every route needs an authenticated dashboard
-// user; every mutation needs an admin.
+// user; every mutation needs an admin, and so does the playground, which
+// hands chat completions to the gateway without an API key.
 package api
 
 import (
@@ -37,6 +38,9 @@ type Options struct {
 	Keys   *auth.Keys
 	// Gateway gets the new strategy when the settings change.
 	Gateway StrategySetter
+	// Chat serves the playground's chat completions. Only admins reach it.
+	// If nil, the route is not registered.
+	Chat http.HandlerFunc
 	// SchedulerDeps is handed to every strategy built from the settings.
 	SchedulerDeps scheduler.Deps
 	// Scheduler is the setting currently in effect, as returned by
@@ -104,6 +108,12 @@ func (a *API) Handler() http.Handler {
 
 	read("GET "+Prefix+"/settings", a.getSettings)
 	write("PUT "+Prefix+"/settings", a.putSettings)
+
+	// Admin only even though nothing is written: it runs inference without an
+	// API key.
+	if a.opts.Chat != nil {
+		write("POST "+Prefix+"/playground/chat/completions", a.opts.Chat)
+	}
 
 	// The catch-all also takes requests whose path exists with another
 	// method; a JSON 404 is more useful to the UI than net/http's plain 405.

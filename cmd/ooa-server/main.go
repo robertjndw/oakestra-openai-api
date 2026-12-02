@@ -89,7 +89,7 @@ func run() error {
 		in = auth.NewIntrospector(cfg.AuthURL, nil)
 	}
 	admin := api.New(api.Options{
-		DB: db, Deploy: mgr, Keys: keys, Gateway: gw,
+		DB: db, Deploy: mgr, Keys: keys, Gateway: gw, Chat: gw.ServeChat,
 		SchedulerDeps: deps, Scheduler: setting,
 		AuthMode: cfg.AdminAuth, Introspector: in,
 		PublicURL: cfg.PublicURL, Version: version, Logger: logger,

@@ -14,12 +14,14 @@ import {
   node,
   userMe,
 } from '../../test/backend';
+import { readChatStream } from '../chat-stream';
 import { assign, capacity, dropBlocker, EMPTY_PLAN, prune, slotsOn } from '../placement-plan';
 import type { Deployment, Model } from '../types';
 import { KeysPage } from './KeysPage';
 import { ModelsPage } from './ModelsPage';
 import { OverviewPage } from './OverviewPage';
 import { PlacementPage } from './PlacementPage';
+import { PlaygroundPage } from './PlaygroundPage';
 import { SettingsPage } from './SettingsPage';
 
 const render = (ui: React.ReactElement, addonFetch: (r: Request) => Promise<Response>) =>
@@ -425,5 +427,106 @@ describe('SettingsPage', () => {
     expect(save.disabled).toBe(true);
     await userEvent.setup().click(screen.getByRole('radio', { name: 'least-loaded' }));
     expect(save.disabled).toBe(false);
+  });
+});
+
+const overviewBody = {
+  public_url: 'https://llm.example.com/',
+  version: '1.2.3',
+  oakestra: { reachable: true },
+  models: 1,
+  deployments: { total: 1, ready: 1 },
+  keys: 0,
+  scheduler: 'least-inflight',
+};
+
+const sse = (events: unknown[]) =>
+  new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') + 'data: [DONE]\n\n', {
+    headers: { 'Content-Type': 'text/event-stream' },
+  });
+
+describe('PlaygroundPage', () => {
+  const ready: Deployment = { ...deployment, state: 'ready', error: '' };
+
+  it('streams the reply and sends the whole conversation', async () => {
+    const { addonFetch, calls } = createBackend({
+      'GET /v1/overview': () => overviewBody,
+      'GET /v1/models': () => ({ models: [model] }),
+      'GET /v1/deployments': () => ({ deployments: [ready] }),
+      'POST /v1/playground/chat/completions': () =>
+        sse([
+          { model: 'qwen-7b', choices: [{ delta: { content: 'Hel' } }] },
+          { choices: [{ delta: { content: 'lo!' } }] },
+          { choices: [], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } },
+        ]),
+    });
+    render(<PlaygroundPage />, addonFetch);
+    const user = userEvent.setup();
+    const input = await screen.findByRole('textbox', { name: 'Message' });
+    await user.type(input, 'Hi{Enter}');
+    await waitFor(() => expect(screen.getByTestId('assistant-message').textContent).toBe('Hello!'));
+    expect(await screen.findByText(/2 tokens/)).toBeTruthy();
+    // The footer names the model that answered; the picker still says "auto".
+    expect(screen.getByText('qwen-7b')).toBeTruthy();
+
+    await user.type(input, 'Again{Enter}');
+    await waitFor(() => expect(screen.getAllByTestId('assistant-message')).toHaveLength(2));
+    const sent = calls.filter((c) => c.path === '/v1/playground/chat/completions').map((c) => c.body);
+    // "auto" is the default because the ready model is eligible for it.
+    expect(sent[1]).toMatchObject({
+      model: 'auto',
+      stream: true,
+      messages: [
+        { role: 'user', content: 'Hi' },
+        { role: 'assistant', content: 'Hello!' },
+        { role: 'user', content: 'Again' },
+      ],
+    });
+  });
+
+  it('shows a gateway error next to the message', async () => {
+    const { addonFetch } = createBackend({
+      'GET /v1/overview': () => overviewBody,
+      'GET /v1/models': () => ({ models: [model] }),
+      'GET /v1/deployments': () => ({ deployments: [ready] }),
+      'POST /v1/playground/chat/completions': () =>
+        new Response(JSON.stringify({ error: { message: 'no deployment is ready for model "auto"' } }), {
+          status: 503,
+        }),
+    });
+    render(<PlaygroundPage />, addonFetch);
+    await userEvent.setup().type(await screen.findByRole('textbox', { name: 'Message' }), 'Hi{Enter}');
+    expect((await screen.findByRole('alert')).textContent).toContain('no deployment is ready');
+  });
+
+  it('points to placement while no model is ready', async () => {
+    const { addonFetch } = createBackend({
+      'GET /v1/overview': () => overviewBody,
+      'GET /v1/models': () => ({ models: [model] }),
+      'GET /v1/deployments': () => ({ deployments: [deployment] }),
+    });
+    render(<PlaygroundPage />, addonFetch);
+    expect(await screen.findByText('No model is ready')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to placement' })).toBeTruthy();
+  });
+});
+
+describe('readChatStream', () => {
+  it('joins events split across reads and stops at [DONE]', async () => {
+    const parts = ['data: {"choices":[{"delta":{"content":"a"}}]}\n', '\ndata: {"choi', 'ces":[{"delta":{"content":"b"}}]}\n\n', 'data: [DONE]\n\n'];
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const p of parts) controller.enqueue(new TextEncoder().encode(p));
+        controller.close();
+      },
+    });
+    const out: string[] = [];
+    for await (const chunk of readChatStream(body)) if (chunk.content) out.push(chunk.content);
+    expect(out).toEqual(['a', 'b']);
+  });
+
+  it('throws an error event from the engine', async () => {
+    const body = new Response('data: {"error":{"message":"out of memory"}}\n\n').body!;
+    await expect(readChatStream(body).next()).rejects.toThrow('out of memory');
   });
 });

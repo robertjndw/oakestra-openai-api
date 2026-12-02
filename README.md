@@ -130,6 +130,13 @@ Errors use the OpenAI shape `{"error":{"message","type","param","code"}}`:
 | 503 | `no_deployment_available` | the model exists (or you asked for `auto`) but nothing is ready |
 | 502 | `upstream_unreachable` | every tried engine failed to connect |
 
+### Playground
+
+The addon's Playground page lets admins chat with any ready model or `auto`. Requests go to
+`POST /admin/v1/playground/chat/completions`, which uses the same gateway routing as
+`/v1/chat/completions` but needs no API key. Each reply shows latency and token counts. "Copy"
+puts the conversation on the clipboard as a curl command for the public endpoint.
+
 ## Models page
 
 | Field | Meaning |
