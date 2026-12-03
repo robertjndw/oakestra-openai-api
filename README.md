@@ -223,12 +223,12 @@ template whether the model thinks and how it calls tools. It shows those facts a
   `--reasoning-parser=deepseek_r1` for DeepSeek, and `--enable-auto-tool-choice` with
   `--tool-call-parser=hermes` (JSON tool calls) or `qwen3_coder` (Qwen's XML tool calls).
 
-A new model gets these values in every field the user has not edited, and the name from the
-repository. When you edit a model, or have changed a field yourself, "Use recommended" applies them. Below
-the resources the dialog says which nodes can run the model as entered: an active node with the
-ModelPack CSI driver, enough GPUs, and memory for it (90% of the VRAM on a GPU with its own, 90% of
-the RAM on a GPU that shares it). Only public models can be read; for a private one the dialog says
-so and the fields stay as they are.
+A new model gets these values in every field you have not edited, and its name from the
+repository. When you edit a model, or have changed a field yourself, "Use recommended" applies
+them. Below the resources the dialog lists the nodes that can run the model as entered: an active
+node with the ModelPack CSI driver, enough GPUs, and memory for it (90% of the VRAM on a GPU with
+its own, 90% of the RAM on a GPU that shares it). Only public models can be read; for a private one
+the dialog says so and leaves the fields alone.
 
 **GPUs that share memory with the host.** vLLM claims `--gpu-memory-utilization` (default 0.9) of
 the device memory it sees. On a node whose GPU reports no VRAM of its own, such as an NVIDIA GB10
