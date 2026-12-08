@@ -1781,6 +1781,20 @@ describe('UsagePage', () => {
     expect(await screen.findByText('Requests over time')).toBeTruthy();
   });
 
+  it('groups by type: chat or decisions', async () => {
+    const backend = createBackend({
+      'GET /v1/keys': () => ({ keys: [key] }),
+      'GET /v1/usage': (call) => usageReport({ group_by: call.query.get('group_by') as 'type' }),
+    });
+    renderInHost(<UsagePage />, {
+      addon: { addonId: ADDON_ID },
+      addonFetch: backend.addonFetch,
+      route: `/addons/${ADDON_ID}/usage?group_by=type`,
+    });
+    expect(await screen.findByRole('table', { name: 'Usage by type' })).toBeTruthy();
+    expect(backend.calls.find((c) => c.path === '/v1/usage')?.query.get('group_by')).toBe('type');
+  });
+
   it('narrows to one key from the table', async () => {
     const backend = createBackend({
       'GET /v1/keys': () => ({ keys: [key] }),

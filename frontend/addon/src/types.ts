@@ -346,7 +346,8 @@ export interface DecisionResponse {
 }
 
 export type UsageRange = '24h' | '7d' | '30d';
-export type UsageGroupBy = 'source' | 'api_key' | 'model' | 'node' | 'user';
+/** type groups by what the request needed: chat or decisions. */
+export type UsageGroupBy = 'source' | 'api_key' | 'model' | 'node' | 'user' | 'type';
 
 export interface UsageTotals {
   requests: number;
