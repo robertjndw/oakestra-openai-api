@@ -6,7 +6,7 @@ import {
   type StatusTone,
 } from '@oakestra/ui';
 
-import type { DeploymentState } from './types';
+import type { Deployment, DeploymentPhase, DeploymentState } from './types';
 
 /** One decimal below 10 GB, whole gigabytes above. */
 export function formatMb(mb: number): string {
@@ -30,13 +30,57 @@ const DEPLOYMENT_TONES: Record<DeploymentState, StatusTone> = {
 /** A state the lifecycle loop is still moving: the badge pulses and the list polls faster. */
 export const isTransient = (state: DeploymentState): boolean => DEPLOYMENT_TONES[state] === 'info';
 
-export function DeploymentStateBadge({ state }: { state: DeploymentState }) {
+export const PHASE_LABELS: Record<Exclude<DeploymentPhase, ''>, string> = {
+  creating: 'Creating service',
+  placing: 'Choosing node',
+  sending: 'Sending to node',
+  downloading: 'Downloading image and model',
+  loading: 'Loading model',
+  stopping: 'Stopping',
+};
+
+/** "45 s", "12 min", "2 h 5 min": coarse on purpose, a model download takes minutes. */
+export function formatElapsed(ms: number): string {
+  const seconds = Math.max(Math.floor(ms / 1000), 0);
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest === 0 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
+}
+
+/**
+ * The phase label while the loop is moving a deployment, else the state. The elapsed time is only
+ * worth showing while the badge is pulsing; a settled state would just keep counting.
+ */
+export function DeploymentStateBadge({
+  state,
+  phase = '',
+  phaseSince = 0,
+  now = Date.now(),
+}: {
+  state: DeploymentState;
+  phase?: DeploymentPhase;
+  phaseSince?: number;
+  now?: number;
+}) {
+  const transient = isTransient(state);
+  const label = phase ? PHASE_LABELS[phase] : state;
   return (
-    <StatusBadge tone={DEPLOYMENT_TONES[state]} pulse={isTransient(state)}>
-      {state}
+    <StatusBadge tone={DEPLOYMENT_TONES[state]} pulse={transient}>
+      {transient && phase && phaseSince > 0 ? `${label} · ${formatElapsed(now - phaseSince)}` : label}
     </StatusBadge>
   );
 }
+
+/** The badge for a deployment row, so every caller passes the phase along. */
+export const DeploymentBadge = ({ deployment }: { deployment: Deployment }) => (
+  <DeploymentStateBadge
+    state={deployment.state}
+    phase={deployment.phase}
+    phaseSince={deployment.phase_since}
+  />
+);
 
 /** What an OpenAI client takes as its base URL: the public URL plus the gateway's /v1 root. */
 export const baseUrl = (publicUrl: string): string => `${publicUrl.replace(/\/$/, '')}/v1`;

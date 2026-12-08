@@ -88,6 +88,27 @@ export interface Model {
   updated_at: number;
 }
 
+export type UseCase = 'chat' | 'reasoning' | 'tool_calls' | 'vision' | 'audio' | 'coding';
+
+/** A supported model from GET /catalog, ready to prefill the model dialog. */
+export interface CatalogModel {
+  name: string;
+  title: string;
+  summary: string;
+  reference: string;
+  use_cases: UseCase[];
+  params: string;
+  precision: string;
+  download_bytes: number;
+  /** 0 when unknown. */
+  max_context: number;
+  memory_mb: number;
+  vgpus: number;
+  engine_args: string[];
+  license: string;
+  source_url: string;
+}
+
 /** What a ModelPack artifact says about its model (POST /models/inspect). */
 export interface ModelInfo {
   /** Last path element of the reference. */
@@ -150,9 +171,23 @@ export interface Node {
   modelpack_csi: boolean;
 }
 
+/**
+ * A model of this reference was removed from the node while it was downloading. Oakestra cannot
+ * stop that download, so the backend refuses to place the reference there again until `until`.
+ */
+export interface Drain {
+  cluster: string;
+  node: string;
+  reference: string;
+  model_name: string;
+  /** Unix milliseconds. */
+  until: number;
+}
+
 export interface NodesResponse {
   nodes: Node[];
   warnings: string[];
+  drains: Drain[];
 }
 
 export type DeploymentState =
@@ -164,6 +199,16 @@ export type DeploymentState =
   | 'failed'
   | 'deleting';
 
+/** What a transient deployment is doing right now; empty once it is settled. */
+export type DeploymentPhase =
+  | ''
+  | 'creating'
+  | 'placing'
+  | 'sending'
+  | 'downloading'
+  | 'loading'
+  | 'stopping';
+
 export interface Deployment {
   id: string;
   model_id: string;
@@ -171,6 +216,9 @@ export interface Deployment {
   cluster: string;
   node: string;
   state: DeploymentState;
+  phase: DeploymentPhase;
+  /** Unix milliseconds the phase began; 0 when there is none. */
+  phase_since: number;
   error: string;
   created_at: number;
   updated_at: number;
@@ -198,7 +246,7 @@ export interface Settings {
 }
 
 export interface ErrorBody {
-  error?: { code?: string; message?: string };
+  error?: { code?: string; message?: string; details?: Record<string, unknown> };
 }
 
 export interface ChatMessage {

@@ -34,6 +34,12 @@
 // stream_options.include_usage asks for one) and POST /v1/embeddings. A port
 // that is already taken fails the instance, as a real container would.
 //
+// A new instance reports NODE_SCHEDULED and then INSTANTIATION for
+// -stage-delay each (3s by default) before its engine starts and it turns
+// RUNNING, so the UI shows the phases a real node goes through while it
+// pulls the image and downloads the model. -stage-delay=0 starts it within
+// the deploy request.
+//
 // Every flag can also be set through the environment as OOA_FAKEOAK_<FLAG>
 // with dashes turned into underscores (OOA_FAKEOAK_NODE_IP); flags win.
 //
