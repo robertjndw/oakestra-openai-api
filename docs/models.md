@@ -79,6 +79,9 @@ gateway proxies two routes:
 | `POST /v1/decisions` | 0.33 or newer | an `input` string plus `questions`, an array of named questions |
 
 Both are plain JSON without streaming. The default engine image is vLLM 0.34, which serves both.
+Only generative models (Qwen3, Gemma 4 and the like) answer `/v1/decisions`. Dedicated decision
+checkpoints such as Decision 3.0 or Clef only answer `/v1/systemone`; vLLM returns 501 for them on
+`/v1/decisions`.
 
 **Capabilities.** A model's "Serves" field (`capabilities` in the admin API) lists `chat` and/or
 `decisions`. The default is chat only, and it is locked while the model has deployments. Plain

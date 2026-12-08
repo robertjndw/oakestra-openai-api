@@ -73,8 +73,7 @@ describe('OverviewPage', () => {
     expect(await screen.findByText('https://llm.example.com/v1')).toBeTruthy();
     expect(screen.getByText('2 of 4')).toBeTruthy();
     expect(screen.getByText('least-loaded')).toBeTruthy();
-    expect(screen.getByText(/"model": "auto"/)).toBeTruthy();
-    expect(screen.getByText(/llm\.example\.com\/v1\/chat\/completions/)).toBeTruthy();
+    expect(screen.getByText(/llm\.example\.com\/v1\/chat\/completions/).textContent).toContain('"model": "auto"');
   });
 
   it('switches the snippet to the OpenAI SDKs', async () => {
@@ -97,7 +96,7 @@ describe('OverviewPage', () => {
     expect(screen.getByText(/baseURL: "https:\/\/llm\.example\.com\/v1"/)).toBeTruthy();
   });
 
-  it('has a decisions snippet against /v1/systemone', async () => {
+  it('shows both decision APIs in their own card', async () => {
     const { addonFetch } = createBackend({
       'GET /v1/overview': () => ({
         public_url: 'https://llm.example.com/',
@@ -110,9 +109,17 @@ describe('OverviewPage', () => {
       }),
     });
     render(<OverviewPage />, addonFetch);
-    await userEvent.setup().click(await screen.findByRole('tab', { name: 'Decisions' }));
-    expect(screen.getByText(/llm\.example\.com\/v1\/systemone/)).toBeTruthy();
-    expect(screen.getByText(/"questions"/)).toBeTruthy();
+    // Its own card with both decision APIs, not a tab next to the client tools.
+    expect(await screen.findByText(/llm\.example\.com\/v1\/systemone/)).toBeTruthy();
+    expect(screen.getByText(/"state"/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy SystemOne snippet' })).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'OpenAI Decisions' }));
+    expect(await screen.findByText(/llm\.example\.com\/v1\/decisions/)).toBeTruthy();
+    expect(screen.getByText(/"predicate"/)).toBeTruthy();
+    expect(screen.getByText(/d3 and Clef answer 501/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Open in Playground/ }).getAttribute('href')).toMatch(
+      /playground\?mode=decision$/,
+    );
   });
 
   it('points a new admin at the first missing step', async () => {
