@@ -146,6 +146,8 @@ type Endpoint struct {
 	ModelName    string
 	Auto         bool
 	Labels       map[string]string
+	// Capabilities are the model's, sorted.
+	Capabilities []string
 	Cluster      string
 	Node         string
 	// BaseURL is http://<node ip>:<host port>, without trailing slash.
@@ -197,6 +199,7 @@ func (m *Manager) endpoints(ctx context.Context) ([]Endpoint, error) {
 			ModelName:    r.ModelName,
 			Auto:         r.auto,
 			Labels:       r.labels,
+			Capabilities: r.capabilities,
 			Cluster:      r.Cluster,
 			Node:         r.Node,
 			BaseURL:      r.baseURL(),

@@ -26,7 +26,17 @@ const (
 	UseChat      = "chat"
 	UseReasoning = "reasoning"
 	UseToolCalls = "tool_calls"
+	UseDecisions = "decisions"
 )
+
+// Tasks of the model files and the capability (deploy.Capability*) each
+// becomes. A file without a task is a chat model; other tasks are skipped,
+// since the gateway has no route for them.
+var taskCapabilities = map[string]string{
+	"":         "chat",
+	"chat":     "chat",
+	"decision": "decisions",
+}
 
 // Entry is one model the Models page offers. Facts the registry could not
 // supply are zero; the UI hides them and lets its own inspection fill the
@@ -38,8 +48,11 @@ type Entry struct {
 	Summary   string   `json:"summary"`
 	Reference string   `json:"reference"`
 	UseCases  []string `json:"use_cases"`
-	Params    string   `json:"params"`
-	Precision string   `json:"precision"`
+	// Capabilities is what the model serves once added, as the models API
+	// takes it: ["chat"] or ["decisions"].
+	Capabilities []string `json:"capabilities"`
+	Params       string   `json:"params"`
+	Precision    string   `json:"precision"`
 	// DownloadBytes is the size of the weights, which the node needs as
 	// free disk for the CSI driver's copy.
 	DownloadBytes int64    `json:"download_bytes"`
@@ -207,7 +220,7 @@ func (c *Catalog) fetch(ctx context.Context) ([]Entry, error) {
 			c.opts.Logger.Warn("catalog: skipping unreadable model file", "file", it.Name, "err", err)
 			continue
 		}
-		if f.Task != "" && f.Task != UseChat {
+		if _, ok := taskCapabilities[f.Task]; !ok {
 			continue
 		}
 		files = append(files, f)
@@ -253,21 +266,26 @@ func (c *Catalog) enrich(ctx context.Context, files []file) []Entry {
 }
 
 func (c *Catalog) entry(f file) Entry {
+	capability := taskCapabilities[f.Task]
 	e := Entry{
-		Name:       f.Name,
-		Title:      f.Title,
-		Summary:    firstSentence(f.Description),
-		Reference:  fmt.Sprintf("ghcr.io/%s/models/%s:%s", strings.ToLower(c.owner), f.Name, f.Version),
-		UseCases:   []string{UseChat},
-		Params:     f.Metadata.ParamSize,
-		Precision:  f.Metadata.Precision,
-		EngineArgs: []string{},
-		License:    f.License,
+		Name:         f.Name,
+		Title:        f.Title,
+		Summary:      firstSentence(f.Description),
+		Reference:    fmt.Sprintf("ghcr.io/%s/models/%s:%s", strings.ToLower(c.owner), f.Name, f.Version),
+		UseCases:     []string{UseChat},
+		Capabilities: []string{capability},
+		Params:       f.Metadata.ParamSize,
+		Precision:    f.Metadata.Precision,
+		EngineArgs:   []string{},
+		License:      f.License,
+	}
+	if capability == "decisions" {
+		e.UseCases = []string{UseDecisions}
 	}
 	if e.Title == "" {
 		e.Title = f.Name
 	}
-	if f.Metadata.Reasoning {
+	if f.Metadata.Reasoning && e.chat() {
 		e.UseCases = append(e.UseCases, UseReasoning)
 	}
 	if f.Source.Repo != "" && (f.Source.Provider == "" || f.Source.Provider == "huggingface") {
@@ -292,6 +310,11 @@ func apply(e *Entry, f Facts) {
 	if f.EngineArgs != nil {
 		e.EngineArgs = slices.Clone(f.EngineArgs)
 	}
+	// A decision model's chat template may still mention thinking or tools
+	// (d3 is built on Qwen3.5), but it never chats, so neither applies.
+	if !e.chat() {
+		return
+	}
 	if f.Reasoning && !slices.Contains(e.UseCases, UseReasoning) {
 		e.UseCases = append(e.UseCases, UseReasoning)
 	}
@@ -299,6 +322,8 @@ func apply(e *Entry, f Facts) {
 		e.UseCases = append(e.UseCases, UseToolCalls)
 	}
 }
+
+func (e Entry) chat() bool { return slices.Contains(e.Capabilities, "chat") }
 
 // firstSentence keeps the card to one line: the repository's descriptions
 // go on about how the artifact was built, which a user picking a model

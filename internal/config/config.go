@@ -60,7 +60,7 @@ type Config struct {
 	EnginePortRange PortRange `env:"OOA_ENGINE_PORT_RANGE" envDefault:"18000-18999"`
 	// DefaultEngineImage is prefilled for new models. The tag is pinned
 	// because the default engine argv is written against that vLLM's flags.
-	DefaultEngineImage string `env:"OOA_DEFAULT_ENGINE_IMAGE" envDefault:"docker.io/vllm/vllm-openai:v0.31.0"`
+	DefaultEngineImage string `env:"OOA_DEFAULT_ENGINE_IMAGE" envDefault:"docker.io/vllm/vllm-openai:v0.34.0"`
 	// CatalogRepo is the GitHub repository (owner/name) the Models page
 	// lists ready-made models from; empty turns the catalog off.
 	CatalogRepo string `env:"OOA_CATALOG_REPO" envDefault:"robertjndw/oakestra-modelpack-models"`

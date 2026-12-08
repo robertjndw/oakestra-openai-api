@@ -101,7 +101,8 @@ func newCatalog(t *testing.T, g *fakeGitHub, enrich Enricher, now func() time.Ti
 func TestListParsesAndFilters(t *testing.T) {
 	g := &fakeGitHub{files: map[string]string{
 		"qwen-chat.yaml": chatYAML,
-		"decider.yaml":   "name: decider\nversion: v1\ntask: decision\n",
+		"decider.yaml":   "name: decider\nversion: v1\ntask: decision\nmetadata:\n  reasoning: true\n",
+		"embedder.yaml":  "name: embedder\nversion: v1\ntask: embedding\n",
 		"broken.yaml":    "name: [unclosed\n",
 		"README.md":      "not a model",
 	}}
@@ -110,19 +111,39 @@ func TestListParsesAndFilters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 {
-		t.Fatalf("entries = %+v, want only the chat model", got)
+	if len(got) != 2 {
+		t.Fatalf("entries = %+v, want the decision and the chat model", got)
 	}
-	e := got[0]
-	want := Entry{
+	decider := Entry{
+		Name: "decider", Title: "decider", Reference: "ghcr.io/acme/models/decider:v1",
+		UseCases: []string{UseDecisions}, Capabilities: []string{"decisions"}, EngineArgs: []string{},
+	}
+	chat := Entry{
 		Name: "qwen-chat", Title: "Qwen Chat (FP8)",
-		Summary:   "A dense 27B model with FP8 weights.",
-		Reference: "ghcr.io/acme/models/qwen-chat:v2",
-		UseCases:  []string{UseChat, UseReasoning}, Params: "27b", Precision: "fp8",
+		Summary:      "A dense 27B model with FP8 weights.",
+		Reference:    "ghcr.io/acme/models/qwen-chat:v2",
+		UseCases:     []string{UseChat, UseReasoning},
+		Capabilities: []string{"chat"}, Params: "27b", Precision: "fp8",
 		EngineArgs: []string{}, License: "apache-2.0", SourceURL: "https://huggingface.co/Qwen/Qwen-Chat",
 	}
-	if fmt.Sprint(e) != fmt.Sprint(want) {
-		t.Errorf("entry =\n%+v\nwant\n%+v", e, want)
+	for i, want := range []Entry{decider, chat} {
+		if fmt.Sprint(got[i]) != fmt.Sprint(want) {
+			t.Errorf("entry %d =\n%+v\nwant\n%+v", i, got[i], want)
+		}
+	}
+}
+
+func TestDecisionModelIgnoresChatFacts(t *testing.T) {
+	g := &fakeGitHub{files: map[string]string{"d3.yaml": "name: d3\nversion: v1\ntask: decision\n"}}
+	enrich := func(context.Context, string) (Facts, error) {
+		return Facts{MemoryMB: 20480, VGPUs: 1, Reasoning: true, ToolCalls: true}, nil
+	}
+	got, err := newCatalog(t, g, enrich, time.Now).List(t.Context())
+	if err != nil || len(got) != 1 {
+		t.Fatalf("List = %+v, %v", got, err)
+	}
+	if !slices.Equal(got[0].UseCases, []string{UseDecisions}) || got[0].MemoryMB != 20480 {
+		t.Errorf("entry = %+v, want decisions only, with the registry's sizing", got[0])
 	}
 }
 

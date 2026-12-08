@@ -113,7 +113,7 @@ func run() error {
 		models = cat
 	}
 	admin := api.New(api.Options{
-		DB: db, Deploy: mgr, Keys: keys, Access: access, Gateway: gw, Chat: gw.ServeChat, Usage: usage,
+		DB: db, Deploy: mgr, Keys: keys, Access: access, Gateway: gw, Playground: gw.ServePlayground, Usage: usage,
 		SchedulerDeps: deps, Scheduler: setting, Inspector: registry, Catalog: models,
 		AuthMode: cfg.AdminAuth, Introspector: in,
 		PublicURL: cfg.PublicURL, Version: version, Logger: logger,
@@ -209,6 +209,7 @@ func toGateway(eps []deploy.Endpoint) []gateway.Endpoint {
 			ModelName:    e.ModelName,
 			Auto:         e.Auto,
 			Labels:       e.Labels,
+			Capabilities: e.Capabilities,
 			Cluster:      e.Cluster,
 			Node:         e.Node,
 			BaseURL:      e.BaseURL,

@@ -7,8 +7,9 @@
 // Repository facts the client relies on:
 //   - Every model is one file models/<name>.yaml with name, version, title,
 //     description, license, an optional task and source.repo (a Hugging Face
-//     repository). Only task "chat" (or no task) is listed: the gateway
-//     serves chat completions, and decision models answer elsewhere.
+//     repository). Task "chat" (or none) becomes the chat capability and
+//     "decision" the decisions capability; any other task is skipped, since
+//     the gateway has no route for it.
 //   - CI pushes each file as ghcr.io/<owner>/models/<name>:<version>, where
 //     owner is the repository owner. A file merged before its build finished
 //     has no artifact yet; the Enricher reports that as not found and the

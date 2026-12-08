@@ -31,9 +31,7 @@ const USE_CASE_LABELS: Record<UseCase, string> = {
   chat: 'Chat',
   reasoning: 'Reasoning',
   tool_calls: 'Tool calls',
-  vision: 'Vision',
-  audio: 'Audio',
-  coding: 'Coding',
+  decisions: 'Decisions',
 };
 
 // The repo stores raw lowercase SPDX ids; only the common ones are worth restyling.
