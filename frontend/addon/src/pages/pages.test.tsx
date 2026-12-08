@@ -117,9 +117,11 @@ describe('OverviewPage', () => {
     expect(await screen.findByText(/llm\.example\.com\/v1\/decisions/)).toBeTruthy();
     expect(screen.getByText(/"predicate"/)).toBeTruthy();
     expect(screen.getByText(/d3 and Clef answer 501/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Open in Playground/ }).getAttribute('href')).toMatch(
-      /playground\?mode=decision$/,
-    );
+    // Try it opens the chat mode, the decisions card the decision mode.
+    const links = screen.getAllByRole('link', { name: /Open in Playground/ }).map((l) => l.getAttribute('href'));
+    expect(links).toHaveLength(2);
+    expect(links[0]).toMatch(/playground\?mode=chat$/);
+    expect(links[1]).toMatch(/playground\?mode=decision$/);
   });
 
   it('points a new admin at the first missing step', async () => {

@@ -24,6 +24,7 @@ import { Link } from 'react-router';
 import { useCanUse, useIsAdmin, useOverview, useUsage } from '../api';
 import { baseUrl, curlCommand, formatCount } from '../lib';
 import type { Overview } from '../types';
+import type { PlaygroundMode } from './playground/decision';
 
 // recharts stays out of the overview's first load; the card shows a skeleton until it arrives.
 const UsageChart = lazy(() =>
@@ -274,6 +275,17 @@ function TrafficCard() {
   );
 }
 
+function PlaygroundLink({ mode }: { mode: PlaygroundMode }) {
+  const path = useAddonPath();
+  return (
+    <Button asChild variant="ghost" size="sm">
+      <Link to={`${path('playground')}?mode=${mode}`}>
+        Open in Playground <ArrowRightIcon aria-hidden />
+      </Link>
+    </Button>
+  );
+}
+
 /** Unlinked cards (undefined) render as plain tiles, e.g. admin-only pages for other users. */
 const statLink = (to: string | undefined) => (to ? <Link to={to} /> : undefined);
 
@@ -376,6 +388,7 @@ export function OverviewPage() {
       <SectionCard
         title="Try it"
         description='Model "auto" lets the scheduler pick a ready model. Create a key on the API keys page.'
+        action={<PlaygroundLink mode="chat" />}
       >
         {data ? (
           <SnippetTabs publicUrl={data.public_url} snippets={SNIPPETS} />
@@ -389,13 +402,7 @@ export function OverviewPage() {
       <SectionCard
         title="Structured decisions"
         description="Ask typed questions about a text and get a probability for every option."
-        action={
-          <Button asChild variant="ghost" size="sm">
-            <Link to={`${path('playground')}?mode=decision`}>
-              Open in Playground <ArrowRightIcon aria-hidden />
-            </Link>
-          </Button>
-        }
+        action={<PlaygroundLink mode="decision" />}
       >
         {data ? (
           <SnippetTabs publicUrl={data.public_url} snippets={DECISION_SNIPPETS} />
