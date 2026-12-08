@@ -222,26 +222,14 @@ function ApplyBar({
       <p role="status" className="oai:sr-only">
         {summary}
       </p>
+      {/* At the top because the canvas keeps the wheel for panning, so the page cannot be
+          scrolled to reach a bar at the bottom of a board taller than the window. */}
       <div
         inert={!visible}
-        className={`oai:absolute oai:bottom-4 oai:left-1/2 oai:-translate-x-1/2 oai:transition-[opacity,translate] oai:duration-200 ${
-          visible ? 'oai:pointer-events-auto' : 'oai:pointer-events-none oai:translate-y-3 oai:opacity-0'
+        className={`oai:absolute oai:top-4 oai:left-1/2 oai:-translate-x-1/2 oai:transition-[opacity,translate] oai:duration-200 ${
+          visible ? 'oai:pointer-events-auto' : 'oai:pointer-events-none oai:-translate-y-3 oai:opacity-0'
         }`}
       >
-        {lingering.length > 0 ? (
-          <p
-            role="alert"
-            className={`${FLOATING} oai:mb-2 oai:flex oai:max-w-md oai:items-start oai:gap-2 oai:px-3 oai:py-2 oai:text-xs oai:text-muted-foreground`}
-          >
-            <TriangleAlertIcon aria-hidden className="oai:mt-0.5 oai:size-3.5 oai:shrink-0 oai:text-warning" />
-            <span>
-              {lingering.map((d) => d.model_name).join(', ')}{' '}
-              {lingering.length === 1 ? 'is' : 'are'} still downloading. The node keeps downloading
-              until it finishes or times out, and the model cannot be placed on that node again
-              until then.
-            </span>
-          </p>
-        ) : null}
         <div className={`${FLOATING} oai:flex oai:items-center oai:gap-3 oai:py-1.5 oai:pr-1.5 oai:pl-4`}>
           <span className="oai:text-sm oai:font-medium oai:whitespace-nowrap">Staged changes</span>
           <span className="oai:flex oai:items-center oai:gap-1">
@@ -263,6 +251,20 @@ function ApplyBar({
             </Button>
           </span>
         </div>
+        {lingering.length > 0 ? (
+          <p
+            role="alert"
+            className={`${FLOATING} oai:mt-2 oai:flex oai:max-w-md oai:items-start oai:gap-2 oai:px-3 oai:py-2 oai:text-xs oai:text-muted-foreground`}
+          >
+            <TriangleAlertIcon aria-hidden className="oai:mt-0.5 oai:size-3.5 oai:shrink-0 oai:text-warning" />
+            <span>
+              {lingering.map((d) => d.model_name).join(', ')}{' '}
+              {lingering.length === 1 ? 'is' : 'are'} still downloading. The node keeps downloading
+              until it finishes or times out, and the model cannot be placed on that node again
+              until then.
+            </span>
+          </p>
+        ) : null}
       </div>
     </>
   );
