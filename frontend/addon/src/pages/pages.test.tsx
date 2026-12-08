@@ -1,8 +1,8 @@
 import { renderInHost } from '@oakestra/dashboard-sdk/testing';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render as renderBare, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ADDON_ID } from 'virtual:oakestra-addon';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   adminMe,
@@ -18,7 +18,7 @@ import {
   userMe,
 } from '../../test/backend';
 import { readChatStream, splitThinking } from '../chat-stream';
-import { formatElapsed, PHASE_LABELS } from '../lib';
+import { DeploymentStateBadge, formatElapsed, PHASE_LABELS } from '../lib';
 import {
   assign,
   capacity,
@@ -809,6 +809,18 @@ describe('placement plan', () => {
     expect(formatElapsed(45_000)).toBe('45 s');
     expect(formatElapsed(12 * 60_000)).toBe('12 min');
     expect(formatElapsed(125 * 60_000)).toBe('2 h 5 min');
+  });
+
+  it('keeps counting the elapsed time while the polled data stays the same', () => {
+    vi.useFakeTimers();
+    try {
+      renderBare(<DeploymentStateBadge state="scheduling" phase="downloading" phaseSince={Date.now() - 5_000} />);
+      expect(screen.getByText('Downloading image and model · 5 s')).toBeTruthy();
+      act(() => vi.advanceTimersByTime(3_000));
+      expect(screen.getByText('Downloading image and model · 8 s')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps a deployment when its model is dropped back on the node', () => {

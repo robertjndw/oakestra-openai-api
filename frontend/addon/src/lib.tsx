@@ -6,6 +6,8 @@ import {
   type StatusTone,
 } from '@oakestra/ui';
 
+import { useEffect, useState } from 'react';
+
 import type { Deployment, DeploymentPhase, DeploymentState } from './types';
 
 /** One decimal below 10 GB, whole gigabytes above. */
@@ -50,6 +52,22 @@ export function formatElapsed(ms: number): string {
 }
 
 /**
+ * The current time, refreshed every second while `active`. The deployments query hands back the
+ * same data while a phase lasts, so the badge would not re-render, and its elapsed time would
+ * freeze, without a clock of its own.
+ */
+function useTicker(active: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+/**
  * The phase label while the loop is moving a deployment, else the state. The elapsed time is only
  * worth showing while the badge is pulsing; a settled state would just keep counting.
  */
@@ -57,7 +75,7 @@ export function DeploymentStateBadge({
   state,
   phase = '',
   phaseSince = 0,
-  now = Date.now(),
+  now,
 }: {
   state: DeploymentState;
   phase?: DeploymentPhase;
@@ -66,9 +84,11 @@ export function DeploymentStateBadge({
 }) {
   const transient = isTransient(state);
   const label = phase ? PHASE_LABELS[phase] : state;
+  const timed = transient && !!phase && phaseSince > 0;
+  const clock = useTicker(timed && now === undefined);
   return (
     <StatusBadge tone={DEPLOYMENT_TONES[state]} pulse={transient}>
-      {transient && phase && phaseSince > 0 ? `${label} · ${formatElapsed(now - phaseSince)}` : label}
+      {timed ? `${label} · ${formatElapsed((now ?? clock) - phaseSince)}` : label}
     </StatusBadge>
   );
 }
