@@ -91,8 +91,11 @@ the route, and `/v1/models` shows each model's `capabilities`.
 For a model that serves decisions, the addon appends `--logprobs-mode=raw_logprobs` when the engine
 runs `vllm serve` (the default command or an override that starts with it) and neither the command
 nor the extra arguments set `--logprobs-mode`. With any other command, pass the flag yourself.
-Ticking Decisions in the model dialog also adds `--enable-prefix-caching`, because questions about
-the same state share a long prefix.
+Do not add `--enable-prefix-caching`: vLLM already turns it on for generative models, and Decision
+3.0 is served as a pooling model that does not support it, so forcing it on can give wrong answers.
+
+Decision 3.0 and Clef build a fixed prompt and answer 400 to a top-level `instructions` field.
+Put the context in `state` or in each question's `instructions` instead.
 
 Usage and quotas count the response's `input_tokens` and `output_tokens` as prompt and completion
 tokens.

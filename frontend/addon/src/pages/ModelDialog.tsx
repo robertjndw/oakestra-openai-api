@@ -113,24 +113,15 @@ const CAPABILITIES: { value: Capability; label: string; description: string }[] 
   },
 ];
 
-/**
- * Added to the engine arguments when Decisions is ticked: every question of a decision request
- * repeats the same state, so the engine can reuse that prefix instead of computing it again.
- */
-const DECISION_ARGS = ['--enable-prefix-caching'];
-
 /** vLLM serves /v1/decisions from 0.33 (/v1/systemone from 0.32). */
 const DECISIONS_SINCE: [number, number] = [0, 33];
-
-const withDecisionArgs = (args: string[], capabilities: Capability[]): string[] =>
-  capabilities.includes('decisions') ? mergeArgs(args, DECISION_ARGS) : args;
 
 const fromCatalog = (entry: CatalogModel): FormState => ({
   ...fromModel(),
   name: entry.name,
   reference: entry.reference,
   capabilities: entry.capabilities,
-  engineArgs: withDecisionArgs(entry.engine_args, entry.capabilities).join('\n'),
+  engineArgs: entry.engine_args.join('\n'),
   ...memoryFields(entry.memory_mb),
   ...(entry.memory_mb > 0 ? { vgpus: String(entry.vgpus) } : {}),
 });
@@ -171,7 +162,7 @@ function prefill(
   if (!touched.has('memory')) Object.assign(next, memoryFields(rec.memory_mb));
   if (!touched.has('vgpus')) next.vgpus = String(rec.vgpus);
   if (!touched.has('engineArgs')) {
-    next.engineArgs = withDecisionArgs(rec.engine_args, form.capabilities).join('\n');
+    next.engineArgs = rec.engine_args.join('\n');
   }
   return next;
 }
@@ -320,12 +311,7 @@ export function ModelDialog({
       const capabilities = CAPABILITIES.map((c) => c.value).filter((c) =>
         c === capability ? on : current.capabilities.includes(c),
       );
-      // Merged rather than counted as an edit, so a later inspection still fills in the rest.
-      const engineArgs =
-        capability === 'decisions' && on
-          ? withDecisionArgs(splitLines(current.engineArgs), capabilities).join('\n')
-          : current.engineArgs;
-      return { ...current, capabilities, engineArgs };
+      return { ...current, capabilities };
     });
   }
 
@@ -711,7 +697,7 @@ function ServesField({
         {locked
           ? 'Locked while the model has deployments. Remove them on the Placement page to change it.'
           : decisions
-            ? 'vLLM is started with --logprobs-mode=raw_logprobs, which decisions need. Ticking Decisions also adds --enable-prefix-caching under Engine.'
+            ? 'vLLM is started with --logprobs-mode=raw_logprobs, which decisions need.'
             : 'A general model like Qwen3 serves both from one engine; a dedicated decision checkpoint only serves decisions.'}
       </FieldDescription>
       <FieldError className="oai:mt-2">{error}</FieldError>

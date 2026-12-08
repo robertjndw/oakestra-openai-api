@@ -370,9 +370,8 @@ describe('ModelsPage', () => {
     await user.click(chat);
     expect(screen.getByText(/--logprobs-mode=raw_logprobs/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Engine/ }));
-    expect((screen.getByLabelText('Extra engine arguments') as HTMLTextAreaElement).value).toBe(
-      '--enable-prefix-caching',
-    );
+    // vLLM already caches prefixes for generative models, and d3 cannot, so nothing is added.
+    expect((screen.getByLabelText('Extra engine arguments') as HTMLTextAreaElement).value).toBe('');
     await user.type(screen.getByLabelText('Engine image'), 'docker.io/vllm/vllm-openai:v0.31.0');
     expect(screen.getByText('This engine image is too old for decisions')).toBeTruthy();
 
@@ -383,7 +382,7 @@ describe('ModelsPage', () => {
     await waitFor(() => expect(backend.calls.some((c) => c.method === 'POST')).toBe(true));
     expect(backend.calls.find((c) => c.method === 'POST')?.body).toMatchObject({
       capabilities: ['decisions'],
-      engine_args: ['--enable-prefix-caching'],
+      engine_args: [],
     });
   });
 
@@ -611,9 +610,8 @@ describe('model catalog', () => {
     await user.click(screen.getByRole('button', { name: 'Add vLLM-SR d3-mini' }));
     expect((await screen.findByRole('checkbox', { name: 'Decisions' })).getAttribute('aria-checked')).toBe('true');
     expect((await screen.findByRole('checkbox', { name: 'Chat' })).getAttribute('aria-checked')).toBe('false');
-    expect((screen.getByLabelText('Extra engine arguments') as HTMLTextAreaElement).value).toBe(
-      '--enable-prefix-caching',
-    );
+    await user.click(screen.getByRole('button', { name: /Engine/ }));
+    expect((screen.getByLabelText('Extra engine arguments') as HTMLTextAreaElement).value).toBe('');
   });
 
   it('marks a reference that is already a model as added', async () => {
@@ -1589,7 +1587,6 @@ describe('PlaygroundPage', () => {
         body: expect.any(String) as string,
         customer_tier: 'enterprise',
       },
-      instructions: 'You triage incoming support tickets for a SaaS product.',
       questions: {
         team: {
           type: 'choice',
