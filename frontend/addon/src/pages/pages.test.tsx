@@ -791,12 +791,17 @@ describe('PlacementPage', () => {
     error: '',
   };
 
-  it('shows the phase and its elapsed time instead of the bare state', async () => {
+  it('shows the phase in one word with its elapsed time, and the full phase on hover', async () => {
     const { addonFetch } = createBackend(routes([downloading]));
     render(<PlacementPage />, addonFetch);
     const first = within(await screen.findByTestId('node-worker-1'));
-    expect(await first.findByText(/Downloading image and model · 12 min/)).toBeTruthy();
+    const badge = await first.findByRole('button', { name: /^Downloading · 12 min$/ });
     expect(first.queryByText('scheduling')).toBeNull();
+    // The model name and the remove button stay in the slot next to the badge.
+    expect(first.getByText(model.name)).toBeTruthy();
+    expect(first.getByRole('button', { name: `Take ${model.name} off this node` })).toBeTruthy();
+    await userEvent.setup().hover(badge);
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Downloading image and model');
   });
 
   it('shows a transient problem behind the phase badge', async () => {
@@ -804,8 +809,10 @@ describe('PlacementPage', () => {
     render(<PlacementPage />, addonFetch);
     const first = within(await screen.findByTestId('node-worker-1'));
     const user = userEvent.setup();
-    await user.hover(await first.findByRole('button', { name: /Downloading image and model/ }));
-    expect((await screen.findByRole('tooltip')).textContent).toContain('node unreachable, retrying');
+    await user.hover(await first.findByRole('button', { name: /^Downloading/ }));
+    expect((await screen.findByRole('tooltip')).textContent).toContain(
+      'Downloading image and model: node unreachable, retrying',
+    );
   });
 
   it('gives a stopping deployment no remove or move controls', async () => {

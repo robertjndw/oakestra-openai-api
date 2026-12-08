@@ -41,6 +41,16 @@ export const PHASE_LABELS: Record<Exclude<DeploymentPhase, ''>, string> = {
   stopping: 'Stopping',
 };
 
+/** One word each, for badges in a fixed-width slot; PHASE_LABELS goes in their tooltip. */
+export const SHORT_PHASE_LABELS: Record<Exclude<DeploymentPhase, ''>, string> = {
+  creating: 'Creating',
+  placing: 'Placing',
+  sending: 'Sending',
+  downloading: 'Downloading',
+  loading: 'Loading',
+  stopping: 'Stopping',
+};
+
 /** "45 s", "12 min", "2 h 5 min": coarse on purpose, a model download takes minutes. */
 export function formatElapsed(ms: number): string {
   const seconds = Math.max(Math.floor(ms / 1000), 0);
@@ -76,14 +86,17 @@ export function DeploymentStateBadge({
   phase = '',
   phaseSince = 0,
   now,
+  short = false,
 }: {
   state: DeploymentState;
   phase?: DeploymentPhase;
   phaseSince?: number;
   now?: number;
+  /** One-word phase labels (SHORT_PHASE_LABELS). */
+  short?: boolean;
 }) {
   const transient = isTransient(state);
-  const label = phase ? PHASE_LABELS[phase] : state;
+  const label = phase ? (short ? SHORT_PHASE_LABELS : PHASE_LABELS)[phase] : state;
   const timed = transient && !!phase && phaseSince > 0;
   const clock = useTicker(timed && now === undefined);
   return (
@@ -94,11 +107,12 @@ export function DeploymentStateBadge({
 }
 
 /** The badge for a deployment row, so every caller passes the phase along. */
-export const DeploymentBadge = ({ deployment }: { deployment: Deployment }) => (
+export const DeploymentBadge = ({ deployment, short }: { deployment: Deployment; short?: boolean }) => (
   <DeploymentStateBadge
     state={deployment.state}
     phase={deployment.phase}
     phaseSince={deployment.phase_since}
+    short={short}
   />
 );
 

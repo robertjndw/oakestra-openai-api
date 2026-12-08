@@ -28,7 +28,7 @@ import {
 import { createContext, useContext, useState, type DragEvent } from 'react';
 
 import { useRetryDeployment } from '../api';
-import { DeploymentBadge, formatMb } from '../lib';
+import { DeploymentBadge, formatMb, PHASE_LABELS } from '../lib';
 import {
   capacity,
   dropBlocker,
@@ -193,6 +193,35 @@ export function DiffBadge({
   );
 }
 
+/**
+ * A slot is narrow, so the badge says the phase in one word and the tooltip carries the full
+ * phase and any error. It may shrink and clip, so a long label never pushes the slot's buttons
+ * out of the card.
+ */
+function DeployedBadge({ deployment }: { deployment: Deployment }) {
+  const badge = (
+    <span className="oai:flex oai:min-w-0 oai:overflow-hidden">
+      <DeploymentBadge deployment={deployment} short />
+    </span>
+  );
+  const hint = [deployment.phase ? PHASE_LABELS[deployment.phase] : '', deployment.error]
+    .filter(Boolean)
+    .join(': ');
+  if (!hint) return badge;
+  // A title attribute never reaches keyboard and touch users, so the hint gets a focusable
+  // trigger. Transient states can carry an error too (a problem the loop is retrying).
+  return (
+    <Hint label={hint}>
+      <button
+        type="button"
+        className="oai:flex oai:min-w-0 oai:cursor-help oai:rounded-sm oai:outline-none oai:focus-visible:ring-2 oai:focus-visible:ring-ring"
+      >
+        {badge}
+      </button>
+    </Hint>
+  );
+}
+
 function SlotChip({ node, slot }: { node: Node; slot: Slot }) {
   const board = useBoard();
   const retry = useRetryDeployment();
@@ -224,8 +253,9 @@ function SlotChip({ node, slot }: { node: Node; slot: Slot }) {
       {...dragProps(movable, name, () => board.onDragSlot(node, slot), board.onDragEnd)}
     >
       <Swatch modelId={slot.model?.id} className={`oai:size-2.5 ${removing ? 'oai:opacity-50' : ''}`} />
+      {/* min-w-16 keeps the name readable when a badge is long; the badge gives way instead. */}
       <span
-        className={`oai:min-w-0 oai:flex-1 oai:truncate oai:text-sm oai:font-medium ${
+        className={`oai:min-w-16 oai:flex-1 oai:truncate oai:text-sm oai:font-medium ${
           removing ? 'oai:text-muted-foreground oai:line-through' : ''
         }`}
       >
@@ -240,17 +270,7 @@ function SlotChip({ node, slot }: { node: Node; slot: Slot }) {
           {slot.kind === 'added' ? 'new' : 'to remove'}
         </DiffBadge>
       ) : deployed ? (
-        deployed.error ? (
-          // A title attribute never reaches keyboard and touch users, so the error gets a
-          // focusable trigger. Transient states carry one too (a problem the loop is retrying).
-          <Hint label={deployed.error}>
-            <button type="button" className="oai:shrink-0 oai:cursor-help oai:rounded-sm oai:outline-none oai:focus-visible:ring-2 oai:focus-visible:ring-ring">
-              <DeploymentBadge deployment={deployed} />
-            </button>
-          </Hint>
-        ) : (
-          <DeploymentBadge deployment={deployed} />
-        )
+        <DeployedBadge deployment={deployed} />
       ) : null}
       {board.admin && !stopping ? (
         <span className="oai:flex oai:shrink-0 oai:items-center">
