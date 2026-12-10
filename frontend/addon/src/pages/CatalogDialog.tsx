@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -109,7 +110,7 @@ function CatalogCard({
               href={entry.source_url}
               target="_blank"
               rel="noreferrer"
-              className="oai:inline-flex oai:items-center oai:gap-1 oai:underline-offset-2 hover:oai:underline"
+              className="oai:inline-flex oai:items-center oai:gap-1 oai:underline-offset-2 oai:hover:underline"
             >
               Source <ExternalLinkIcon aria-hidden className="oai:size-3" />
             </a>
@@ -148,15 +149,15 @@ export function CatalogDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="oai:flex oai:max-h-[90vh] oai:flex-col oai:gap-0 oai:p-0 oai:sm:max-w-3xl">
-        <DialogHeader className="oai:border-b oai:px-6 oai:pt-5 oai:pb-4">
+      <DialogContent size="xl">
+        <DialogHeader>
           <DialogTitle>Add model</DialogTitle>
           <DialogDescription>
             Pick a supported model to start from, or add your own ModelPack reference. You can
             still change everything before it is created.
           </DialogDescription>
         </DialogHeader>
-        <div className="oai:min-h-0 oai:flex-1 oai:space-y-4 oai:overflow-y-auto oai:px-6 oai:py-5">
+        <DialogBody className="oai:space-y-4">
           <div className="oai:flex oai:items-center oai:justify-between oai:gap-4 oai:rounded-lg oai:border oai:border-dashed oai:p-4">
             <div>
               <h3 className="oai:font-semibold">Add your own</h3>
@@ -191,7 +192,7 @@ export function CatalogDialog({
               ))}
             </ul>
           )}
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

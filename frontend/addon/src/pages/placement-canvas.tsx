@@ -85,7 +85,7 @@ export function Swatch({ modelId, className = 'oai:size-2.5' }: { modelId?: stri
   return (
     <span
       aria-hidden
-      className={`oai:shrink-0 oai:rounded-[3px] ${modelId ? '' : 'oai:bg-muted-foreground/40'} ${className}`}
+      className={`oai:shrink-0 oai:rounded-sm ${modelId ? '' : 'oai:bg-muted-foreground/40'} ${className}`}
       style={modelId ? { backgroundColor: modelColor(modelId) } : undefined}
     />
   );
@@ -398,14 +398,14 @@ export function WorkerCard({ node }: { node: Node }) {
     ? `oai:bg-muted/40 ${dragging ? 'oai:opacity-60' : ''}`
     : accepts
       ? target.over
-        ? 'oai:border-primary oai:bg-card oai:shadow-lg oai:ring-4 oai:ring-primary/15'
-        : 'oai:border-primary/50 oai:bg-card oai:shadow-sm'
-      : 'oai:bg-card oai:shadow-sm';
+        ? 'oai:border-primary oai:bg-card oai:shadow-xs oai:ring-2 oai:ring-primary/30'
+        : 'oai:border-primary/50 oai:bg-card oai:shadow-xs'
+      : 'oai:bg-card oai:shadow-xs';
 
   return (
     <div
       data-testid={`node-${node.name}`}
-      className={`oai:relative oai:flex oai:h-full oai:flex-col oai:gap-3 oai:rounded-xl oai:border oai:p-3 oai:transition-[box-shadow,border-color,opacity] ${frame}`}
+      className={`oai:relative oai:flex oai:h-full oai:flex-col oai:gap-3 oai:rounded-lg oai:border oai:p-3 oai:transition-[box-shadow,border-color,opacity] ${frame}`}
       {...target.handlers}
     >
       <div className="oai:flex oai:h-9 oai:items-center oai:gap-2.5">
@@ -500,7 +500,7 @@ export function ClusterFrame({ name, workers }: { name: string; workers: number 
       aria-label={`Cluster ${name}`}
       // Empty space inside a frame pans the canvas like the background does.
       data-canvas-surface
-      className="oai:h-full oai:rounded-2xl oai:border oai:bg-background/70 oai:px-5 oai:pt-4 oai:shadow-xs"
+      className="oai:h-full oai:rounded-lg oai:border oai:bg-background/70 oai:px-5 oai:pt-4"
     >
       {/* Click-through, so grabbing the title pans like the rest of the frame. */}
       <header className="oai:pointer-events-none oai:flex oai:h-6 oai:items-center oai:justify-between oai:gap-2">
@@ -758,7 +758,7 @@ export function GatewayCard({ endpoint, live, planned }: { endpoint: string; liv
     <section
       aria-label="API gateway"
       data-testid="gateway"
-      className="oai:flex oai:h-full oai:flex-col oai:overflow-hidden oai:rounded-xl oai:border oai:bg-card oai:shadow-md"
+      className="oai:flex oai:h-full oai:flex-col oai:overflow-hidden oai:rounded-lg oai:border oai:bg-card oai:shadow-xs"
     >
       <div className="oai:flex oai:flex-1 oai:items-center oai:gap-3 oai:px-3">
         <span
@@ -769,7 +769,7 @@ export function GatewayCard({ endpoint, live, planned }: { endpoint: string; liv
         </span>
         <div className="oai:min-w-0 oai:flex-1">
           <h2 className="oai:truncate oai:text-sm oai:leading-5 oai:font-semibold">OpenAI API</h2>
-          <p className="oai:truncate oai:font-mono oai:text-[11px] oai:leading-4 oai:text-muted-foreground" title={endpoint}>
+          <p className="oai:truncate oai:font-mono oai:text-xs oai:text-muted-foreground" title={endpoint}>
             {endpoint}
           </p>
         </div>
@@ -777,7 +777,7 @@ export function GatewayCard({ endpoint, live, planned }: { endpoint: string; liv
           {live === 0 ? 'no routes' : plural(live, 'route')}
         </StatusBadge>
       </div>
-      <div className="oai:flex oai:h-8 oai:items-center oai:justify-center oai:gap-4 oai:border-t oai:bg-muted/40 oai:px-3 oai:text-[11px] oai:text-muted-foreground">
+      <div className="oai:flex oai:h-8 oai:items-center oai:justify-center oai:gap-4 oai:border-t oai:bg-muted/40 oai:px-3 oai:text-xs oai:text-muted-foreground">
         <span className="oai:flex oai:items-center oai:gap-1.5">
           <LineSample live />
           Serving

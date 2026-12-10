@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 
 import { formatTokensInput, groupTokens, parseTokens } from '../tokens';
 
-const SEPARATOR = /[,\s  _']/;
+const SEPARATOR = /[,\s\u00a0\u202f_']/;
 
 /** How many characters that are not separators come before `index`. */
 const significantBefore = (text: string, index: number) =>
@@ -25,7 +25,7 @@ type TokenInputProps = Omit<
 > & {
   value: string;
   onValueChange: (value: string) => void;
-  ref?: React.RefObject<HTMLInputElement | null>;
+  ref?: React.Ref<HTMLInputElement>;
 };
 
 /**
@@ -40,8 +40,7 @@ export function TokenInput({
   ref: outerRef,
   ...props
 }: TokenInputProps) {
-  const ownRef = useRef<HTMLInputElement>(null);
-  const ref = outerRef ?? ownRef;
+  const ref = useRef<HTMLInputElement>(null);
   // Inserting a separator would otherwise throw the caret to the end of the field.
   const caret = useRef<number | null>(null);
 
@@ -56,7 +55,11 @@ export function TokenInput({
 
   return (
     <Input
-      ref={ref}
+      ref={(node) => {
+        ref.current = node;
+        if (typeof outerRef === 'function') outerRef(node);
+        else if (outerRef) outerRef.current = node;
+      }}
       type="text"
       autoComplete="off"
       spellCheck={false}

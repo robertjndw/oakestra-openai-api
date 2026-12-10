@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { Button, Input, Textarea, cn } from '@oakestra/ui';
 import { cva, type VariantProps } from 'class-variance-authority';
 
@@ -50,6 +50,9 @@ function InputGroupAddon({
   ...props
 }: React.ComponentProps<'div'> & VariantProps<typeof inputGroupAddonVariants>) {
   return (
+    // A pointer convenience from the shadcn source: clicking beside the controls focuses the
+    // input, which keyboard users reach with Tab anyway.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <div
       role="group"
       data-slot="input-group-addon"

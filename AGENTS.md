@@ -14,22 +14,33 @@ make fmt        # gofmt + goimports
 make test       # go test -shuffle=on ./...
 make build      # every cmd/* into bin/
 make vuln       # govulncheck
-make up / down  # compose demo stack (needs ../dashboard-v2 running via compose.dev.yml)
+make up / down  # compose demo stack (needs ../dashboard-v2 running via compose.dev.yml and
+                # NODE_AUTH_TOKEN set for the UI build)
 make smoke      # deploy/smoke.sh against the running demo stack
 ```
 
-Frontend, in `frontend/addon` (needs the `../dashboard-v2` checkout at the commit in
-`DASHBOARD_REF`, with `pnpm install` run there):
+Frontend, in `frontend/addon`. `@oakestra/dashboard-sdk`, `@oakestra/ui` and
+`@oakestra/eslint-config` come from GitHub Packages, which needs a `read:packages` token in your
+user npm config (`//npm.pkg.github.com/:_authToken=...`; pnpm ignores credentials in the repo's
+`.npmrc`):
 
 ```sh
-pnpm install && pnpm typecheck && pnpm test && pnpm build
+pnpm install && pnpm typecheck && pnpm lint && pnpm test && pnpm build
 ```
+
+`pnpm build` must finish without `oakestra-addon:classes` warnings. The UI is written against the
+dashboard's addon guides (`docs/addons/` in dashboard-v2): pages are `Page` + `QueryState`,
+collections `DataList`, settings one `SettingsForm` with "Save changes", dialogs `FormDialog`,
+data through `useAddonClient`/`useAddonMutation` in `src/api.ts` (no raw `fetch`), tests with
+`renderInHost` and `createFakeBackend` from `@oakestra/dashboard-sdk/testing`. Every class starts
+with the `oai:` prefix, variants after it (`oai:md:flex`).
 
 Tools (golangci-lint, govulncheck) are pinned in `tools/go.mod` and run via
 `go tool -modfile=tools/go.mod`; never add them to the root `go.mod`.
 
-Demo: in `../dashboard-v2` run `docker compose -f compose.dev.yml up -d --build`, then here
-`docker compose up -d --build`. Dashboard at http://localhost:8080 (Admin / Admin), public API at
+Demo: in `../dashboard-v2` run `docker compose -f compose.dev.yml up -d --build` (at the commit in
+`DASHBOARD_REF`, which CI's smoke job uses), then here
+`NODE_AUTH_TOKEN=$(gh auth token) docker compose up -d --build`. Dashboard at http://localhost:8080 (Admin / Admin), public API at
 :8095. The fake Oakestra has simulated nodes and engines that echo canned text.
 
 ## Layout and ownership

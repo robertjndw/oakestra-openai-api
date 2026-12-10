@@ -42,9 +42,10 @@ The demo runs against a fake Oakestra (`ooa-fakeoak`) with three simulated nodes
 without the modelpack CSI driver, and fake engines that echo canned text. Nothing real is deployed
 and no model is downloaded.
 
-Prerequisites: Docker with Compose, and a checkout of
-[dashboard-v2](https://github.com/oakestra/dashboard-v2) as a sibling directory
-`../dashboard-v2` (or set `DASHBOARD_DIR` to its path).
+Prerequisites: Docker with Compose, a checkout of
+[dashboard-v2](https://github.com/oakestra/dashboard-v2) for its dev stack, and a GitHub token
+with `read:packages` (the UI build installs `@oakestra/*` from GitHub Packages; `gh auth token`
+works).
 
 ```sh
 # 1. The dashboard with its mock system manager and mock addons manager
@@ -53,7 +54,7 @@ docker compose -f compose.dev.yml up -d --build
 
 # 2. This addon: fake Oakestra, backend, UI container, and a one-shot that registers the addon
 cd ../oakestra-openai-api
-docker compose up -d --build
+NODE_AUTH_TOKEN=$(gh auth token) docker compose up -d --build
 ```
 
 Then open <http://localhost:8080> and log in as `Admin` with the password `Admin` (the dashboard
@@ -424,13 +425,15 @@ make smoke      # end-to-end against the running demo stack
 make up / make down   # start / stop the demo stack (down also drops its data volume)
 ```
 
-Frontend (`frontend/addon`, needs `../dashboard-v2` for the linked SDK packages, which need
-`pnpm install` once in that checkout; CI pins its commit in `DASHBOARD_REF`):
+Frontend (`frontend/addon`). The dashboard SDK and UI packages come from GitHub Packages, so add a
+token with `read:packages` to your user npm config once (pnpm ignores credentials in the repo's
+`.npmrc`):
 
 ```sh
+echo "//npm.pkg.github.com/:_authToken=$(gh auth token)" >> ~/.npmrc
 cd frontend/addon
 pnpm install
-pnpm typecheck && pnpm test && pnpm build
+pnpm typecheck && pnpm lint && pnpm test && pnpm build
 pnpm dev        # Vite dev server on port 5182
 ```
 

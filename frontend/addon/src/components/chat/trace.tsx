@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { ChevronRightIcon } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger, cn } from '@oakestra/ui';
 
@@ -27,7 +27,7 @@ function TraceLine({
       data-slot="trace-line"
       data-status={status}
       className={cn(
-        'oai:flex oai:w-fit oai:max-w-full oai:min-w-0 oai:items-center oai:gap-2 oai:text-sm oai:text-muted-foreground oai:transition-colors oai:in-[a,button]:cursor-pointer oai:in-[a:hover,button:hover]:text-foreground oai:data-[status=error]:text-destructive oai:data-[status=error]:in-[a:hover,button:hover]:text-destructive oai:data-[status=pending]:opacity-60 oai:data-[status=running]:*:data-[slot=trace-title]:shimmer',
+        'oai:flex oai:w-fit oai:max-w-full oai:min-w-0 oai:items-center oai:gap-2 oai:text-sm oai:text-muted-foreground oai:transition-colors oai:in-[a,button]:cursor-pointer oai:in-[a:hover,button:hover]:text-foreground oai:data-[status=error]:text-destructive oai:data-[status=error]:in-[a:hover,button:hover]:text-destructive oai:data-[status=pending]:opacity-60 oai:data-[status=running]:*:data-[slot=trace-title]:motion-safe:animate-pulse',
         className,
       )}
       {...props}

@@ -5,7 +5,7 @@ const SUFFIX: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9 };
 
 // Group separators people paste or type: commas, spaces (including the narrow no-break space
 // some locales print), underscores and apostrophes.
-const SEPARATORS = /[,\s  _']/g;
+const SEPARATORS = /[,\s\u00a0\u202f_']/g;
 
 /**
  * Reads a token amount the way people write one: "1000000", "1,000,000", "500k", "1.5M", "2m".

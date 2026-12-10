@@ -57,7 +57,7 @@ export function UsageChart({ report, metric, colors, className, legend = true }:
     const out: ChartConfig = {};
     report.series.forEach((series, i) => {
       const color = palette[i]!;
-      out[`s${i}`] = { label: series.label, theme: { light: color.light, dark: color.dark } };
+      out[`s${i}`] = { label: series.label, color };
     });
     return out;
   }, [report.series, palette]);

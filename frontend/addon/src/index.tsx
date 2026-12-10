@@ -21,7 +21,7 @@ export default defineAddon({
   routes: [
     { index: true, Component: OverviewPage },
     { path: 'models', crumb: 'Models', Component: ModelsPage },
-    { path: 'placement', crumb: 'Placement', fullWidth: true, Component: PlacementPage },
+    { path: 'placement', crumb: 'Placement', Component: PlacementPage },
     { path: 'usage', crumb: 'Usage', Component: UsagePage },
     // Playground and API keys are open to every user because the grant list is dynamic and a
     // nav item cannot be hidden per user; the pages show an empty state to users without access
@@ -30,6 +30,11 @@ export default defineAddon({
     { path: 'keys', crumb: 'API keys', Component: KeysPage },
     { path: 'settings', crumb: 'Settings', roles: ['Admin'], Component: SettingsPage },
   ],
+  settings: {
+    path: 'settings',
+    description: 'Who may use the Playground and API keys, token limits and the scheduler.',
+    roles: ['Admin'],
+  },
   contributions: {
     'nav.items': [
       {

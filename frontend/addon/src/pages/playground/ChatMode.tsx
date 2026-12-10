@@ -175,7 +175,7 @@ function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
               {waiting ? (
                 // The default highlight is the text color at low alpha, which is hard to see on
                 // normal text. Muted text with a foreground highlight shows up in both themes.
-                <span className="oai:shimmer oai:text-muted-foreground oai:[--shimmer-color:var(--foreground)]">
+                <span className="oai:text-muted-foreground oai:motion-safe:animate-pulse">
                   Thinking
                 </span>
               ) : (
@@ -459,7 +459,7 @@ export function ChatMode({ session }: { session: ChatSession }) {
   return (
     <section
       aria-label="Conversation"
-      className="oai:flex oai:h-[calc(100dvh-16rem)] oai:min-h-[32rem] oai:flex-col oai:overflow-hidden oai:rounded-lg oai:border oai:bg-card"
+      className="oai:flex oai:min-h-96 oai:flex-1 oai:flex-col oai:overflow-hidden oai:rounded-lg oai:border oai:bg-card"
     >
       {turns.length === 0 ? (
         <Welcome onPick={send} />
@@ -510,6 +510,8 @@ export function ChatMode({ session }: { session: ChatSession }) {
             }}
             placeholder="Send a message"
             className="oai:max-h-48 oai:min-h-14"
+            // The composer is what this tab is for, and it opens on a user's own action.
+            // eslint-disable-next-line jsx-a11y/no-autofocus
             autoFocus
           />
           <InputGroupAddon align="block-end">
