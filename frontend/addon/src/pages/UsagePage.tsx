@@ -228,6 +228,9 @@ function UsageBody({
           </Tabs>
         }
         height={288}
+        // The frame is h-full for grid cells; as a direct child of the page column that would be
+        // the height of the whole page.
+        className="oai:h-auto"
       >
         <UsageChart report={report} metric={metric} colors={colors} className="oai:h-full" />
       </ChartCard>
