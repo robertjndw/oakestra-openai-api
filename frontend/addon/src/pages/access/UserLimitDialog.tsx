@@ -21,7 +21,10 @@ export function UserLimitDialog({
 }) {
   // The dialog shows the failure itself.
   const save = useSaveAccessUser(false);
-  const values = useMemo(() => ({ limit: draftOf(row?.user ?? null) }), [row]);
+  const values = useMemo(
+    () => ({ limit: draftOf(row?.user ?? null, row?.admin ? null : defaults.tokens) }),
+    [row, defaults.tokens],
+  );
   const form = useSchemaForm({
     schema,
     values,

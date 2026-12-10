@@ -58,7 +58,9 @@ import { ModelsPage } from './ModelsPage';
 import { OverviewPage } from './OverviewPage';
 import { PlacementPage } from './PlacementPage';
 import { PlaygroundPage } from './PlaygroundPage';
-import { SettingsPage } from './SettingsPage';
+import { AccessPage } from './settings/AccessPage';
+import { LimitsPage } from './settings/LimitsPage';
+import { SchedulerPage } from './settings/SchedulerPage';
 import { UsagePage } from './UsagePage';
 
 const errorResponse = (status: number, code: string, message: string, details?: unknown) =>
@@ -1238,11 +1240,15 @@ const accessSettings = (overrides: Partial<AccessSettings> = {}): AccessSettings
   ...overrides,
 });
 
-/** An admin's Settings page with the given access state; `routes` adds or overrides handlers. */
+/**
+ * One of an admin's settings pages with the given access state; `routes` adds or overrides
+ * handlers.
+ */
 function renderAccess(
   access: AccessSettings,
   directory: Directory = { available: false, users: [] },
   routes: FakeRoutes = {},
+  page: React.ReactElement = <AccessPage />,
 ) {
   const backend = fakeBackend({
     'GET /v1/me': () => adminMe,
@@ -1255,7 +1261,7 @@ function renderAccess(
     'PUT /v1/access': () => access,
     ...routes,
   });
-  render(<SettingsPage />, backend);
+  render(page, backend);
   return backend;
 }
 
@@ -1264,7 +1270,7 @@ const putsTo = (backend: FakeBackend, path: string) =>
 
 const saveChanges = () => screen.getByRole('button', { name: 'Save changes' });
 
-describe('SettingsPage access', () => {
+describe('Settings access and limits', () => {
   it('confirms a narrowing policy change on save and names who loses access', async () => {
     const backend = renderAccess(
       accessSettings({
@@ -1305,23 +1311,28 @@ describe('SettingsPage access', () => {
     expect(putsTo(backend, '/v1/settings')).toHaveLength(0);
   });
 
-  it('keeps the policy when the narrowing is declined and saves the rest', async () => {
+  it('keeps the policy when the narrowing is declined', async () => {
     const backend = renderAccess(
       accessSettings({ policy: 'everyone', users: [accessUser('bob', { keys: 1 })] }),
     );
     const user = userEvent.setup();
     await user.click(await screen.findByRole('radio', { name: /Administrators only$/ }));
-    await user.click(screen.getByRole('combobox', { name: 'Window' }));
-    await user.click(await screen.findByRole('option', { name: '7 days' }));
     await user.click(saveChanges());
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-    await waitFor(() => expect(putsTo(backend, '/v1/access')).toHaveLength(1));
-    expect(putsTo(backend, '/v1/access')[0]?.body).toEqual({
-      default_quota: { tokens: 1_000_000, window: '7d' },
-    });
-    expect(screen.getByRole('radio', { name: 'All dashboard users' }).getAttribute('aria-checked')).toBe('true');
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'All dashboard users' }).getAttribute('aria-checked')).toBe('true'),
+    );
+    expect(putsTo(backend, '/v1/access')).toHaveLength(0);
+  });
+
+  it('links the settings pages as tabs', async () => {
+    renderAccess(accessSettings());
+    const tabs = within(await screen.findByRole('navigation', { name: 'Settings sections' }));
+    expect(tabs.getByRole('link', { name: 'Access' }).getAttribute('href')).toMatch(/\/settings$/);
+    expect(tabs.getByRole('link', { name: 'Limits' }).getAttribute('href')).toMatch(/\/settings\/limits$/);
+    expect(tabs.getByRole('link', { name: 'Scheduler' }).getAttribute('href')).toMatch(/\/settings\/scheduler$/);
   });
 
   it('widens the policy on save, without asking', async () => {
@@ -1335,17 +1346,28 @@ describe('SettingsPage access', () => {
   });
 
   it('saves a default limit typed as shorthand', async () => {
-    const backend = renderAccess(accessSettings({ default_quota: { tokens: null, window: '30d' } }));
+    const backend = renderAccess(
+      accessSettings({ default_quota: { tokens: null, window: '30d' } }),
+      undefined,
+      {},
+      <LimitsPage />,
+    );
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('radio', { name: 'Limited' }));
-    const tokens = screen.getByRole('textbox', { name: 'Tokens per user' });
-    await user.type(tokens, '1.5M');
+    expect((await screen.findByRole('radio', { name: 'Unlimited' })).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('Users without their own limit are unlimited.')).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: 'Custom' }));
+    const custom = () => screen.getByRole('textbox', { name: 'Default limit: custom value' });
+    await user.type(custom(), '1.5M');
     expect(screen.getByText('1.5M tokens, about 50K per day')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: '1,000,000 tokens' }));
-    expect((tokens as HTMLInputElement).value).toBe('1,000,000');
-    await user.clear(tokens);
-    await user.type(tokens, '1500000');
-    expect((tokens as HTMLInputElement).value).toBe('1,500,000');
+    await user.click(screen.getByRole('radio', { name: '1M' }));
+    expect(screen.queryByRole('textbox', { name: 'Default limit: custom value' })).toBeNull();
+    // Custom starts from the amount on screen.
+    await user.click(screen.getByRole('radio', { name: 'Custom' }));
+    expect((custom() as HTMLInputElement).value).toBe('1,000,000');
+    await user.clear(custom());
+    await user.type(custom(), '1500k');
+    await user.tab();
+    expect((custom() as HTMLInputElement).value).toBe('1,500,000');
     await user.click(saveChanges());
     await waitFor(() => expect(putsTo(backend, '/v1/access')).toHaveLength(1));
     expect(putsTo(backend, '/v1/access')[0]?.body).toEqual({
@@ -1354,12 +1376,21 @@ describe('SettingsPage access', () => {
   });
 
   it('refuses a limit that is not an amount before calling the backend', async () => {
-    const backend = renderAccess(accessSettings({ default_quota: { tokens: null, window: '30d' } }));
+    const backend = renderAccess(
+      accessSettings({ default_quota: { tokens: null, window: '30d' } }),
+      undefined,
+      {},
+      <LimitsPage />,
+    );
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('radio', { name: 'Limited' }));
+    await user.click(await screen.findByRole('radio', { name: 'Custom' }));
     await user.click(saveChanges());
     expect(await screen.findByText('Enter an amount such as 500k or 1.5M.')).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Tokens per user' }).getAttribute('aria-invalid')).toBe('true');
+    const custom = screen.getByRole('textbox', { name: 'Default limit: custom value' });
+    expect(custom.getAttribute('aria-invalid')).toBe('true');
+    await user.type(custom, '12 apples');
+    await user.click(saveChanges());
+    expect(screen.getByText('Enter an amount such as 500k or 1.5M.')).toBeTruthy();
     expect(putsTo(backend, '/v1/access')).toHaveLength(0);
   });
 
@@ -1387,8 +1418,13 @@ describe('SettingsPage access', () => {
     // 90% of the default limit is past the warning mark.
     expect(screen.getByRole('progressbar', { name: 'bob used 90% of their limit' })).toBeTruthy();
     await user.click(cell);
-    await user.click(await screen.findByRole('radio', { name: 'Custom' }));
-    await user.type(screen.getByRole('textbox', { name: 'Tokens' }), '2m');
+    await user.click(await screen.findByRole('radio', { name: 'Own limit' }));
+    // An own limit starts from the default, so choosing it alone changes nothing yet.
+    expect(screen.getByRole('radio', { name: '1M' }).getAttribute('aria-checked')).toBe('true');
+    await user.click(screen.getByRole('radio', { name: 'Custom' }));
+    const custom = screen.getByRole('textbox', { name: /custom value$/ });
+    await user.clear(custom);
+    await user.type(custom, '2m');
     expect(screen.getByText('2M tokens, about 66.7K per day')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save limit' }));
     await waitFor(() => expect(putsTo(backend, '/v1/access/users/bob')).toHaveLength(1));
@@ -1400,6 +1436,29 @@ describe('SettingsPage access', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('keeps an own unlimited limit apart from following the default', async () => {
+    const access = accessSettings({
+      users: [accessUser('bob', { granted: true, quota_override: true, token_quota: null })],
+    });
+    const backend = renderAccess(access, undefined, {
+      'PUT /v1/access/users/bob': () => access.users[0],
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Limit for bob/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('radio', { name: 'Own limit' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(dialog).getByRole('radio', { name: 'Unlimited' }).getAttribute('aria-checked')).toBe('true');
+    await user.click(within(dialog).getByRole('radio', { name: 'Default' }));
+    expect(within(dialog).queryByRole('radio', { name: 'Unlimited' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Save limit' }));
+    await waitFor(() => expect(putsTo(backend, '/v1/access/users/bob')).toHaveLength(1));
+    expect(putsTo(backend, '/v1/access/users/bob')[0]?.body).toEqual({
+      granted: true,
+      quota_override: false,
+      token_quota: null,
+    });
+  });
+
   it('checks a custom user limit and shows a refused save in the dialog', async () => {
     const access = accessSettings({ users: [accessUser('bob', { granted: true })] });
     const backend = renderAccess(access, undefined, {
@@ -1408,13 +1467,16 @@ describe('SettingsPage access', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Limit for bob: Default (1M)' }));
     const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Own limit' }));
     await user.click(within(dialog).getByRole('radio', { name: 'Custom' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Tokens' }), '1.5');
+    const custom = within(dialog).getByRole('textbox', { name: /custom value$/ });
+    await user.clear(custom);
+    await user.type(custom, '1.5');
     await user.click(within(dialog).getByRole('button', { name: 'Save limit' }));
-    expect(await within(dialog).findByText('Use a whole number, or a shorthand such as 500k or 1.5M.')).toBeTruthy();
+    expect(await within(dialog).findByText('Enter an amount such as 500k or 1.5M.')).toBeTruthy();
     expect(putsTo(backend, '/v1/access/users/bob')).toHaveLength(0);
 
-    await user.type(within(dialog).getByRole('textbox', { name: 'Tokens' }), 'k');
+    await user.type(custom, 'k');
     await user.click(within(dialog).getByRole('button', { name: 'Save limit' }));
     expect(await within(dialog).findByText('database is locked')).toBeTruthy();
     expect(putsTo(backend, '/v1/access/users/bob')[0]?.body).toEqual({
@@ -1469,6 +1531,7 @@ describe('SettingsPage access', () => {
 
     await user.click(within(dialog).getByRole('option', { name: /carol/ }));
     await user.click(within(dialog).getByRole('option', { name: /dave/ }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Own limit' }));
     await user.click(within(dialog).getByRole('radio', { name: 'Unlimited' }));
     await user.click(within(dialog).getByRole('button', { name: 'Add 2 users' }));
 
@@ -1495,8 +1558,11 @@ describe('SettingsPage access', () => {
     await user.click(await screen.findByRole('button', { name: 'Set user limits' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByRole('textbox', { name: 'Usernames' }), 'erin, frank{Enter}erin');
+    await user.click(within(dialog).getByRole('radio', { name: 'Own limit' }));
     await user.click(within(dialog).getByRole('radio', { name: 'Custom' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Tokens' }), '500k');
+    const custom = within(dialog).getByRole('textbox', { name: /custom value$/ });
+    await user.clear(custom);
+    await user.type(custom, '500k');
     await user.click(within(dialog).getByRole('button', { name: 'Set limit for 2 users' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(putsTo(backend, '/v1/access/users/erin')[0]?.body).toEqual({
@@ -1543,7 +1609,7 @@ describe('SettingsPage access', () => {
   });
 });
 
-describe('SettingsPage', () => {
+describe('SchedulerPage', () => {
   it('shows the current strategy and keeps Save disabled until it changes', async () => {
     const backend = fakeBackend({
       'GET /v1/me': () => adminMe,
@@ -1558,10 +1624,8 @@ describe('SettingsPage', () => {
         strategies: ['round-robin', 'least-loaded'],
       }),
     });
-    render(<SettingsPage />, backend);
+    render(<SchedulerPage />, backend);
     const user = userEvent.setup();
-    // Rarely changed, so the section is folded with the current strategy as its summary.
-    await user.click(await screen.findByRole('button', { name: /Scheduler.*round-robin/ }));
     // The first option also carries the group's label (ChoiceField gives it the field id).
     const current = await screen.findByRole('radio', { name: /round-robin$/ });
     expect(current.getAttribute('aria-checked')).toBe('true');

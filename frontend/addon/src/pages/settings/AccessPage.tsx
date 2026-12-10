@@ -1,28 +1,20 @@
-import { Page, QueryState } from '@oakestra/ui';
+import { QueryState } from '@oakestra/ui';
 
-import { useAccess, useDirectory, useMe, useSettings } from '../api';
-import { GeneralSettings } from './access/GeneralSettings';
-import { adminNames, buildRows } from './access/model';
-import { UsersSection } from './access/UsersSection';
+import { useAccess, useDirectory, useMe } from '../../api';
+import { adminNames, buildRows } from '../access/model';
+import { PolicyForm } from '../access/PolicyForm';
+import { UsersSection } from '../access/UsersSection';
+import { SettingsFrame } from './SettingsFrame';
 
-export function SettingsPage() {
-  const settings = useSettings();
+export function AccessPage() {
   const access = useAccess();
   const directory = useDirectory();
   const me = useMe().data;
 
   return (
-    <Page
-      title="Settings"
-      description="Control who may use the endpoint, how much, and how requests for the model auto are spread across your deployments."
-      width="readable"
-    >
-      <QueryState
-        queries={[settings, access] as const}
-        errorTitle="Could not load the settings"
-        skeleton="form"
-      >
-        {(settingsData, accessData) => {
+    <SettingsFrame>
+      <QueryState query={access} errorTitle="Could not load the settings" skeleton="form">
+        {(accessData) => {
           // A failed directory call behaves like an unavailable one: the UI falls back to typed
           // names.
           const dir = directory.data;
@@ -30,8 +22,7 @@ export function SettingsPage() {
           const rows = buildRows(accessData, dir, admins);
           return (
             <>
-              <GeneralSettings
-                settings={settingsData}
+              <PolicyForm
                 access={accessData}
                 rows={rows}
                 directoryAvailable={dir?.available === true}
@@ -47,6 +38,6 @@ export function SettingsPage() {
           );
         }}
       </QueryState>
-    </Page>
+    </SettingsFrame>
   );
 }

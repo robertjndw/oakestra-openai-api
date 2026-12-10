@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 import { type SavedUser, useSaveAccessUsers } from '../../api';
 import type { AccessSettings, Directory } from '../../types';
-import { LimitFields, limitSchema, quotaOf } from './limit';
+import { draftOf, LimitFields, limitSchema, quotaOf } from './limit';
 import { defaultLimitText } from './model';
 
 const MAX_NAME = 128;
@@ -23,7 +23,6 @@ const splitNames = (text: string): string[] => [
   ),
 ];
 
-const START = { picked: [] as string[], typed: '', limit: { mode: 'default', tokens: '' } as const };
 
 /** The picker lists directory users; without the directory names are typed instead. */
 const schemaFor = (picker: boolean) =>
@@ -89,7 +88,11 @@ export function AddUsersDialog({
 
   const form = useSchemaForm({
     schema: useMemo(() => schemaFor(picker), [picker]),
-    defaultValues: START,
+    defaultValues: {
+      picked: [],
+      typed: '',
+      limit: draftOf(null, data.default_quota.tokens),
+    },
     onSubmit: async (values) => {
       setFailedNames([]);
       const names = picker ? values.picked : splitNames(values.typed);

@@ -30,7 +30,8 @@ pnpm install && pnpm typecheck && pnpm lint && pnpm test && pnpm build
 
 `pnpm build` must finish without `oakestra-addon:classes` warnings. The UI is written against the
 dashboard's addon guides (`docs/addons/` in dashboard-v2): pages are `Page` + `QueryState`,
-collections `DataList`, settings one `SettingsForm` with "Save changes", dialogs `FormDialog`,
+collections `DataList`, settings one routed sub-page per topic (`pages/settings/`, tabs from
+`SettingsFrame`), each a `SettingsForm` with "Save changes", dialogs `FormDialog`,
 data through `useAddonClient`/`useAddonMutation` in `src/api.ts` (no raw `fetch`), tests with
 `renderInHost` and `createFakeBackend` from `@oakestra/dashboard-sdk/testing`. Every class starts
 with the `oai:` prefix, variants after it (`oai:md:flex`).
