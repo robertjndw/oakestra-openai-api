@@ -7,7 +7,7 @@ function Trace({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="trace"
       className={cn(
-        'oai:flex oai:w-full oai:min-w-0 oai:flex-col oai:gap-2 oai:*:has-[>[data-slot=trace-line]]:flex oai:*:has-[>[data-slot=trace-line]]:w-fit oai:*:has-[>[data-slot=trace-line]]:max-w-full oai:*:has-[>[data-slot=trace-line]]:min-w-0 oai:*:has-[>[data-slot=trace-line]]:rounded-md oai:*:has-[>[data-slot=trace-line]]:text-left oai:*:has-[>[data-slot=trace-line]]:outline-none oai:*:has-[>[data-slot=trace-line]]:focus-visible:ring-3 oai:*:has-[>[data-slot=trace-line]]:focus-visible:ring-ring/50',
+        'oai:flex oai:w-full oai:min-w-0 oai:flex-col oai:gap-2 oai:*:has-[>[data-slot=trace-line]]:flex oai:*:has-[>[data-slot=trace-line]]:w-fit oai:*:has-[>[data-slot=trace-line]]:max-w-full oai:*:has-[>[data-slot=trace-line]]:min-w-0 oai:*:has-[>[data-slot=trace-line]]:rounded-md oai:*:has-[>[data-slot=trace-line]]:text-left oai:*:has-[>[data-slot=trace-line]]:outline-none oai:*:has-[>[data-slot=trace-line]]:focus-visible:ring-2 oai:*:has-[>[data-slot=trace-line]]:focus-visible:ring-ring/50',
         className,
       )}
       {...props}
@@ -59,7 +59,7 @@ function TraceDescription({ className, ...props }: React.ComponentProps<'span'>)
   return (
     <span
       data-slot="trace-description"
-      className={cn('oai:shrink-0 oai:text-muted-foreground/70 oai:tabular-nums', className)}
+      className={cn('oai:shrink-0 oai:text-muted-foreground oai:tabular-nums', className)}
       {...props}
     />
   );
@@ -94,7 +94,7 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        'oai:group/trace-collapsible-trigger oai:flex oai:w-fit oai:max-w-full oai:min-w-0 oai:cursor-pointer oai:items-center oai:gap-1 oai:rounded-md oai:text-left oai:text-muted-foreground oai:transition-colors oai:outline-none oai:hover:text-foreground oai:focus-visible:ring-3 oai:focus-visible:ring-ring/50 oai:has-[[data-status=error]]:text-destructive',
+        'oai:group/trace-collapsible-trigger oai:flex oai:w-fit oai:max-w-full oai:min-w-0 oai:cursor-pointer oai:items-center oai:gap-1 oai:rounded-md oai:text-left oai:text-muted-foreground oai:transition-colors oai:outline-none oai:hover:text-foreground oai:focus-visible:ring-2 oai:focus-visible:ring-ring/50 oai:has-[[data-status=error]]:text-destructive',
         className,
       )}
       {...props}

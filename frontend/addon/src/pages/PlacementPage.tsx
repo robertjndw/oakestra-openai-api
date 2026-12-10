@@ -8,6 +8,7 @@ import {
   Page,
   plural,
   QueryErrorAlert,
+  sectionTitleClassName,
   Skeleton,
   TooltipProvider,
 } from '@oakestra/ui';
@@ -15,7 +16,6 @@ import {
   ArrowDownToLineIcon,
   CheckIcon,
   GripVerticalIcon,
-  LoaderCircleIcon,
   ServerIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
@@ -104,7 +104,7 @@ function ModelPalette({
     >
       <header className="oai:border-b oai:px-4 oai:py-3">
         <div className="oai:flex oai:items-center oai:gap-2">
-          <h2 className="oai:text-sm oai:font-semibold">Models</h2>
+          <h2 className={sectionTitleClassName}>Models</h2>
           <Badge variant="secondary" className="oai:tabular-nums">
             {models.length}
           </Badge>
@@ -132,7 +132,7 @@ function ModelPalette({
                   {...dragProps(admin, model.name, () => onDragModel(model), onDragEnd)}
                 >
                   {admin ? (
-                    <GripVerticalIcon aria-hidden className="oai:-mx-0.5 oai:size-4 oai:shrink-0 oai:text-muted-foreground/60" />
+                    <GripVerticalIcon aria-hidden className="oai:-mx-0.5 oai:size-4 oai:shrink-0 oai:text-muted-foreground" />
                   ) : null}
                   <Swatch modelId={model.id} className="oai:size-3" />
                   <div className="oai:min-w-0 oai:flex-1">
@@ -243,13 +243,9 @@ function ApplyBar({
             <Button size="sm" variant="ghost" disabled={!pending || applying} onClick={onDiscard}>
               Discard
             </Button>
-            <Button size="sm" disabled={!pending || applying} onClick={onApply}>
-              {applying ? (
-                <LoaderCircleIcon aria-hidden className="oai:animate-spin" />
-              ) : (
-                <CheckIcon aria-hidden />
-              )}
-              {applying ? 'Applying' : 'Apply'}
+            <Button size="sm" disabled={!pending} loading={applying} onClick={onApply}>
+              <CheckIcon aria-hidden />
+              {applying ? 'Applying...' : 'Apply changes'}
             </Button>
           </span>
         </div>
@@ -258,7 +254,7 @@ function ApplyBar({
             role="alert"
             className={`${FLOATING} oai:mt-2 oai:flex oai:max-w-md oai:items-start oai:gap-2 oai:px-3 oai:py-2 oai:text-xs oai:text-muted-foreground`}
           >
-            <TriangleAlertIcon aria-hidden className="oai:mt-0.5 oai:size-3.5 oai:shrink-0 oai:text-warning" />
+            <TriangleAlertIcon aria-hidden className="oai:mt-0.5 oai:size-4 oai:shrink-0 oai:text-warning" />
             <span>
               {lingering.map((d) => d.model_name).join(', ')}{' '}
               {lingering.length === 1 ? 'is' : 'are'} still downloading. The node keeps downloading

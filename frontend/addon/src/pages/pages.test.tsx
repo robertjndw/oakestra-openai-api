@@ -95,7 +95,7 @@ describe('OverviewPage', () => {
     });
     render(<OverviewPage />, backend);
     expect(await screen.findByText('https://llm.example.com/v1')).toBeTruthy();
-    expect(screen.getByText('2 of 4')).toBeTruthy();
+    expect(screen.getByText('2/4')).toBeTruthy();
     expect(screen.getByText('least-loaded')).toBeTruthy();
     expect(screen.getByText(/llm\.example\.com\/v1\/chat\/completions/).textContent).toContain('"model": "auto"');
   });
@@ -759,7 +759,7 @@ describe('PlacementPage', () => {
 
     // The failure reason sits behind the failed badge, reachable by keyboard as well as hover.
     const user = userEvent.setup();
-    await user.hover(first.getByRole('button', { name: 'failed' }));
+    await user.hover(first.getByRole('button', { name: 'Failed' }));
     expect((await screen.findByRole('tooltip')).textContent).toContain('image pull failed');
   });
 
@@ -767,7 +767,7 @@ describe('PlacementPage', () => {
     const backend = fakeBackend(routes([]));
     render(<PlacementPage />, backend);
     const gateway = within(await screen.findByTestId('gateway'));
-    expect(gateway.getByText('no routes')).toBeTruthy();
+    expect(gateway.getByText('No routes')).toBeTruthy();
     expect(screen.queryByTestId('routes')).toBeNull();
 
     const user = userEvent.setup();
@@ -776,7 +776,7 @@ describe('PlacementPage', () => {
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(model.name) }));
     // A staged placement draws a planned route but is not counted as one yet.
     expect(screen.getByTestId('routes').querySelectorAll('circle')).toHaveLength(2);
-    expect(gateway.getByText('no routes')).toBeTruthy();
+    expect(gateway.getByText('No routes')).toBeTruthy();
   });
 
   it('places a model from the node menu without dragging', async () => {
@@ -786,7 +786,7 @@ describe('PlacementPage', () => {
     const good = within(await screen.findByTestId('node-worker-1'));
     await user.click(await good.findByRole('button', { name: 'Add a model to worker-1' }));
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(model.name) }));
-    expect(good.getByText('new')).toBeTruthy();
+    expect(good.getByText('New')).toBeTruthy();
     expect(good.getByText('16 GB free')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('1 to deploy');
   });
@@ -804,21 +804,21 @@ describe('PlacementPage', () => {
     const good = await screen.findByTestId('node-worker-1');
     const bad = screen.getByTestId('node-worker-2');
     expect(within(good).getByText('32 GB free')).toBeTruthy();
-    expect(within(good).getByText('1 of 1 free')).toBeTruthy();
+    expect(within(good).getByText('1/1 free')).toBeTruthy();
 
     fireEvent.dragStart(card);
     expect(within(bad).getByText(/No ModelPack CSI driver/)).toBeTruthy();
     fireEvent.drop(bad);
     fireEvent.drop(good);
 
-    expect(within(good).getByText('new')).toBeTruthy();
+    expect(within(good).getByText('New')).toBeTruthy();
     expect(within(good).getByText('16 GB free')).toBeTruthy();
-    expect(within(good).getByText('0 of 1 free')).toBeTruthy();
-    expect(within(bad).queryByText('new')).toBeNull();
+    expect(within(good).getByText('0/1 free')).toBeTruthy();
+    expect(within(bad).queryByText('New')).toBeNull();
     expect(posts()).toEqual([]);
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     await waitFor(() =>
       expect(posts()).toEqual([{ model_id: model.id, cluster: 'edge', node: 'worker-1' }]),
     );
@@ -835,15 +835,15 @@ describe('PlacementPage', () => {
     const user = userEvent.setup();
     const first = within(await screen.findByTestId('node-worker-1'));
     await user.click(await first.findByRole('button', { name: `Take ${model.name} off this node` }));
-    expect(first.getByText('to remove')).toBeTruthy();
-    expect(first.getByText('1 of 1 free')).toBeTruthy();
+    expect(first.getByText('To remove')).toBeTruthy();
+    expect(first.getByText('1/1 free')).toBeTruthy();
     expect(deletes()).toEqual([]);
 
     await user.click(first.getByRole('button', { name: 'Keep' }));
-    expect(first.queryByText('to remove')).toBeNull();
+    expect(first.queryByText('To remove')).toBeNull();
 
     await user.click(first.getByRole('button', { name: `Take ${model.name} off this node` }));
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     await waitFor(() => expect(deletes()).toHaveLength(1));
   });
   const downloading: Deployment = {
@@ -893,7 +893,7 @@ describe('PlacementPage', () => {
     const backend = fakeBackend(routes([failed]));
     render(<PlacementPage />, backend);
     const first = within(await screen.findByTestId('node-worker-1'));
-    const badge = await first.findByRole('button', { name: /^failed · 42%$/ });
+    const badge = await first.findByRole('button', { name: /^Failed · 42%$/ });
     expect(first.getByRole('button', { name: `Retry ${model.name}` })).toBeTruthy();
     await userEvent.setup().hover(badge);
     expect((await screen.findByRole('tooltip')).textContent).toContain(
@@ -906,7 +906,7 @@ describe('PlacementPage', () => {
     const backend = fakeBackend(routes([done]));
     render(<PlacementPage />, backend);
     const first = within(await screen.findByTestId('node-worker-1'));
-    const badge = await first.findByRole('button', { name: /^failed$/ });
+    const badge = await first.findByRole('button', { name: /^Failed$/ });
     await userEvent.setup().hover(badge);
     expect((await screen.findByRole('tooltip')).textContent).toContain('Model downloaded, press Retry to start it');
   });
@@ -928,7 +928,7 @@ describe('PlacementPage', () => {
 
   it('adds the percentage to the badge only when one is given', () => {
     renderBare(<DeploymentStateBadge state="failed" percent={7} />);
-    expect(screen.getByText('failed · 7%')).toBeTruthy();
+    expect(screen.getByText('Failed · 7%')).toBeTruthy();
   });
 
   it('shows a transient problem behind the phase badge', async () => {
@@ -1116,7 +1116,7 @@ describe('KeysPage revoke', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Actions for editor' }));
     await user.click(await screen.findByRole('menuitem', { name: /revoke/i }));
-    await user.click(await screen.findByRole('button', { name: 'Revoke' }));
+    await user.click(await screen.findByRole('button', { name: 'Revoke key' }));
     expect(await screen.findByText('No API keys yet')).toBeTruthy();
   });
 });
@@ -1520,8 +1520,7 @@ describe('SettingsPage access', () => {
     const remove = within(screen.getByTestId('access-row-ghost')).getByRole('button', {
       name: 'Remove ghost',
     });
-    expect(remove.getAttribute('aria-disabled')).toBe('true');
-    fireEvent.focus(remove);
+    expect((remove as HTMLButtonElement).disabled).toBe(true);
     expect((await screen.findAllByText(/They are listed because they own API keys/)).length).toBeGreaterThan(0);
   });
 
@@ -1884,7 +1883,7 @@ describe('PlaygroundPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add question' }));
     expect(screen.getAllByRole('textbox', { name: 'Question' })).toHaveLength(2);
-    const ids = screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Id' });
+    const ids = screen.getAllByRole<HTMLInputElement>('textbox', { name: 'ID' });
     expect(ids.map((input) => input.value)).toEqual(['q1', 'q2']);
     await user.clear(ids[1]!);
     await user.type(ids[1]!, 'q1');
@@ -1942,7 +1941,7 @@ describe('PlaygroundPage', () => {
       route: `/addons/${ADDON_ID}/playground?mode=decision`,
     });
     expect(await screen.findByText('No decision model is ready')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Go to models' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to Models' })).toBeTruthy();
   });
 
   it('points to placement while no model is ready', async () => {
@@ -1954,7 +1953,7 @@ describe('PlaygroundPage', () => {
     });
     render(<PlaygroundPage />, backend);
     expect(await screen.findByText('No model is ready')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Go to placement' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to Placement' })).toBeTruthy();
   });
 });
 

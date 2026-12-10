@@ -36,7 +36,7 @@ export function UsageMeter({
       <div className="oai:flex oai:items-baseline oai:justify-between oai:gap-2 oai:text-sm oai:tabular-nums">
         <span>
           {formatCount(used)}
-          <span className="oai:text-muted-foreground"> / {formatCount(limit)}</span>
+          <span className="oai:text-muted-foreground">/{formatCount(limit)}</span>
         </span>
         <span
           className={cn(

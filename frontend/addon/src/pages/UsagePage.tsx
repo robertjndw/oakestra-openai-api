@@ -4,12 +4,13 @@ import {
   Button,
   cn,
   EmptyState,
+  focusRingClassName,
   formatPercent,
   Item,
   ItemActions,
   ItemContent,
-  ItemDescription,
   ItemTitle,
+  MetaList,
   Page,
   QueryState,
   Select,
@@ -17,6 +18,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Stack,
   StatCard,
   StatGroup,
   Tabs,
@@ -119,7 +121,7 @@ export function UsagePage() {
             <button
               type="button"
               aria-label="Show every API key"
-              className="oai:rounded-full oai:p-0.5 oai:hover:bg-muted"
+              className={cn('oai:rounded-full oai:p-0.5 oai:transition-colors oai:hover:bg-muted', focusRingClassName)}
               onClick={() => setApiKeyId('')}
             >
               <XIcon aria-hidden className="oai:size-3" />
@@ -153,15 +155,13 @@ export function UsagePage() {
         />
           ) : (
             // The previous report stays up while a new range or grouping loads, dimmed.
-            <div
+            <Stack
+              gap="lg"
               aria-busy={usage.isPlaceholderData || undefined}
-              className={cn(
-                'oai:space-y-6 oai:transition-opacity',
-                usage.isPlaceholderData && 'oai:opacity-60',
-              )}
+              className={cn('oai:transition-opacity', usage.isPlaceholderData && 'oai:opacity-60')}
             >
               <UsageBody report={report} metric={metric} onMetric={setMetric} />
-            </div>
+            </Stack>
           )
         }
       </QueryState>
@@ -171,14 +171,14 @@ export function UsagePage() {
 
 function UsageSkeleton() {
   return (
-    <div className="oai:space-y-6" aria-busy>
+    <Stack gap="lg" aria-busy>
       <StatGroup className="oai:lg:grid-cols-5">
         {['Requests', 'Tokens', 'Error rate', 'Avg time to first token', 'Output speed'].map((label) => (
           <StatCard key={label} label={label} value={undefined} hint="" loading />
         ))}
       </StatGroup>
       <ChartCard title="Tokens over time" height={288} loading />
-    </div>
+    </Stack>
   );
 }
 
@@ -296,7 +296,7 @@ function GroupList({ report, colors }: { report: UsageReport; colors: SeriesColo
           name = (
             <button
               type="button"
-              className="oai:underline-offset-4 oai:hover:underline"
+              className={cn('oai:rounded-sm oai:underline-offset-4 oai:hover:underline', focusRingClassName)}
               title="Show only this key"
               onClick={() => focusKey(g.key)}
             >
@@ -313,14 +313,19 @@ function GroupList({ report, colors }: { report: UsageReport; colors: SeriesColo
                 <Swatch color={color} />
                 {name}
               </ItemTitle>
-              <ItemDescription className="oai:tabular-nums">
-                {formatCount(g.requests)} requests · {formatCount(g.prompt_tokens)} in /{' '}
-                {formatCount(g.completion_tokens)} out ·{' '}
+              <MetaList size="xs" className="oai:tabular-nums">
+                <span>{formatCount(g.requests)} requests</span>
+                <span>
+                  {formatCount(g.prompt_tokens)} in / {formatCount(g.completion_tokens)} out
+                </span>
                 <span className={g.errors > 0 ? 'oai:text-destructive' : undefined}>
                   {formatCount(g.errors)} errors
-                </span>{' '}
-                · TTFT <span>{formatMs(g.avg_ttft_ms)}</span> · <span>{formatTps(g.output_tps)}</span>
-              </ItemDescription>
+                </span>
+                <span>
+                  TTFT <span>{formatMs(g.avg_ttft_ms)}</span>
+                </span>
+                <span>{formatTps(g.output_tps)}</span>
+              </MetaList>
             </ItemContent>
             <ItemActions>
               <div className="oai:flex oai:items-center oai:gap-2" title={`${formatPercent(pct)} of tokens`}>

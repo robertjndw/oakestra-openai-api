@@ -176,7 +176,7 @@ function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
                 // The default highlight is the text color at low alpha, which is hard to see on
                 // normal text. Muted text with a foreground highlight shows up in both themes.
                 <span className="oai:text-muted-foreground oai:motion-safe:animate-pulse">
-                  Thinking
+                  Thinking...
                 </span>
               ) : (
                 turn.content
@@ -301,27 +301,27 @@ function ParametersPopover({ opts, set }: { opts: Options; set: SetOption }) {
 
 function Welcome({ onPick }: { onPick: (text: string) => void }) {
   return (
-    <div className="oai:flex oai:flex-1 oai:flex-col oai:items-center oai:justify-center oai:gap-4 oai:p-6">
-      <EmptyState
-        icon={<SparklesIcon />}
-        title="Try a model"
-        description="Replies come through the gateway, the same way an API client gets them."
-        className="oai:py-0"
-      />
-      <div className="oai:flex oai:max-w-xl oai:flex-wrap oai:justify-center oai:gap-2">
-        {SUGGESTIONS.map((text) => (
-          <Button
-            key={text}
-            variant="outline"
-            size="sm"
-            className="oai:rounded-full"
-            onClick={() => onPick(text)}
-          >
-            {text}
-          </Button>
-        ))}
-      </div>
-    </div>
+    <EmptyState
+      icon={<SparklesIcon />}
+      title="Try a model"
+      description="Replies come through the gateway, the same way an API client gets them."
+      className="oai:flex-1"
+      actions={
+        <div className="oai:flex oai:max-w-xl oai:flex-wrap oai:justify-center oai:gap-2">
+          {SUGGESTIONS.map((text) => (
+            <Button
+              key={text}
+              variant="outline"
+              size="sm"
+              className="oai:rounded-full"
+              onClick={() => onPick(text)}
+            >
+              {text}
+            </Button>
+          ))}
+        </div>
+      }
+    />
   );
 }
 

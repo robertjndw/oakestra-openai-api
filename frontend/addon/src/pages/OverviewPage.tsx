@@ -10,6 +10,7 @@ import {
   QueryErrorAlert,
   SectionCard,
   Skeleton,
+  Stack,
   StatCard,
   StatGroup,
   StatusBadge,
@@ -166,9 +167,11 @@ function SnippetTabs({ publicUrl, snippets }: { publicUrl: string; snippets: rea
         ))}
       </TabsList>
       {snippets.map((s) => (
-        <TabsContent key={s.id} value={s.id} className="oai:flex oai:flex-col oai:gap-2 oai:pt-2">
-          {s.hint ? <p className="oai:text-sm oai:text-muted-foreground">{s.hint}</p> : null}
-          <CodeBlock code={s.build(publicUrl)} title={`${s.label} snippet`} language={s.language} />
+        <TabsContent key={s.id} value={s.id} className="oai:pt-2">
+          <Stack gap="sm">
+            {s.hint ? <p className="oai:text-sm oai:text-muted-foreground">{s.hint}</p> : null}
+            <CodeBlock code={s.build(publicUrl)} title={`${s.label} snippet`} language={s.language} />
+          </Stack>
         </TabsContent>
       ))}
     </Tabs>
@@ -228,7 +231,7 @@ function TrafficCard() {
     return (
       <SectionCard title="Traffic" description={description}>
         <QueryErrorAlert
-          title="Usage is not available right now"
+          title="Could not load the usage"
           error={usage.error}
           onRetry={() => void usage.refetch()}
         />
@@ -319,7 +322,7 @@ export function OverviewPage() {
         </StatCard>
         <StatCard
           label="Deployments"
-          value={data ? `${deployments.ready} of ${deployments.total}` : undefined}
+          value={data ? `${deployments.ready}/${deployments.total}` : undefined}
           hint="ready"
           tone={data && deployments.total > 0 && deployments.ready === 0 ? 'warning' : 'default'}
           loading={loading}
@@ -395,7 +398,6 @@ export function OverviewPage() {
           <Skeleton className="oai:h-48 oai:w-full" />
         )}
       </SectionCard>
-
     </Page>
   );
 }

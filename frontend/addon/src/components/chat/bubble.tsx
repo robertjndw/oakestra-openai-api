@@ -56,7 +56,7 @@ function BubbleContent({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="bubble-content"
       className={cn(
-        'oai:w-fit oai:max-w-full oai:min-w-0 oai:overflow-hidden oai:rounded-lg oai:border oai:border-transparent oai:px-3 oai:py-2 oai:text-sm oai:leading-relaxed oai:wrap-break-word oai:group-data-[align=end]/bubble:self-end oai:[button]:text-left oai:[button,a]:transition-colors oai:[button,a]:outline-none oai:[button,a]:focus-visible:border-ring oai:[button,a]:focus-visible:ring-3 oai:[button,a]:focus-visible:ring-ring/50',
+        'oai:w-fit oai:max-w-full oai:min-w-0 oai:overflow-hidden oai:rounded-lg oai:border oai:border-transparent oai:px-3 oai:py-2 oai:text-sm oai:leading-relaxed oai:wrap-break-word oai:group-data-[align=end]/bubble:self-end oai:[button]:text-left oai:[button,a]:transition-colors oai:[button,a]:outline-none oai:[button,a]:focus-visible:border-ring oai:[button,a]:focus-visible:ring-2 oai:[button,a]:focus-visible:ring-ring/50',
         className,
       )}
       {...props}

@@ -1,12 +1,13 @@
 import {
   Button,
   ConfirmDialog,
+  DisabledReason,
   EmptyState,
   Item,
   ItemActions,
   ItemContent,
-  ItemDescription,
   ItemTitle,
+  MetaList,
   PageSection,
   plural,
   StatusBadge,
@@ -93,11 +94,21 @@ function AccessControl({ row, policy }: { row: AccessRow; policy: AccessPolicy }
 function RemoveButton({ row, onRemove }: { row: AccessRow; onRemove: () => void }) {
   // A user known only from their keys or from the directory has no row to delete.
   const removable = row.user !== null && row.user.updated_at !== 0;
-  const reason = removable
-    ? `Remove ${row.username}`
-    : row.user && row.user.keys > 0
-      ? `Nothing saved for ${row.username}. They are listed because they own API keys.`
-      : `Nothing saved for ${row.username} yet.`;
+  if (!removable) {
+    return (
+      <DisabledReason
+        reason={
+          row.user && row.user.keys > 0
+            ? `Nothing saved for ${row.username}. They are listed because they own API keys.`
+            : `Nothing saved for ${row.username} yet.`
+        }
+      >
+        <Button variant="ghost" size="icon-sm" aria-label={`Remove ${row.username}`} disabled>
+          <Trash2Icon aria-hidden />
+        </Button>
+      </DisabledReason>
+    );
+  }
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -105,18 +116,13 @@ function RemoveButton({ row, onRemove }: { row: AccessRow; onRemove: () => void 
           variant="ghost"
           size="icon-sm"
           aria-label={`Remove ${row.username}`}
-          aria-disabled={!removable || undefined}
-          className={
-            removable
-              ? 'oai:text-muted-foreground oai:hover:text-destructive'
-              : 'oai:cursor-not-allowed oai:text-muted-foreground/40 oai:hover:bg-transparent'
-          }
-          onClick={() => removable && onRemove()}
+          className="oai:text-muted-foreground oai:hover:text-destructive"
+          onClick={onRemove}
         >
           <Trash2Icon aria-hidden />
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="left">{reason}</TooltipContent>
+      <TooltipContent side="left">Remove {row.username}</TooltipContent>
     </Tooltip>
   );
 }
@@ -183,14 +189,10 @@ export function UsersSection({
               <Item data-testid={`access-row-${row.username}`} className="oai:flex-wrap">
                 <ItemContent className="oai:min-w-40">
                   <ItemTitle>{row.username}</ItemTitle>
-                  <ItemDescription className="oai:truncate">
-                    {[
-                      extraRoles.length > 0 ? extraRoles.join(', ') : null,
-                      plural(keys, 'API key'),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </ItemDescription>
+                  <MetaList size="xs">
+                    {extraRoles.length > 0 ? <span>{extraRoles.join(', ')}</span> : null}
+                    <span>{plural(keys, 'API key')}</span>
+                  </MetaList>
                 </ItemContent>
                 <ItemActions className="oai:flex-wrap oai:gap-4">
                   <AccessControl row={row} policy={data.policy} />
@@ -246,7 +248,8 @@ export function UsersSection({
             ? 'Their access and own limit are deleted. Their API keys stay but stop working until access is granted again.'
             : 'Their saved access and own limit are deleted. Their API keys stay, and access then follows the policy.'
         }
-        confirmLabel="Remove"
+        confirmLabel="Remove user"
+        pendingLabel="Removing..."
         destructive
         pending={remove.isPending}
         onConfirm={() =>

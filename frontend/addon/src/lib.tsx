@@ -2,6 +2,7 @@ import {
   createToneMap,
   formatCount as formatCompact,
   formatMegabytes,
+  humanizeState,
   StatusBadge,
 } from '@oakestra/ui';
 import { useEffect, useState } from 'react';
@@ -142,7 +143,7 @@ export function DeploymentStateBadge({
   percent?: number | null;
 }) {
   const transient = isTransient(state);
-  const label = phase ? (short ? SHORT_PHASE_LABELS : PHASE_LABELS)[phase] : state;
+  const label = phase ? (short ? SHORT_PHASE_LABELS : PHASE_LABELS)[phase] : humanizeState(state);
   const timed = transient && !!phase && phaseSince > 0;
   const clock = useTicker(timed && now === undefined);
   // A canvas slot has no room for both numbers, and the percentage says more than the clock.

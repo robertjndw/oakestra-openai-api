@@ -489,14 +489,15 @@ export function ModelDialog({
         <TextareaField
           name="command"
           label="Command override"
+          optional
           mono
           rows={4}
           spellCheck={false}
           placeholder={'python\n-m\nmy.server\n--model\n{model_path}'}
           description={
             <>
-              Optional. Replaces the image entrypoint, one argument per line, starting with the
-              executable. Placeholders:{' '}
+              Replaces the image entrypoint, one argument per line, starting with the executable.
+              Placeholders:{' '}
               {PLACEHOLDERS.map((placeholder, index) => (
                 <span key={placeholder}>
                   {index > 0 ? ' ' : null}
@@ -591,7 +592,7 @@ function InspectionSummary({
   if (inspection.isPending) {
     return (
       <p className="oai:flex oai:items-center oai:gap-2 oai:text-sm oai:text-muted-foreground">
-        <LoaderCircleIcon aria-hidden className="oai:size-3.5 oai:animate-spin" />
+        <LoaderCircleIcon aria-hidden className="oai:size-4 oai:animate-spin" />
         Reading the model from its registry...
       </p>
     );
@@ -610,7 +611,7 @@ function InspectionSummary({
     }
     return (
       <p role="status" className="oai:text-sm oai:text-muted-foreground">
-        Could not read the model: {inspection.error.message}
+        Could not read the model: {inspection.error.message}.
       </p>
     );
   }
@@ -703,7 +704,7 @@ function NodeFitSummary({ memoryMb, vgpus }: { memoryMb: number; vgpus: number }
   const busy = good.filter((f) => f.busy);
   return (
     <p className="oai:flex oai:items-start oai:gap-2 oai:text-sm oai:text-muted-foreground">
-      <CheckIcon aria-hidden className="oai:mt-0.5 oai:size-4 oai:shrink-0 oai:text-success" />
+      <CheckIcon aria-hidden className="oai:mt-0.5 oai:size-4 oai:shrink-0" />
       <span>
         Fits on {shown}.
         {busy.length > 0

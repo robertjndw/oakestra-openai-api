@@ -24,7 +24,10 @@ import {
   Skeleton,
   Textarea,
   cn,
+  focusRingClassName,
+  focusRingInsetClassName,
   plural,
+  rowHoverClassName,
 } from '@oakestra/ui';
 import {
   AlertCircleIcon,
@@ -386,7 +389,7 @@ function QuestionRow({
       <div className="oai:flex oai:items-end oai:gap-2">
         <Field className="oai:w-36 oai:min-w-0 oai:shrink oai:gap-1.5" data-invalid={!!keyError}>
           <FieldLabel htmlFor={keyId} className="oai:text-xs">
-            Id
+            ID
           </FieldLabel>
           <Input
             id={keyId}
@@ -575,11 +578,17 @@ function RequestPreview({
   const code = publicUrl ? decisionCurl(publicUrl, request) : JSON.stringify(request, null, 2);
   return (
     <Collapsible className="oai:rounded-md oai:border">
-      <CollapsibleTrigger className="oai:group oai:flex oai:w-full oai:cursor-pointer oai:items-center oai:justify-between oai:gap-3 oai:rounded-md oai:px-3 oai:py-2 oai:text-left oai:text-sm oai:font-medium oai:outline-none oai:hover:bg-muted/60 oai:focus-visible:bg-muted/60 oai:data-[state=open]:rounded-b-none oai:data-[state=open]:border-b">
+      <CollapsibleTrigger
+        className={cn(
+          'oai:group oai:flex oai:w-full oai:cursor-pointer oai:items-center oai:justify-between oai:gap-3 oai:rounded-md oai:px-3 oai:py-2 oai:text-left oai:text-sm oai:font-medium oai:data-[state=open]:rounded-b-none oai:data-[state=open]:border-b',
+          rowHoverClassName,
+          focusRingInsetClassName,
+        )}
+      >
         {publicUrl ? 'Request as curl' : 'Request body'}
         <ChevronDownIcon
           aria-hidden
-          className="oai:size-4 oai:shrink-0 oai:text-muted-foreground oai:transition-transform oai:group-data-[state=open]:rotate-180"
+          className="oai:size-4 oai:shrink-0 oai:text-muted-foreground oai:transition-transform oai:duration-200 oai:group-data-[state=open]:rotate-180"
         />
       </CollapsibleTrigger>
       <CollapsibleContent className="oai:relative">
@@ -781,10 +790,15 @@ function ProbabilityBars({ bars, ordinal }: { bars: Bar[]; ordinal: boolean }) {
 function Diagnostics({ rows, label }: { rows: { key: string; text: string }[]; label: string }) {
   return (
     <Collapsible>
-      <CollapsibleTrigger className="oai:group oai:flex oai:cursor-pointer oai:items-center oai:gap-1 oai:rounded-sm oai:text-xs oai:font-medium oai:text-muted-foreground oai:outline-none oai:hover:text-foreground oai:focus-visible:ring-2 oai:focus-visible:ring-ring/30">
+      <CollapsibleTrigger
+        className={cn(
+          'oai:group oai:flex oai:cursor-pointer oai:items-center oai:gap-1 oai:rounded-sm oai:text-xs oai:font-medium oai:text-muted-foreground oai:transition-colors oai:hover:text-foreground',
+          focusRingClassName,
+        )}
+      >
         <ChevronDownIcon
           aria-hidden
-          className="oai:size-3.5 oai:-rotate-90 oai:transition-transform oai:group-data-[state=open]:rotate-0"
+          className="oai:size-3 oai:-rotate-90 oai:transition-transform oai:duration-200 oai:group-data-[state=open]:rotate-0"
         />
         {label}
       </CollapsibleTrigger>
@@ -804,28 +818,29 @@ function Diagnostics({ rows, label }: { rows: { key: string; text: string }[]; l
 
 function DecisionWelcome({ onPick }: { onPick: (preset: DecisionPreset) => void }) {
   return (
-    <div className="oai:flex oai:min-h-80 oai:flex-col oai:items-center oai:justify-center oai:gap-4 oai:rounded-lg oai:border oai:border-dashed oai:p-6">
-      <EmptyState
-        icon={<ListChecksIcon />}
-        title="Ask for a decision"
-        description="Describe a state, ask questions with fixed answers, and see how likely each answer is."
-        className="oai:py-0"
-      />
-      <div className="oai:flex oai:max-w-xl oai:flex-wrap oai:justify-center oai:gap-2">
-        {PRESETS.map((preset) => (
-          <Button
-            key={preset.title}
-            type="button"
-            variant="outline"
-            size="sm"
-            className="oai:rounded-full"
-            title={preset.description}
-            onClick={() => onPick(preset)}
-          >
-            {preset.title}
-          </Button>
-        ))}
-      </div>
-    </div>
+    <EmptyState
+      framed
+      icon={<ListChecksIcon />}
+      title="Ask for a decision"
+      description="Describe a state, ask questions with fixed answers, and see how likely each answer is."
+      className="oai:min-h-80"
+      actions={
+        <div className="oai:flex oai:max-w-xl oai:flex-wrap oai:justify-center oai:gap-2">
+          {PRESETS.map((preset) => (
+            <Button
+              key={preset.title}
+              type="button"
+              variant="outline"
+              size="sm"
+              className="oai:rounded-full"
+              title={preset.description}
+              onClick={() => onPick(preset)}
+            >
+              {preset.title}
+            </Button>
+          ))}
+        </div>
+      }
+    />
   );
 }

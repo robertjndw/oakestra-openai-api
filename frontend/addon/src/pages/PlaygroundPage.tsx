@@ -145,7 +145,7 @@ function ModelsGate({
         description="Deploy a model on the Placement page. Once it is ready you can chat with it here."
         actions={
           <Button asChild>
-            <Link to={path('placement')}>Go to placement</Link>
+            <Link to={path('placement')}>Go to Placement</Link>
           </Button>
         }
       />
@@ -163,7 +163,7 @@ function ModelsGate({
       actions={
         admin ? (
           <Button asChild>
-            <Link to={path('models')}>Go to models</Link>
+            <Link to={path('models')}>Go to Models</Link>
           </Button>
         ) : undefined
       }

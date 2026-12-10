@@ -1,11 +1,13 @@
 import {
   Button,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  focusRingClassName,
   plural,
   Progress,
   StatusBadge,
@@ -220,7 +222,7 @@ function DeployedBadge({ deployment }: { deployment: Deployment }) {
     <Hint label={hint}>
       <button
         type="button"
-        className="oai:flex oai:min-w-0 oai:cursor-help oai:rounded-sm oai:outline-none oai:focus-visible:ring-2 oai:focus-visible:ring-ring"
+        className={cn('oai:flex oai:min-w-0 oai:cursor-help oai:rounded-sm', focusRingClassName)}
       >
         {badge}
       </button>
@@ -273,7 +275,7 @@ function SlotChip({ node, slot }: { node: Node; slot: Slot }) {
           added={slot.kind === 'added'}
           className="oai:shrink-0 oai:rounded-sm oai:leading-5 oai:font-medium"
         >
-          {slot.kind === 'added' ? 'new' : 'to remove'}
+          {slot.kind === 'added' ? 'New' : 'To remove'}
         </DiffBadge>
       ) : deployed ? (
         <DeployedBadge deployment={deployed} />
@@ -374,7 +376,7 @@ function BlockedNotice({ node, reason }: { node: Node; reason: string }) {
   const Icon = node.active ? TriangleAlertIcon : PowerOffIcon;
   return (
     <p className="oai:flex oai:h-7 oai:items-center oai:gap-2 oai:rounded-md oai:bg-muted oai:px-2.5 oai:text-xs oai:leading-3.5 oai:text-muted-foreground">
-      <Icon aria-hidden className={`oai:size-3.5 oai:shrink-0 ${node.active ? 'oai:text-warning' : ''}`} />
+      <Icon aria-hidden className={`oai:size-4 oai:shrink-0 ${node.active ? 'oai:text-warning' : 'oai:text-muted-foreground'}`} />
       <span className="oai:line-clamp-2">{reason}</span>
     </p>
   );
@@ -418,7 +420,7 @@ export function WorkerCard({ node }: { node: Node }) {
         </div>
         {blocked ? (
           <StatusBadge tone={node.active ? 'warning' : 'neutral'} dot={false}>
-            {node.active ? 'unavailable' : 'inactive'}
+            {node.active ? 'Unavailable' : 'Inactive'}
           </StatusBadge>
         ) : board.admin ? (
           <AddModelMenu node={node} slots={slots} drains={drains} />
@@ -435,7 +437,7 @@ export function WorkerCard({ node }: { node: Node }) {
           />
           <Meter
             label="GPU"
-            value={`${left.gpusFree} of ${node.vgpus} free`}
+            value={`${left.gpusFree}/${node.vgpus} free`}
             used={node.vgpus > 0 ? 1 - left.gpusFree / node.vgpus : 0}
           />
         </div>
@@ -456,7 +458,7 @@ export function WorkerCard({ node }: { node: Node }) {
           key={drain.reference}
           className="oai:flex oai:h-7 oai:items-center oai:gap-2 oai:rounded-md oai:bg-warning/10 oai:px-2.5 oai:text-xs oai:leading-3.5 oai:text-muted-foreground"
         >
-          <LoaderCircleIcon aria-hidden className="oai:size-3.5 oai:shrink-0 oai:animate-spin oai:text-warning" />
+          <LoaderCircleIcon aria-hidden className="oai:size-4 oai:shrink-0 oai:animate-spin oai:text-warning" />
           <span className="oai:line-clamp-2">
             Still stopping {drain.model_name} here until {formatClock(drain.until)}
           </span>
@@ -513,7 +515,7 @@ export function ClusterFrame({ name, workers }: { name: string; workers: number 
           </h2>
         </span>
         <span className="oai:shrink-0 oai:rounded-full oai:bg-muted oai:px-2 oai:text-xs oai:leading-5 oai:text-muted-foreground oai:tabular-nums">
-          {plural(workers, 'worker')}
+          {plural(workers, 'node')}
         </span>
       </header>
     </section>
@@ -763,9 +765,9 @@ export function GatewayCard({ endpoint, live, planned }: { endpoint: string; liv
       <div className="oai:flex oai:flex-1 oai:items-center oai:gap-3 oai:px-3">
         <span
           aria-hidden
-          className="oai:flex oai:size-9 oai:shrink-0 oai:items-center oai:justify-center oai:rounded-lg oai:bg-primary/10 oai:text-primary oai:ring-1 oai:ring-primary/20 oai:ring-inset"
+          className="oai:flex oai:size-9 oai:shrink-0 oai:items-center oai:justify-center oai:rounded-lg oai:border oai:text-muted-foreground"
         >
-          <NetworkIcon className="oai:size-4.5" />
+          <NetworkIcon className="oai:size-4" />
         </span>
         <div className="oai:min-w-0 oai:flex-1">
           <h2 className="oai:truncate oai:text-sm oai:leading-5 oai:font-semibold">OpenAI API</h2>
@@ -774,7 +776,7 @@ export function GatewayCard({ endpoint, live, planned }: { endpoint: string; liv
           </p>
         </div>
         <StatusBadge tone={live > 0 ? 'success' : 'neutral'} pulse={live === 0 && planned > 0}>
-          {live === 0 ? 'no routes' : plural(live, 'route')}
+          {live === 0 ? 'No routes' : plural(live, 'route')}
         </StatusBadge>
       </div>
       <div className="oai:flex oai:h-8 oai:items-center oai:justify-center oai:gap-4 oai:border-t oai:bg-muted/40 oai:px-3 oai:text-xs oai:text-muted-foreground">

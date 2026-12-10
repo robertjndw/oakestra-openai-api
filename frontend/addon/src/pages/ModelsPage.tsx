@@ -31,7 +31,7 @@ function Resources({ model }: { model: Model }) {
   return (
     <span className="oai:inline-flex oai:items-center oai:gap-3 oai:whitespace-nowrap oai:text-sm oai:tabular-nums">
       <span className="oai:inline-flex oai:items-center oai:gap-1" title="Memory">
-        <MemoryStickIcon aria-hidden className="oai:size-3.5 oai:text-muted-foreground" />
+        <MemoryStickIcon aria-hidden className="oai:size-4 oai:text-muted-foreground" />
         {formatMb(model.memory_mb)}
       </span>
       <span
@@ -42,7 +42,7 @@ function Resources({ model }: { model: Model }) {
         }
         title="GPUs"
       >
-        <GpuIcon aria-hidden className="oai:size-3.5 oai:text-muted-foreground" />
+        <GpuIcon aria-hidden className="oai:size-4 oai:text-muted-foreground" />
         {model.vgpus > 0 ? `${model.vgpus} GPU` : 'No GPU'}
       </span>
     </span>
@@ -207,7 +207,8 @@ export function ModelsPage() {
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Delete ${deleting?.name ?? 'model'}?`}
         description={deleteDescription}
-        confirmLabel="Delete"
+        confirmLabel="Delete model"
+        pendingLabel="Deleting..."
         destructive
         pending={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting, { onSettled: () => setDeleting(null) })}

@@ -14,8 +14,8 @@ import {
   Item,
   ItemActions,
   ItemContent,
-  ItemDescription,
   ItemTitle,
+  MetaList,
   OneTimeSecret,
   Page,
   QueryState,
@@ -159,17 +159,19 @@ function KeysContent() {
                       {key.prefix}...
                     </code>
                   </ItemTitle>
-                  <ItemDescription>
+                  <MetaList size="xs">
                     {admin ? (
-                      <>
+                      <span>
                         Owner: <span>{key.owner || 'admin-managed'}</span>
-                        {' · '}
-                      </>
+                      </span>
                     ) : null}
-                    Created <RelativeTime value={key.created_at} />
-                    {' · '}
-                    Last used <RelativeTime value={key.last_used_at} fallback="never" />
-                  </ItemDescription>
+                    <span>
+                      Created <RelativeTime value={key.created_at} />
+                    </span>
+                    <span>
+                      Last used <RelativeTime value={key.last_used_at} fallback="never" />
+                    </span>
+                  </MetaList>
                 </ItemContent>
                 <ItemActions>
                   <RowMenu label={`Actions for ${key.name}`}>
@@ -199,7 +201,8 @@ function KeysContent() {
         onOpenChange={(open) => !open && setRevoking(null)}
         title={`Revoke ${revoking?.name ?? 'key'}?`}
         description="Clients using this key stop working immediately."
-        confirmLabel="Revoke"
+        confirmLabel="Revoke key"
+        pendingLabel="Revoking..."
         destructive
         pending={revoke.isPending}
         onConfirm={() => revoking && revoke.mutate(revoking, { onSettled: () => setRevoking(null) })}
