@@ -160,14 +160,17 @@ export const GRAB = 'oai:cursor-grab oai:active:cursor-grabbing';
 
 const slotKey = (slot: Slot) => (slot.kind === 'added' ? `new-${slot.model.id}` : slot.deployment.id);
 
-function Meter({ label, value, used }: { label: string; value: string; used: number }) {
+/** No bar without `used`. The GPU meter leaves it out since models share the GPU. */
+function Meter({ label, value, used }: { label: string; value: string; used?: number }) {
   return (
     <div className="oai:flex oai:min-w-0 oai:flex-col oai:gap-1.5">
       <div className="oai:flex oai:items-baseline oai:justify-between oai:gap-2 oai:text-xs oai:leading-4">
         <span className="oai:text-muted-foreground">{label}</span>
         <span className="oai:truncate oai:font-medium oai:tabular-nums">{value}</span>
       </div>
-      <Progress value={Math.min(Math.max(used, 0), 1) * 100} aria-label={`${label} in use`} />
+      {used === undefined ? null : (
+        <Progress value={Math.min(Math.max(used, 0), 1) * 100} aria-label={`${label} in use`} />
+      )}
     </div>
   );
 }
@@ -435,11 +438,7 @@ export function WorkerCard({ node }: { node: Node }) {
             value={`${formatMb(left.memoryFree)} free`}
             used={left.memoryMax > 0 ? 1 - left.memoryFree / left.memoryMax : 0}
           />
-          <Meter
-            label="GPU"
-            value={`${left.gpusFree}/${node.vgpus} free`}
-            used={node.vgpus > 0 ? 1 - left.gpusFree / node.vgpus : 0}
-          />
+          <Meter label="GPU" value={node.vgpus > 0 ? `${plural(node.vgpus, 'GPU')}, shared` : 'None'} />
         </div>
       )}
       {slots.length > 0 ? (

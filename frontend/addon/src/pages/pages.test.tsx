@@ -806,7 +806,7 @@ describe('PlacementPage', () => {
     const good = await screen.findByTestId('node-worker-1');
     const bad = screen.getByTestId('node-worker-2');
     expect(within(good).getByText('32 GB free')).toBeTruthy();
-    expect(within(good).getByText('1/1 free')).toBeTruthy();
+    expect(within(good).getByText('1 GPU, shared')).toBeTruthy();
 
     fireEvent.dragStart(card);
     expect(within(bad).getByText(/No ModelPack CSI driver/)).toBeTruthy();
@@ -815,7 +815,7 @@ describe('PlacementPage', () => {
 
     expect(within(good).getByText('New')).toBeTruthy();
     expect(within(good).getByText('16 GB free')).toBeTruthy();
-    expect(within(good).getByText('0/1 free')).toBeTruthy();
+    expect(within(good).getByText('1 GPU, shared')).toBeTruthy();
     expect(within(bad).queryByText('New')).toBeNull();
     expect(posts()).toEqual([]);
 
@@ -838,7 +838,7 @@ describe('PlacementPage', () => {
     const first = within(await screen.findByTestId('node-worker-1'));
     await user.click(await first.findByRole('button', { name: `Take ${model.name} off this node` }));
     expect(first.getByText('To remove')).toBeTruthy();
-    expect(first.getByText('1/1 free')).toBeTruthy();
+    expect(first.getByText('1 GPU, shared')).toBeTruthy();
     expect(deletes()).toEqual([]);
 
     await user.click(first.getByRole('button', { name: 'Keep' }));
@@ -1001,19 +1001,18 @@ describe('placement plan', () => {
     expect(routeOf(slots([], assign(EMPTY_PLAN, model, worker, [])))).toBe('planned');
   });
 
-  it('counts planned models against free memory and GPUs', () => {
+  it('counts planned models against free memory', () => {
     const plan = assign(EMPTY_PLAN, model, worker, []);
     const left = capacity(worker, slotsOn(worker, [], [model], plan));
-    expect(left).toMatchObject({ memoryFree: 32768 - 16384, gpusFree: 0 });
+    expect(left).toEqual({ memoryFree: 32768 - 16384, memoryMax: 32768 });
   });
 
   it('gives back what a planned removal frees', () => {
     const slots = slotsOn(worker, [ready], [model], { added: [], removed: [ready.id] });
-    expect(capacity(worker, slots)).toMatchObject({ memoryFree: 32768 + 16384, gpusFree: 1 });
-    // Only the GPU of the model that stays is taken; memory already reflects it.
+    expect(capacity(worker, slots)).toMatchObject({ memoryFree: 32768 + 16384 });
+    // Free memory already reflects the model that stays.
     expect(capacity(worker, slotsOn(worker, [ready], [model], EMPTY_PLAN))).toMatchObject({
       memoryFree: 32768,
-      gpusFree: 0,
     });
   });
 
@@ -1021,7 +1020,12 @@ describe('placement plan', () => {
     expect(dropBlocker(worker, big, [])).toMatch(/Needs 39 GB/);
     const taken = slotsOn(worker, [ready], [model], EMPTY_PLAN);
     expect(dropBlocker(worker, model, taken)).toMatch(/already on this node/);
-    expect(dropBlocker(worker, { ...big, memory_mb: 1, vgpus: 1 }, taken)).toMatch(/Needs 1 GPU, 0 free/);
+    // Models share a node's GPU; only a node with too few GPUs refuses one.
+    expect(dropBlocker(worker, { ...big, memory_mb: 1, vgpus: 1 }, taken)).toBeNull();
+    expect(dropBlocker(worker, { ...big, memory_mb: 1, vgpus: 2 }, taken)).toMatch(/Needs 2 GPUs, this node has 1/);
+    expect(dropBlocker(node({ vgpus: 0 }), { ...big, memory_mb: 1, vgpus: 1 }, [])).toMatch(
+      /Needs 1 GPU, this node has none/,
+    );
   });
 
   it('refuses a reference that a node is still draining, until the drain ends', () => {
