@@ -10,8 +10,10 @@
 //	starting    wait for the engine to answer /health and /v1/models
 //	ready       probe; three failures in a row make it unhealthy
 //	unhealthy   probe; the first success makes it ready again
-//	failed      untouched until Retry or Delete
-//	deleting    delete the service, then the row
+//	failed      untouched until Retry or Delete, except for a schedule
+//	            timeout, which is still watched
+//	deleting    delete the service, then the row; a refusal fails the row,
+//	            a second refusal drops it
 //
 // Each row also carries a phase for the UI (Phase), which the lifecycle
 // never reads. Every state but scheduling has one fixed phase: pending is
@@ -75,6 +77,24 @@
 // A failed deployment is never retried on its own and nothing is placed
 // automatically. A transient Oakestra error leaves the row in its state with
 // the error text recorded; the next tick tries again.
+//
+// A deployment that ran out of OOA_SCHEDULE_TIMEOUT is the one failure the
+// loop keeps reading: its service and instance are left alone, so the status
+// still arrives, and the row moves to starting if the engine comes up late
+// (reviveLate). Nothing is created or deployed by that, which is why it is
+// not a Retry: Retry deletes the service, and a model pull that was merely
+// slow would begin again.
+//
+// A removal Oakestra refuses for what it is, rather than for the state it is
+// in, ends in failed with that reason instead of being asked again on every
+// tick: in a p2p network a node turns down a service it does not count as
+// this addon's, and no repetition changes its mind. The row keeps its service
+// id, so another Delete asks once more; refused a second time, the row goes
+// anyway, with the service it could not remove named in the log, since a
+// deployment nobody can delete would be worse than a service left behind. A
+// service Oakestra no longer has is not a refusal at all: the clients count a
+// missing service as deleted, so a service removed behind the addon's back
+// lets the row go on the first Delete.
 //
 // The SLA depends on the node in one place: a GPU model served by vLLM on a
 // unified-memory node (GPUs but no VRAM reported, e.g. a GB10) gets a

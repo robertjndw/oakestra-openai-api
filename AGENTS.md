@@ -95,6 +95,11 @@ Unix socket instead; its wire facts are in the same `doc.go`. The rest of the co
 `oakestra.Client` and must not branch on the plane, except `cmd` (which client) and `config`
 (which variables are required, default admin auth).
 
+In a p2p network (`ORCHESTRATION_PLANE=p2p`) the addon uses `oakestra.P2PClient` over the node's
+Unix socket instead; its wire facts are in the same `doc.go`. The rest of the code only sees
+`oakestra.Client` and must not branch on the plane, except `cmd` (which client) and `config`
+(which variables are required, default admin auth).
+
 ## Invariants
 
 - Nothing is deleted because a node vanished from a listing. Only the user removes deployments.
@@ -105,5 +110,6 @@ Unix socket instead; its wire facts are in the same `doc.go`. The rest of the co
 - `/v1` responses carry no node or deployment details unless `OOA_DEBUG_HEADERS` is set.
 - Engine host ports are unique per node IP (`UNIQUE(node_ip, host_port)` is the allocator).
 - A failed deployment is never retried automatically; Retry is the user's decision. That holds when
-  the node keeps downloading in the background too.
+  the node keeps downloading in the background too. A schedule timeout only stops waiting: the
+  service stays, and the row resumes if the engine comes up late.
 - Model pull progress lives in memory only and never appears on `/v1`.
