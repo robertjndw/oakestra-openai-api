@@ -425,12 +425,12 @@ make smoke      # end-to-end against the running demo stack
 make up / make down   # start / stop the demo stack (down also drops its data volume)
 ```
 
-Frontend (`frontend/addon`). The dashboard SDK and UI packages come from GitHub Packages, so add a
-token with `read:packages` to your user npm config once (pnpm ignores credentials in the repo's
-`.npmrc`):
+Frontend (`frontend/addon`). The dashboard packages come from GitHub Packages, which needs a token
+with `read:packages` even for public packages. pnpm ignores credentials in the repo's `.npmrc`, so
+set it once in your user config:
 
 ```sh
-echo "//npm.pkg.github.com/:_authToken=$(gh auth token)" >> ~/.npmrc
+pnpm config set --global //npm.pkg.github.com/:_authToken "$(gh auth token)"
 cd frontend/addon
 pnpm install
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
@@ -440,5 +440,10 @@ pnpm dev        # Vite dev server on port 5182
 The dev server proxies `/api` to `OPENAI_API_DEV_API`, which defaults to `http://127.0.0.1:8080`.
 Point it at the backend's admin listener; with the demo stack running that is
 `OPENAI_API_DEV_API=http://127.0.0.1:8096 pnpm dev`.
+
+To build against unreleased dashboard changes, run `pnpm pack:local` in dashboard-v2, then
+`pnpm deps:local` here. It installs the packed tarballs without touching `pnpm-workspace.yaml` or
+the lockfile; `pnpm deps:published` switches back. Set `DASHBOARD_DIR` if the dashboard isn't next
+to this repository's main checkout.
 
 See [AGENTS.md](AGENTS.md) for the code layout, conventions and invariants.

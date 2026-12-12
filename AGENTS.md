@@ -20,9 +20,14 @@ make smoke      # deploy/smoke.sh against the running demo stack
 ```
 
 Frontend, in `frontend/addon`. `@oakestra/dashboard-sdk`, `@oakestra/ui` and
-`@oakestra/eslint-config` come from GitHub Packages, which needs a `read:packages` token in your
-user npm config (`//npm.pkg.github.com/:_authToken=...`; pnpm ignores credentials in the repo's
-`.npmrc`):
+`@oakestra/eslint-config` come from GitHub Packages. The registry needs a token even for public
+packages and pnpm ignores credentials in the repo's `.npmrc`, so set it once with
+`pnpm config set --global //npm.pkg.github.com/:_authToken "$(gh auth token)"`. Docker builds take
+it as the build secret `NODE_AUTH_TOKEN`, which compose reads from the environment variable of that
+name. To build against unreleased dashboard changes, run `pnpm pack:local` in dashboard-v2 and then
+`pnpm deps:local` here (set `DASHBOARD_DIR` if the dashboard isn't next to this repository's main
+checkout); `pnpm deps:published` switches back. Never commit `overrides` or local paths in
+`pnpm-workspace.yaml` or `pnpm-lock.yaml`.
 
 ```sh
 pnpm install && pnpm typecheck && pnpm lint && pnpm test && pnpm build
