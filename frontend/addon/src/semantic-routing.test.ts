@@ -202,12 +202,12 @@ describe('previewRouting', () => {
     const warn = (classifier: string, models: Model[], d = deployments) =>
       previewRouting(form({ ...described, classifier }), models, d).warnings.filter((w) => w.includes('lassifier'));
 
-    expect(warn('', [coder])).toEqual(['No classifier is set, so requests are routed without topic or difficulty.']);
+    expect(warn('', [coder])).toEqual(['No classifier is set, so requests are routed without topic, difficulty or priority.']);
     expect(warn('ghost', [coder])).toEqual(['Classifier "ghost" is not a model.']);
     expect(warn('coder', [coder])).toEqual(['Classifier "coder" does not serve decisions.']);
     const clef = chatModel('clef', {}, { capabilities: ['decisions'], auto: false });
     expect(warn('clef', [coder, clef])).toEqual([
-      'Classifier "clef" has no ready deployment, so requests are routed without topic or difficulty.',
+      'Classifier "clef" has no ready deployment, so requests are routed without topic, difficulty or priority.',
     ]);
     expect(warn('clef', [coder, clef], [...deployments, ...ready(clef)])).toEqual([]);
   });

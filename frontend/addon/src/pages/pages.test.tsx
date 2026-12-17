@@ -2394,7 +2394,8 @@ describe('ModelDialog labels', () => {
     const backend = labelsBackend(labelled.labels);
     const user = await openEditor(backend);
     expect(screen.getByText('Code')).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>('label 1 key').value).toBe('Speed');
+    expect(screen.getByLabelText<HTMLInputElement>('label 1 key').value).toBe('team');
+    expect(screen.getByRole('combobox', { name: 'Speed' }).textContent).toContain('fast');
     // An unknown tier stays selectable instead of being shown as "None".
     expect(screen.getByRole('combobox', { name: 'Size' }).textContent).toContain('XL');
     await user.click(screen.getByRole('switch', { name: 'Eligible for auto' }));
@@ -2403,7 +2404,7 @@ describe('ModelDialog labels', () => {
     expect(patched(backend)[0]?.body).toMatchObject({ auto: false, labels: labelled.labels });
   });
 
-  it('edits domains, size and other labels', async () => {
+  it('edits domains, size, speed and other labels', async () => {
     const backend = labelsBackend({ team: 'a' });
     const user = await openEditor(backend);
     const goodAt = screen.getByRole('combobox', { name: 'Good at' });
@@ -2413,12 +2414,15 @@ describe('ModelDialog labels', () => {
     await user.click(screen.getByRole('combobox', { name: 'Size' }));
     await user.click(await screen.findByRole('option', { name: 'small' }));
     await user.click(screen.getByRole('button', { name: 'Add label' }));
-    await user.type(screen.getByLabelText('label 2 key'), 'Speed');
-    await user.type(screen.getByLabelText('label 2 value'), 'fast');
+    await user.type(screen.getByLabelText('label 2 key'), 'region');
+    await user.type(screen.getByLabelText('label 2 value'), 'eu');
+    expect(screen.getByRole('combobox', { name: 'Speed' }).textContent).toContain('Measured');
+    await user.click(screen.getByRole('combobox', { name: 'Speed' }));
+    await user.click(await screen.findByRole('option', { name: 'slow' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(patched(backend)).toHaveLength(1));
     expect(patched(backend)[0]?.body).toMatchObject({
-      labels: { team: 'a', domains: 'legal,code', tier: 'small', Speed: 'fast' },
+      labels: { team: 'a', domains: 'legal,code', tier: 'small', speed: 'slow', region: 'eu' },
     });
   });
 

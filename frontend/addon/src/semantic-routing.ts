@@ -306,14 +306,14 @@ export function previewRouting(
 
   const classifier = form.classifier;
   if (!classifier) {
-    warnings.push('No classifier is set, so requests are routed without topic or difficulty.');
+    warnings.push('No classifier is set, so requests are routed without topic, difficulty or priority.');
   } else {
     const found = models.find((m) => m.name === classifier);
     if (!found) warnings.push(`Classifier "${classifier}" is not a model.`);
     else if (!capabilitiesOf(found).includes('decisions')) {
       warnings.push(`Classifier "${classifier}" does not serve decisions.`);
     } else if (!readyCount.has(found.id)) {
-      warnings.push(`Classifier "${classifier}" has no ready deployment, so requests are routed without topic or difficulty.`);
+      warnings.push(`Classifier "${classifier}" has no ready deployment, so requests are routed without topic, difficulty or priority.`);
     }
   }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -293,4 +294,57 @@ func TestAutoRoutesByDomainEndToEnd(t *testing.T) {
 		t.Fatalf("explanation = %+v, %v", ex, err)
 	}
 	waitInflightZero(t, g)
+}
+
+func TestSpeedEstimate(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	var s speed
+	s.observe(5, time.Millisecond, now) // too short to count
+	for range 2 {
+		s.observe(100, time.Second, now)
+	}
+	if got := s.tokensPerSecond(now); got != 0 {
+		t.Fatalf("speed after 2 answers = %v", got)
+	}
+	s.observe(200, time.Second, now)
+	if got := s.tokensPerSecond(now); math.Abs(got-130) > 1e-9 {
+		t.Fatalf("speed = %v, want 130", got)
+	}
+	later := now.Add(speedTTL)
+	if got := s.tokensPerSecond(later); got != 0 {
+		t.Fatalf("stale speed = %v", got)
+	}
+	// The old estimate does not leak into a fresh one.
+	for range minSpeedSamples {
+		s.observe(50, time.Second, later)
+	}
+	if got := s.tokensPerSecond(later); got != 50 {
+		t.Fatalf("speed after a pause = %v, want 50", got)
+	}
+}
+
+func TestCandidatesCarryMeasuredSpeed(t *testing.T) {
+	a := newEngine(t, func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(10 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":40}}`))
+	})
+	g := newGateway(t, Options{})
+	g.SetEndpoints([]Endpoint{endpointFor("d1", "llama", a)})
+	var got float64
+	g.SetStrategy(fnStrategy(func(_ context.Context, _ scheduler.Request, c []scheduler.Candidate) ([]scheduler.Candidate, error) {
+		got = c[0].TokensPerSecond
+		return c, nil
+	}))
+	for i := range minSpeedSamples + 1 {
+		if i > 0 && got != 0 {
+			t.Fatalf("speed %v after %d answers", got, i-1)
+		}
+		if rec := do(t, g, "POST", "/v1/chat/completions", `{"model":"auto","messages":[]}`); rec.Code != 200 {
+			t.Fatal(rec.Body)
+		}
+	}
+	// 40 tokens in at least 10 ms.
+	if got <= 0 || got > 4000 {
+		t.Fatalf("speed = %v", got)
+	}
 }

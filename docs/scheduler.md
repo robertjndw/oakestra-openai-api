@@ -4,8 +4,9 @@ A strategy decides where requests for the model `auto` go. Two are built in:
 
 - `least-inflight` (the default): the ready deployment with the fewest requests in flight, then the
   lowest recent time to first byte.
-- `semantic`: asks a decision model you deploy what a chat request is about and how hard it is, and
-  prefers the models labelled for that. The design is in [semantic-routing.md](semantic-routing.md).
+- `semantic`: asks a decision model you deploy what a chat request is about, how hard it is and
+  whether speed or quality matters more, and prefers the models labelled for that. The design is in
+  [semantic-routing.md](semantic-routing.md).
 
 ## Semantic routing
 
@@ -17,6 +18,7 @@ start, which starts with the default config). Then:
    `default_domain`, but rules, fit and stickiness still apply.
 2. Label the chat models: `domains=code,math` for what a model is good at (a model without it counts
    as `default_domain`), optionally `tier=small` or `tier=large`, and any labels your rules prefer.
+   Speed is measured; `speed=fast` or `speed=slow` overrides it.
 3. Describe the domains in the config so the classifier knows what they mean.
 
 ```json
@@ -39,7 +41,8 @@ are in [semantic-routing.md](semantic-routing.md#scheduler-setting).
 
 For chat and text completions the order is: candidates that fit (context length, tool support)
 first, then those that cover the chosen domain while below `max_inflight`, then the rules in order,
-then the tier for the difficulty, then the deployment that served the conversation's previous turn,
+then the faster or the larger models when the request favours speed or quality, then the tier for
+the difficulty, then the deployment that served the conversation's previous turn,
 then least-inflight. Nothing is dropped, so failover still works. Embeddings and decision requests
 use least-inflight. A failing classifier is skipped for 15 seconds and never fails a request.
 
@@ -116,7 +119,8 @@ func (s *tiered) Rank(ctx context.Context, r Request, c []Candidate) ([]Candidat
 
 `Candidate.Labels` are the labels of the model (set with `PATCH /admin/v1/models/{id}`, see
 [models.md](models.md#engine-command)); `Candidate.InFlight` and `TTFT` are a snapshot of live
-numbers taken for this request. `Candidate.MaxModelLen` is the engine's context length (0 when it
+numbers taken for this request, and `TokensPerSecond` is how fast it recently generated output (0
+when unknown). `Candidate.MaxModelLen` is the engine's context length (0 when it
 reports none) and `Candidate.Features` what it accepts beyond its routes (`tools`, `reasoning`).
 
 `Deps.Complete` runs a non-streaming chat completion on a ready model of your choice.

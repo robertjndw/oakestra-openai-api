@@ -57,7 +57,7 @@ function ClassifierSection() {
     <FormSection
       id="semantic-classifier"
       title="Classifier"
-      description="A decision model that works out what a request is about and how hard it is. Run it on a GPU: on a CPU most calls time out and routing falls back to the remembered or default domain."
+      description="A decision model that works out what a request is about, how hard it is and whether speed or quality matters more. Run it on a GPU: on a CPU most calls time out and routing falls back to the remembered or default domain."
     >
       <SelectField
         name="classifier"
@@ -127,7 +127,7 @@ function ThresholdsSection() {
         min={0}
         max={1}
         step={0.05}
-        description="A running chat changes domain or difficulty only at this probability or higher, so that it keeps using the engine's prompt cache."
+        description="A running chat changes domain, difficulty or priority only at this probability or higher, so that it keeps using the engine's prompt cache."
         resetTo={DEFAULTS.switch_probability}
         resetLabel={`Reset to default (${DEFAULTS.switch_probability})`}
       />

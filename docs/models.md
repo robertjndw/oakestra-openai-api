@@ -23,21 +23,22 @@ for that model, and "Add your own" opens it empty.
 | Serves | What the model answers: Chat (chat, completions), Embeddings (`/v1/embeddings`) and/or Decisions (`/v1/systemone`, `/v1/decisions`). Defaults to Chat. Locked while the model has deployments. |
 | Eligible for auto | Whether `auto` may route to this model. |
 | Good at | Label `domains`: the topics the model handles well, such as `code` or `math`, which the `semantic` [scheduler strategy](scheduler.md) routes by. Type a name and press Enter or a comma; names are lowercase letters, digits and `-`. The dialog suggests the domains of the scheduler setting and its default domain, and any other name is allowed. A model without any counts as the scheduler's default domain. |
-| Size | Label `tier`: `small` or `large`, or none. Easy prompts prefer small models, hard ones large. |
-| Other labels | Any further labels as key/value pairs, matched by the scheduler's rules (`speed=fast`). Keys must not be empty or repeated, and `domains` and `tier` are set with the fields above. |
+| Size | Label `tier`: `small` or `large`, or none. Easy prompts prefer small models. Hard ones, and ones that need a careful answer, prefer large models. |
+| Speed | Label `speed`: `fast` or `slow`. With Measured, the gateway goes by the tokens per second of each deployment's recent answers. Prompts that need a quick answer prefer fast models. |
+| Other labels | Any further labels as key/value pairs, matched by the scheduler's rules (`region=eu`). Keys must not be empty or repeated, and `domains`, `tier` and `speed` are set with the fields above. |
 
-Good at, Size and Other labels only show while Chat is ticked. Unticking Chat keeps the labels, it
-never removes them.
+Good at, Size, Speed and Other labels only show while Chat is ticked. Unticking Chat keeps the
+labels, it never removes them.
 
 The dialog reads the model's size, context length and chat template from its registry and suggests
 memory, GPUs and engine arguments; [Sizing from the artifact](#sizing-from-the-artifact) explains how.
 
-While a model has deployments only "eligible for auto" and labels can be edited, which includes
-Good at, Size and Other labels. A model can be deleted once its deployments are removed.
+While a model has deployments only "eligible for auto" and labels can be edited, which includes Good
+at, Size, Speed and Other labels. A model can be deleted once its deployments are removed.
 
 Saving replaces the whole label set, so the dialog sends back every label it did not change exactly
-as stored. That includes labels it has no field for: a `tier` value other than `small` or `large`
-set through the API stays selectable in Size and is only replaced when you pick another.
+as stored. An unusual `tier` or `speed` value set through the API stays selectable and is only
+replaced when you pick another.
 
 ## Engine command
 

@@ -60,6 +60,9 @@ type Candidate struct {
 	InFlight int
 	// TTFT is the recent time to response headers, 0 when unknown.
 	TTFT time.Duration
+	// TokensPerSecond is how fast the deployment recently generated output
+	// for one request, 0 when unknown.
+	TokensPerSecond float64
 	// MaxModelLen is the engine's context length, 0 when it reports none.
 	MaxModelLen int
 	// Features lists what the engine accepts beyond its routes ("tools",

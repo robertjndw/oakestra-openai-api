@@ -62,15 +62,16 @@
 // # Semantic routing
 //
 // [Semantic] (semantic*.go, designed in docs/semantic-routing.md) reads
-// what models are good at from their labels (domains, tier) and asks the
-// configured classifier, through Deps.Decide, for the domain and difficulty
-// of the newest user message, only when the answer can change the order.
-// It remembers each conversation under a length-delimited hash of its
-// system, developer and user messages (never the text) for 30 minutes, at
-// most 10000 entries, so retries and tool loops make no call and a next
-// turn changes domain or difficulty only at switch_probability. After a
-// classifier failure (its own timeout included, a cancelled request not)
-// the classifier is skipped for 15 seconds. The order is a stable sort of
-// least-inflight by fit, domain under max_inflight, rules, difficulty tier
-// and same deployment; nothing is dropped.
+// what models are good at from their labels (domains, tier, speed) and asks
+// the configured classifier, through Deps.Decide, for the domain, the
+// difficulty and whether speed or quality matters more for the newest user
+// message, only when the answer can change the order. It remembers each
+// conversation under a length-delimited hash of its system, developer and
+// user messages (never the text) for 30 minutes, at most 10000 entries, so
+// retries and tool loops make no call and a next turn changes an answer
+// only at switch_probability. After a classifier failure (its own timeout
+// included, a cancelled request not) the classifier is skipped for 15
+// seconds. The order is a stable sort of least-inflight by fit, domain
+// under max_inflight, rules, speed or quality, difficulty tier and same
+// deployment; nothing is dropped.
 package scheduler

@@ -1,5 +1,5 @@
 /**
- * How a model's free-form labels map onto the dialog: `domains` and `tier` get their own
+ * How a model's free-form labels map onto the dialog: `domains`, `tier` and `speed` get their own
  * fields, everything else is a key/value list. The backend replaces the whole label map on a
  * save, so a label the user did not touch must come back byte for byte, including values the
  * dialog has no field for (an unknown `tier` set through the API).
@@ -14,6 +14,8 @@ export interface LabelFields {
   domains: string[];
   /** The raw value; '' when the model has no tier. */
   tier: string;
+  /** The raw value; '' when the speed is measured. */
+  speed: string;
   others: LabelPair[];
 }
 
@@ -29,7 +31,9 @@ export const DOMAIN_NAME = /^[a-z0-9-]+$/;
 
 export const TIERS = ['small', 'large'] as const;
 
-const SPECIAL = new Set(['domains', 'tier']);
+export const SPEEDS = ['fast', 'slow'] as const;
+
+const SPECIAL = new Set(['domains', 'tier', 'speed']);
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
@@ -60,6 +64,7 @@ export function labelFields(labels: Record<string, string> | undefined): LabelFi
   return {
     domains: splitDomains(labelEntry(all, 'domains')?.[1] ?? ''),
     tier: labelEntry(all, 'tier')?.[1] ?? '',
+    speed: labelEntry(all, 'speed')?.[1] ?? '',
     others: Object.entries(all)
       .filter(([key]) => !SPECIAL.has(normalizeKey(key)))
       .map(([key, value]) => ({ key, value })),
@@ -103,8 +108,10 @@ export function buildLabels(
     const domains = cleanDomains(fields.domains);
     if (domains.length > 0) out.domains = domains.join(',');
   }
-  if (fields.tier === initial.tier) keep('tier');
-  else if (fields.tier.trim()) out.tier = fields.tier.trim();
+  for (const name of ['tier', 'speed'] as const) {
+    if (fields[name] === initial[name]) keep(name);
+    else if (fields[name].trim()) out[name] = fields[name].trim();
+  }
   return out;
 }
 
@@ -132,7 +139,7 @@ export function validateLabels(
     else if (SPECIAL.has(key)) {
       issues.push({
         path: ['others', index, 'key'],
-        message: key === 'domains' ? 'Set this under Good at.' : 'Set this under Size.',
+        message: `Set this under ${{ domains: 'Good at', tier: 'Size', speed: 'Speed' }[key]}.`,
       });
     } else if (seen.has(key)) {
       issues.push({ path: ['others', index, 'key'], message: 'This key is used twice.' });

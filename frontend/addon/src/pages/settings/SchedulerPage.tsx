@@ -21,7 +21,7 @@ const STRATEGY_DESCRIPTIONS: Record<string, string> = {
   'least-inflight':
     'Sends each request to the ready deployment with the fewest requests in flight, then the lowest known time to first token.',
   [SEMANTIC]:
-    'Asks a decision model what a request is about and how hard it is, then prefers the models labelled for that. Set the labels under Routing in the model dialog.',
+    'Asks a decision model what a request is about, how hard it is and whether speed or quality matters more, then prefers the models labelled for that. Set the labels under Routing in the model dialog.',
 };
 
 const pair = z.object({ key: z.string(), value: z.string() });

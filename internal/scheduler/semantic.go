@@ -33,9 +33,23 @@ const classifierBackoff = 15 * time.Second
 const (
 	domainQuestion     = "domain"
 	difficultyQuestion = "difficulty"
+	priorityQuestion   = "priority"
 )
 
 var difficultyLevels = []string{"easy", "medium", "hard"}
+
+// priorities are the answers to the priority question. With balanced the
+// difficulty decides.
+var priorities = map[string]string{
+	"speed":    "a quick answer is enough: small talk, short facts, simple rewriting, translation or extraction",
+	"balanced": "neither clearly matters more",
+	"quality":  "a careful answer is worth waiting for: analysis, planning, difficult code, advice with consequences",
+}
+
+// fastShare is how close to the fastest comparable deployment a measured
+// speed must be to count as fast. The margin keeps noise between equal
+// engines from sorting them.
+const fastShare = 0.8
 
 var errClassifyTimeout = errors.New("classifier timed out")
 
@@ -94,7 +108,10 @@ type candInfo struct {
 	// label covers the default domain.
 	domains []string
 	tier    string
-	labels  map[string]string
+	// speed is the model's speed label, "fast" or "slow". It overrides what
+	// the gateway measured.
+	speed  string
+	labels map[string]string
 }
 
 func (s *semantic) info(c Candidate) candInfo {
@@ -114,6 +131,9 @@ func (s *semantic) info(c Candidate) candInfo {
 	if t := in.labels["tier"]; t == "small" || t == "large" {
 		in.tier = t
 	}
+	if v := in.labels["speed"]; v == "fast" || v == "slow" {
+		in.speed = v
+	}
 	return in
 }
 
@@ -131,11 +151,59 @@ type choice struct {
 }
 
 // recalled is the outcome stored under this exact conversation key.
-func recalled(value, said string) choice {
+func recalled(r remembered) choice {
+	value, said := r.value, r.said
 	if value != "" && strings.HasPrefix(said, value+" (") {
 		return choice{value: value, ok: true, said: said, how: said + ", remembered", full: true}
 	}
 	return choice{value: value, ok: true, said: said, how: "remembered; the classifier said " + said}
+}
+
+// pending is one question about a request and what became of it.
+type pending struct {
+	// id is the question's key in the request and the memory, name its step
+	// in an explanation.
+	id, name string
+	// matters is false when no answer could change the order; idle says why.
+	matters bool
+	idle    string
+	// offered are the valid answers.
+	offered []string
+	// remembered is the conversation's value so far, "" for none.
+	remembered string
+	got        choice
+}
+
+func (s *semantic) question(q *pending) Question {
+	switch q.id {
+	case domainQuestion:
+		opts := make(map[string]string, len(q.offered))
+		for _, o := range q.offered {
+			opts[o] = s.cfg.Domains[o]
+		}
+		return Question{Instructions: "Which topic is this request about?", Options: opts}
+	case difficultyQuestion:
+		return Question{Instructions: "How hard is this request to answer well?", Levels: q.offered}
+	default:
+		return Question{Instructions: "What matters more for this request, a fast answer or a high quality one?", Options: priorities}
+	}
+}
+
+// speedsDiffer reports whether preferring speed could change the order: the
+// speed labels differ, or a measured speed is clearly below another.
+func speedsDiffer(c []Candidate, infos []candInfo) bool {
+	labels := map[string]bool{}
+	slowest, fastest := 0.0, 0.0
+	for i := range c {
+		labels[infos[i].speed] = true
+		if v := c[i].TokensPerSecond; v > 0 && infos[i].speed == "" {
+			if slowest == 0 || v < slowest {
+				slowest = v
+			}
+			fastest = max(fastest, v)
+		}
+	}
+	return len(labels) > 1 || slowest < fastest*fastShare
 }
 
 func (c choice) detail(value string) string {
@@ -184,8 +252,14 @@ func (s *semantic) rank(ctx context.Context, r Request, c []Candidate, explain b
 		step("Domains", "%s", detail)
 	}
 
-	askDomain := s.cfg.Classifier != "" && len(sets) > 1
-	askDifficulty := s.cfg.Classifier != "" && len(tiers) > 1
+	questions := []*pending{
+		{id: domainQuestion, name: "Domain", matters: len(sets) > 1, offered: options,
+			idle: "not asked: every candidate covers the same domains"},
+		{id: difficultyQuestion, name: "Difficulty", matters: len(tiers) > 1, offered: difficultyLevels,
+			idle: "not asked: every candidate has the same tier"},
+		{id: priorityQuestion, name: "Priority", matters: len(tiers) > 1 || speedsDiffer(base, infos),
+			offered: slices.Sorted(maps.Keys(priorities)), idle: "not asked: the candidates do not differ in tier or speed"},
+	}
 
 	now := s.now()
 	conv := readConversation(r)
@@ -202,42 +276,31 @@ func (s *semantic) rank(ctx context.Context, r Request, c []Candidate, explain b
 			rem, haveRem = lookup(conv.prev, now)
 		}
 	}
-	remDomain := ""
-	if haveRem && active[rem.domain] {
-		remDomain = rem.domain
-	}
-	remDifficulty := ""
-	if haveRem {
-		remDifficulty = rem.difficulty
-	}
 
-	domain := choice{value: remDomain, how: "remembered from the conversation"}
-	difficulty := choice{value: remDifficulty, how: "remembered from the conversation"}
-	needDomain, needDifficulty := false, false
-	switch {
-	case haveCur && rem.domainOK && (rem.domain == "" || active[rem.domain]):
-		domain = recalled(rem.domain, rem.domainSaid)
-	case askDomain:
-		needDomain = true
-	case s.cfg.Classifier == "":
-		domain.how = "no classifier configured"
-	default:
-		domain.how = "not asked: every candidate covers the same domains"
-	}
-	switch {
-	case haveCur && rem.difficultyOK:
-		difficulty = recalled(rem.difficulty, rem.difficultySaid)
-	case askDifficulty:
-		needDifficulty = true
-	case s.cfg.Classifier == "":
-		difficulty.how = "no classifier configured"
-	default:
-		difficulty.how = "not asked: every candidate has the same tier"
+	var open []*pending
+	for _, q := range questions {
+		was := rem.answers[q.id]
+		// A domain no ready model covers any more does not count.
+		valid := was.value == "" || slices.Contains(q.offered, was.value) || (q.id == domainQuestion && active[was.value])
+		if valid {
+			q.remembered = was.value
+		}
+		q.got = choice{value: q.remembered, how: "remembered from the conversation"}
+		switch {
+		case haveCur && was.ok && valid:
+			q.got = recalled(was)
+		case s.cfg.Classifier == "":
+			q.got.how = "no classifier configured"
+		case q.matters:
+			open = append(open, q)
+		default:
+			q.got.how = q.idle
+		}
 	}
 
 	var latency time.Duration
 	asked := false
-	if needDomain || needDifficulty {
+	if len(open) > 0 {
 		var why string
 		switch {
 		case conv.text == "":
@@ -247,16 +310,9 @@ func (s *semantic) rank(ctx context.Context, r Request, c []Candidate, explain b
 		case s.skipping(now):
 			why = "classifier skipped after a recent failure"
 		default:
-			qs := map[string]Question{}
-			if needDomain {
-				opts := make(map[string]string, len(options))
-				for _, o := range options {
-					opts[o] = s.cfg.Domains[o]
-				}
-				qs[domainQuestion] = Question{Instructions: "Which topic is this request about?", Options: opts}
-			}
-			if needDifficulty {
-				qs[difficultyQuestion] = Question{Instructions: "How hard is this request to answer well?", Levels: difficultyLevels}
+			qs := make(map[string]Question, len(open))
+			for _, q := range open {
+				qs[q.id] = s.question(q)
 			}
 			var answers map[string]Answer
 			var err error
@@ -268,11 +324,8 @@ func (s *semantic) rank(ctx context.Context, r Request, c []Candidate, explain b
 					s.recordSuccess(ctx)
 				}
 				by := fmt.Sprintf("asked %s in %d ms", s.cfg.Classifier, latency.Milliseconds())
-				if needDomain {
-					domain = s.decide(answers[domainQuestion], remDomain, options, by)
-				}
-				if needDifficulty {
-					difficulty = s.decide(answers[difficultyQuestion], remDifficulty, difficultyLevels, by)
+				for _, q := range open {
+					q.got = s.decide(answers[q.id], q.remembered, q.offered, by)
 				}
 			case ctx.Err() != nil:
 				// The client went away or the rank budget ran out; that
@@ -286,15 +339,13 @@ func (s *semantic) rank(ctx context.Context, r Request, c []Candidate, explain b
 			}
 		}
 		if why != "" {
-			if needDomain {
-				domain.how = why
-			}
-			if needDifficulty {
-				difficulty.how = why
+			for _, q := range open {
+				q.got.how = why
 			}
 		}
 	}
 
+	domain, difficulty, priority := questions[0].got, questions[1].got, questions[2].got
 	chosen := domain.value
 	if chosen == "" {
 		chosen = s.cfg.DefaultDomain
@@ -302,30 +353,35 @@ func (s *semantic) rank(ctx context.Context, r Request, c []Candidate, explain b
 	} else {
 		step("Domain", "%s", domain.detail(chosen))
 	}
-	step("Difficulty", "%s", difficulty.detail(cmp.Or(difficulty.value, "unknown")))
+	for _, q := range questions[1:] {
+		step(q.name, "%s", q.got.detail(cmp.Or(q.got.value, "unknown")))
+	}
 
 	sameDeployment := ""
 	if haveRem {
 		sameDeployment = rem.deployment
 	}
-	out := s.order(r, conv.text, base, infos, chosen, difficulty.value, sameDeployment, step)
+	out := s.order(r, conv.text, base, infos, target{chosen, difficulty.value, priority.value, sameDeployment}, step)
 
 	if !explain {
 		if conv.ok && len(out) > 0 {
-			s.mem.put(conv.key, memEntry{
-				domain: domain.value, domainOK: domain.ok, domainSaid: domain.said,
-				difficulty: difficulty.value, difficultyOK: difficulty.ok, difficultySaid: difficulty.said,
-				deployment: out[0].DeploymentID,
-			}, now)
+			e := memEntry{answers: make(map[string]remembered, len(questions)), deployment: out[0].DeploymentID}
+			for _, q := range questions {
+				e.answers[q.id] = remembered{value: q.got.value, ok: q.got.ok, said: q.got.said}
+			}
+			s.mem.put(conv.key, e, now)
 		}
 		note := "domain=" + chosen
 		if difficulty.value != "" {
 			note += " difficulty=" + difficulty.value
 		}
+		if priority.value != "" {
+			note += " priority=" + priority.value
+		}
 		if r.Note != nil {
 			r.Note(note)
 		}
-		s.log.DebugContext(ctx, "semantic route", "domain", chosen, "difficulty", difficulty.value,
+		s.log.DebugContext(ctx, "semantic route", "domain", chosen, "difficulty", difficulty.value, "priority", priority.value,
 			"asked", asked, "classifier_ms", latency.Milliseconds(), "remembered", haveRem)
 	}
 	return out, steps
@@ -430,8 +486,20 @@ func (s *semantic) recordSuccess(ctx context.Context) {
 type sortKey struct {
 	fit, domain bool
 	rules       []bool
-	difficulty  bool
-	same        bool
+	// speed is 0 for fast, 1 for unknown and 2 for slow, so a deployment
+	// nobody measured yet still gets tried before a slow one. Always 0
+	// unless the request favours speed.
+	speed      int
+	quality    bool
+	difficulty bool
+	same       bool
+}
+
+// target is what a request should get.
+type target struct {
+	domain, difficulty, priority string
+	// same is the deployment that was first on the previous turn.
+	same string
 }
 
 func (a sortKey) compare(b sortKey) int {
@@ -456,6 +524,12 @@ func (a sortKey) compare(b sortKey) int {
 			return c
 		}
 	}
+	if a.speed != b.speed {
+		return a.speed - b.speed
+	}
+	if c := first(a.quality, b.quality); c != 0 {
+		return c
+	}
 	if c := first(a.difficulty, b.difficulty); c != 0 {
 		return c
 	}
@@ -463,7 +537,7 @@ func (a sortKey) compare(b sortKey) int {
 }
 
 // order sorts base (already least-inflight) stably by the ranking keys.
-func (s *semantic) order(r Request, text string, base []Candidate, infos []candInfo, domain, difficulty, same string,
+func (s *semantic) order(r Request, text string, base []Candidate, infos []candInfo, t target,
 	step func(name, format string, args ...any),
 ) []Candidate {
 	under := func(c Candidate) bool { return s.cfg.MaxInflight == 0 || c.InFlight < s.cfg.MaxInflight }
@@ -477,11 +551,13 @@ func (s *semantic) order(r Request, text string, base []Candidate, infos []candI
 			step(fmt.Sprintf("Rule %d", i+1), "does not apply")
 		}
 	}
-	tier := map[string]string{"hard": "large", "easy": "small"}[difficulty]
+	tier := map[string]string{"hard": "large", "easy": "small"}[t.difficulty]
 
 	type ranked struct {
 		c Candidate
 		k sortKey
+		// speed is the model's speed label.
+		speed string
 	}
 	all := make([]ranked, len(base))
 	unfit, sameModel := 0, ""
@@ -490,10 +566,11 @@ func (s *semantic) order(r Request, text string, base []Candidate, infos []candI
 		k := sortKey{
 			fit: (c.MaxModelLen == 0 || need <= c.MaxModelLen) &&
 				(!r.Tools || slices.Contains(c.Features, "tools")),
-			domain:     slices.Contains(in.domains, domain) && under(c),
+			domain:     slices.Contains(in.domains, t.domain) && under(c),
 			rules:      make([]bool, len(s.cfg.Rules)),
+			quality:    t.priority == "quality" && in.tier == "large",
 			difficulty: tier != "" && in.tier == tier,
-			same:       same != "" && c.DeploymentID == same && under(c),
+			same:       t.same != "" && c.DeploymentID == t.same && under(c),
 		}
 		for j, rule := range s.cfg.Rules {
 			k.rules[j] = holds[j] && matches(in.labels, rule.Prefer)
@@ -504,7 +581,46 @@ func (s *semantic) order(r Request, text string, base []Candidate, infos []candI
 		if k.same {
 			sameModel = c.Model
 		}
-		all[i] = ranked{c, k}
+		all[i] = ranked{c, k, in.speed}
+	}
+	if t.priority == "speed" {
+		// Speeds are compared within the candidates that tie on fit and
+		// domain: a small general model being faster says nothing about
+		// which of two code models is.
+		type group struct{ fit, domain bool }
+		best, measured := map[group]float64{}, map[group]int{}
+		for _, x := range all {
+			// A label replaces the measurement, so it does not set the bar.
+			if x.c.TokensPerSecond > 0 && x.speed == "" {
+				g := group{x.k.fit, x.k.domain}
+				best[g] = max(best[g], x.c.TokensPerSecond)
+				measured[g]++
+			}
+		}
+		var speeds []string
+		for i := range all {
+			x := &all[i]
+			g := group{x.k.fit, x.k.domain}
+			v := x.c.TokensPerSecond
+			switch {
+			case x.speed == "fast":
+				x.k.speed = 0
+			case x.speed == "slow":
+				x.k.speed = 2
+			case v == 0 || measured[g] < 2:
+				x.k.speed = 1
+			case v < best[g]*fastShare:
+				x.k.speed = 2
+			}
+			said := "not measured"
+			if x.speed != "" {
+				said = "labelled " + x.speed
+			} else if v > 0 {
+				said = fmt.Sprintf("%.0f tokens/s", v)
+			}
+			speeds = append(speeds, x.c.Model+" "+said)
+		}
+		step("Speed", "%s", strings.Join(speeds, ", "))
 	}
 	slices.SortStableFunc(all, func(a, b ranked) int { return a.k.compare(b.k) })
 	if unfit > 0 {

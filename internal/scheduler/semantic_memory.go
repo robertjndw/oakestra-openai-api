@@ -21,18 +21,25 @@ type convKey [sha256.Size]byte
 
 // memEntry is what the strategy remembers about one conversation prefix.
 type memEntry struct {
-	// domain and difficulty are the values the conversation is on, "" when
-	// unknown (nothing asked yet, or the classifier was unsure).
-	domain, difficulty string
-	// domainOK and difficultyOK mean the classifier answered that question
-	// for exactly this key. A value carried over from a previous turn or
-	// kept after a failure does not count, so a retry asks again.
-	domainOK, difficultyOK bool
-	// domainSaid and difficultySaid are the classifier's answers behind the
-	// values, so Explain can still show them for a request already served.
-	domainSaid, difficultySaid string
+	// answers holds the outcome per question id. It is never written to
+	// after it is stored.
+	answers map[string]remembered
 	// deployment is the deployment ranked first.
 	deployment string
+}
+
+// remembered is the outcome of one question.
+type remembered struct {
+	// value is what the conversation is on, "" when unknown (nothing asked
+	// yet, or the classifier was unsure).
+	value string
+	// ok means the classifier answered for exactly this key. A value carried
+	// over from a previous turn or kept after a failure does not count, so a
+	// retry asks again.
+	ok bool
+	// said is the classifier's answer behind value, so Explain can still
+	// show it for a request already served.
+	said string
 }
 
 type memItem struct {

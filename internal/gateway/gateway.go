@@ -203,6 +203,7 @@ func serving(eps []*ep, capability string) []*ep {
 type stats struct {
 	inflight atomic.Int64
 	ttftNS   atomic.Int64
+	speed    speed
 	// failedAt is when a connection to the engine last failed (unix nanos).
 	failedAt atomic.Int64
 }
@@ -249,6 +250,54 @@ func (s *stats) observeTTFT(d time.Duration) {
 			return
 		}
 	}
+}
+
+const (
+	// minSpeedTokens keeps answers too short to time out of the estimate.
+	minSpeedTokens = 16
+	// minSpeedSamples is how many answers a deployment needs before its
+	// speed counts.
+	minSpeedSamples = 3
+	// speedTTL is how long a speed stays valid without new answers. One
+	// measured under load would otherwise keep requests away for good.
+	speedTTL = 30 * time.Minute
+)
+
+// speed estimates how many tokens per second a deployment generates for one
+// request.
+type speed struct {
+	mu      sync.Mutex
+	tps     float64
+	samples int
+	at      time.Time
+}
+
+// observe folds in an answer of tokens generated in d.
+func (s *speed) observe(tokens int64, d time.Duration, now time.Time) {
+	if tokens < minSpeedTokens || d <= 0 {
+		return
+	}
+	const alpha = 0.3
+	v := float64(tokens) / d.Seconds()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.samples == 0 || now.Sub(s.at) >= speedTTL {
+		s.tps, s.samples = v, 0
+	} else {
+		s.tps = alpha*v + (1-alpha)*s.tps
+	}
+	s.samples++
+	s.at = now
+}
+
+// tokensPerSecond is the estimate, 0 when there are too few recent answers.
+func (s *speed) tokensPerSecond(now time.Time) float64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.samples < minSpeedSamples || now.Sub(s.at) >= speedTTL {
+		return 0
+	}
+	return s.tps
 }
 
 type state struct {
@@ -317,8 +366,11 @@ func candidate(e *ep) scheduler.Candidate {
 		Labels:       e.Labels,
 		InFlight:     int(e.inflight.Load()),
 		TTFT:         time.Duration(e.ttftNS.Load()),
-		MaxModelLen:  e.MaxModelLen,
-		Features:     slices.Clone(e.Features),
+
+		TokensPerSecond: e.speed.tokensPerSecond(time.Now()),
+
+		MaxModelLen: e.MaxModelLen,
+		Features:    slices.Clone(e.Features),
 	}
 }
 

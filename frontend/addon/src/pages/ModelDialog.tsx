@@ -34,7 +34,7 @@ import { z } from 'zod';
 import { errorDetails, useModelInspection, useNodes, useSaveModel, useSettings } from '../api';
 import { PairsField, TagsField } from '../components/label-fields';
 import { formatMb, splitLines } from '../lib';
-import { buildLabels, labelFields, validateLabels, TIERS } from '../model-labels';
+import { buildLabels, labelFields, validateLabels, SPEEDS, TIERS } from '../model-labels';
 import {
   fitNodes,
   formatGb,
@@ -76,6 +76,7 @@ const buildSchema = (originalLabels: Record<string, string> | undefined) =>
       capabilities: z.array(z.enum(['chat', 'embeddings', 'decisions'])),
       domains: z.array(z.string()),
       tier: z.string(),
+      speed: z.string(),
       others: z.array(z.object({ key: z.string(), value: z.string() })),
     })
     .superRefine((form, ctx) => {
@@ -147,6 +148,13 @@ const fromModel = (model?: Model): FormState => ({
   capabilities: model ? capabilitiesOf(model) : ['chat'],
   ...labelFields(model?.labels),
 });
+
+/** A value set through the API stays selectable, so opening the dialog never changes it. */
+const labelOptions = (known: readonly string[], stored: string) =>
+  [...known, ...(stored && !known.includes(stored) ? [stored] : [])].map((value) => ({
+    value,
+    label: value,
+  }));
 
 const CAPABILITIES: { value: Capability; label: string; description: string }[] = [
   { value: 'chat', label: 'Chat', description: 'Chat completions and text completions.' },
@@ -281,12 +289,8 @@ export function ModelDialog({
     const config = parseSemanticConfig(scheduler.config);
     return [...new Set([...config.domains.map((d) => d.name), config.default_domain])];
   }, [settings.data?.scheduler]);
-  const tierOptions = useMemo(() => {
-    // A tier set through the API stays selectable, so opening the dialog never changes it.
-    const known: string[] = [...TIERS];
-    if (initial.tier && !known.includes(initial.tier)) known.push(initial.tier);
-    return known.map((tier) => ({ value: tier, label: tier }));
-  }, [initial.tier]);
+  const tierOptions = useMemo(() => labelOptions(TIERS, initial.tier), [initial.tier]);
+  const speedOptions = useMemo(() => labelOptions(SPEEDS, initial.speed), [initial.speed]);
 
   const form = useSchemaForm({
     schema,
@@ -515,15 +519,22 @@ export function ModelDialog({
             label="Size"
             emptyOption={{ label: 'None' }}
             options={tierOptions}
-            description="Easy prompts prefer small models, hard ones large models."
+            description="Easy prompts prefer small models. Hard ones, and ones that need a careful answer, prefer large models."
+          />
+          <SelectField
+            name="speed"
+            label="Speed"
+            emptyOption={{ label: 'Measured' }}
+            options={speedOptions}
+            description="Prompts that need a quick answer prefer fast models. Measured goes by the tokens per second of recent answers."
           />
           <PairsField
             name="others"
             label="Other labels"
             itemLabel="label"
-            keyPlaceholder="speed"
-            valuePlaceholder="fast"
-            description="Matched by the scheduler's rules, for example speed=fast."
+            keyPlaceholder="region"
+            valuePlaceholder="eu"
+            description="Matched by the scheduler's rules, for example region=eu."
           />
         </FormSection>
       ) : null}

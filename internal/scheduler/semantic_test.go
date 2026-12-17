@@ -63,6 +63,9 @@ func (d *decider) answers(domain, difficulty Answer) {
 		if _, ok := qs[difficultyQuestion]; ok {
 			out[difficultyQuestion] = difficulty
 		}
+		if _, ok := qs[priorityQuestion]; ok {
+			out[priorityQuestion] = Answer{"balanced": 1}
+		}
 		return out, nil
 	})
 }
@@ -283,7 +286,7 @@ func TestSemanticNewChatBelowMinProbability(t *testing.T) {
 	if got := rankOne(t, s, r, c); got[0] != "gen" {
 		t.Fatalf("order = %v; an unsure answer gives the default domain", got)
 	}
-	if note != "domain=general" {
+	if note != "domain=general priority=balanced" {
 		t.Fatalf("note = %q; an unsure answer gives no difficulty", note)
 	}
 }
@@ -319,7 +322,7 @@ func TestSemanticNextTurnSwitching(t *testing.T) {
 			r := chatReq(user("write a parser"), assistant("done"), user("next"))
 			r.Note = func(s string) { note = s }
 			got := rankOne(t, s, r, cands)
-			if want := "domain=" + tc.wantDom + " difficulty=" + tc.wantDif; note != want {
+			if want := "domain=" + tc.wantDom + " difficulty=" + tc.wantDif + " priority=balanced"; note != want {
 				t.Fatalf("note = %q, want %q", note, want)
 			}
 			wantFirst := tc.wantDom + "-" + map[string]string{"hard": "large", "easy": "small"}[tc.wantDif]
@@ -430,12 +433,12 @@ func TestMemoryEvictionAndTTL(t *testing.T) {
 	m := newMemory(time.Minute, 2)
 	now := time.Unix(0, 0)
 	k := func(s string) convKey { return hashMessages(apiChat, []Message{user(s)}) }
-	m.put(k("a"), memEntry{domain: "a"}, now)
-	m.put(k("b"), memEntry{domain: "b"}, now)
+	m.put(k("a"), memEntry{deployment: "a"}, now)
+	m.put(k("b"), memEntry{deployment: "b"}, now)
 	if _, ok := m.get(k("a"), now); !ok {
 		t.Fatal("a missing")
 	}
-	m.put(k("c"), memEntry{domain: "c"}, now) // b is least recently used
+	m.put(k("c"), memEntry{deployment: "c"}, now) // b is least recently used
 	if _, ok := m.peek(k("b"), now); ok || m.len() != 2 {
 		t.Fatalf("b not evicted, len %d", m.len())
 	}
@@ -715,7 +718,7 @@ func TestSemanticDifficultyTiers(t *testing.T) {
 		if got := rankOne(t, s, chatReq(user("q "+tc.level)), tierCands()); got[0] != tc.first {
 			t.Errorf("%s: order = %v", tc.level, got)
 		}
-		if qs := d.lastQuestions(); len(qs) != 1 || !slices.Equal(qs[difficultyQuestion].Levels, difficultyLevels) {
+		if qs := d.lastQuestions(); len(qs) != 2 || !slices.Equal(qs[difficultyQuestion].Levels, difficultyLevels) {
 			t.Errorf("questions = %v", qs)
 		}
 	}
@@ -823,4 +826,102 @@ func TestSemanticConcurrentRank(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+func speedCands(fast, slow float64) []Candidate {
+	return []Candidate{
+		{DeploymentID: "slow", Model: "big", Labels: map[string]string{"tier": "large"}, TokensPerSecond: slow},
+		{DeploymentID: "fast", Model: "mini", Labels: map[string]string{"tier": "small"}, TokensPerSecond: fast, InFlight: 2},
+	}
+}
+
+func (d *decider) says(difficulty, priority string) {
+	d.set(func(context.Context, map[string]Question) (map[string]Answer, error) {
+		return map[string]Answer{difficultyQuestion: {difficulty: 0.9}, priorityQuestion: {priority: 0.9}}, nil
+	})
+}
+
+func TestSemanticPriority(t *testing.T) {
+	label := func(id, speed string, tps float64) Candidate {
+		c := Candidate{DeploymentID: id, TokensPerSecond: tps}
+		if speed != "" {
+			c.Labels = map[string]string{"speed": speed}
+		}
+		return c
+	}
+	for _, tc := range []struct {
+		name, difficulty, priority string
+		cands                      []Candidate
+		want                       []string
+	}{
+		{"speed beats difficulty", "hard", "speed", speedCands(90, 30), []string{"fast", "slow"}},
+		{"quality beats difficulty", "easy", "quality", speedCands(90, 30), []string{"slow", "fast"}},
+		{"balanced leaves it to the difficulty", "easy", "balanced", speedCands(90, 30), []string{"fast", "slow"}},
+		{"close speeds count as equal", "hard", "speed", speedCands(33, 30), []string{"slow", "fast"}},
+		{"one measured speed says nothing", "hard", "speed", speedCands(90, 0), []string{"slow", "fast"}},
+		{
+			"a label overrides the measurement", "medium", "speed",
+			[]Candidate{label("a", "slow", 100), label("b", "fast", 10), label("c", "", 50)},
+			[]string{"b", "c", "a"},
+		},
+		{
+			"unmeasured goes between fast and slow", "medium", "speed",
+			[]Candidate{label("slow", "", 20), {DeploymentID: "new", InFlight: 1}, {DeploymentID: "fast", TokensPerSecond: 80, InFlight: 2}},
+			[]string{"fast", "new", "slow"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := &decider{}
+			d.says(tc.difficulty, tc.priority)
+			s, _ := newSemanticForTest(t, `{"classifier":"judge"}`, d)
+			if got := rankOne(t, s, chatReq(user("x")), tc.cands); !slices.Equal(got, tc.want) {
+				t.Fatalf("order = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// A fast general model must not make every code model count as slow.
+func TestSemanticSpeedComparesWithinTheDomain(t *testing.T) {
+	d := &decider{}
+	d.set(func(context.Context, map[string]Question) (map[string]Answer, error) {
+		return map[string]Answer{domainQuestion: {"code": 1}, priorityQuestion: {"speed": 1}}, nil
+	})
+	s, _ := newSemanticForTest(t, `{"classifier":"judge"}`, d)
+	code := map[string]string{"domains": "code"}
+	got := rankOne(t, s, chatReq(user("x")), []Candidate{
+		{DeploymentID: "general", TokensPerSecond: 300},
+		{DeploymentID: "code-slow", Labels: code, TokensPerSecond: 40},
+		{DeploymentID: "code-fast", Labels: code, TokensPerSecond: 80, InFlight: 3},
+	})
+	if !slices.Equal(got, []string{"code-fast", "code-slow", "general"}) {
+		t.Fatalf("order = %v", got)
+	}
+}
+
+func TestSemanticPriorityAskedOnlyWhenItMatters(t *testing.T) {
+	d := &decider{}
+	s, _ := newSemanticForTest(t, `{"classifier":"judge"}`, d)
+	rankOne(t, s, chatReq(user("x")), []Candidate{{DeploymentID: "a", TokensPerSecond: 50}, {DeploymentID: "b", TokensPerSecond: 45}})
+	if d.count() != 0 {
+		t.Fatal("asked although the speeds are about the same")
+	}
+	rankOne(t, s, chatReq(user("x")), []Candidate{{DeploymentID: "a", TokensPerSecond: 50}, {DeploymentID: "b", TokensPerSecond: 20}})
+	if qs := d.lastQuestions(); d.count() != 1 || len(qs) != 1 || len(qs[priorityQuestion].Options) != 3 {
+		t.Fatalf("calls = %d, questions = %v", d.count(), qs)
+	}
+}
+
+func TestSemanticPriorityKeptInAConversation(t *testing.T) {
+	d := &decider{}
+	d.says("medium", "quality")
+	s, _ := newSemanticForTest(t, `{"classifier":"judge"}`, d)
+	c := speedCands(90, 30)
+	rankOne(t, s, chatReq(user("a")), c)
+	d.set(func(context.Context, map[string]Question) (map[string]Answer, error) {
+		return map[string]Answer{difficultyQuestion: {"medium": 0.9}, priorityQuestion: {"speed": 0.7}}, nil
+	})
+	if got := rankOne(t, s, chatReq(user("a"), assistant("ok"), user("b")), c); got[0] != "slow" {
+		t.Fatalf("switched below switch_probability: %v", got)
+	}
 }

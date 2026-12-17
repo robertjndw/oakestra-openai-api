@@ -13,7 +13,8 @@ describe('labelFields', () => {
     expect(labelFields({ domains: 'code, math', tier: 'small', speed: 'fast' })).toEqual({
       domains: ['code', 'math'],
       tier: 'small',
-      others: [{ key: 'speed', value: 'fast' }],
+      speed: 'fast',
+      others: [],
     });
   });
 
@@ -25,7 +26,7 @@ describe('labelFields', () => {
   });
 
   it('copes with a model that has no labels', () => {
-    expect(labelFields(undefined)).toEqual({ domains: [], tier: '', others: [] });
+    expect(labelFields(undefined)).toEqual({ domains: [], tier: '', speed: '', others: [] });
   });
 });
 
@@ -48,6 +49,17 @@ describe('buildLabels', () => {
     const fields = labelFields(stored);
     expect(buildLabels(stored, { ...fields, tier: 'small' }).tier).toBe('small');
     expect('tier' in buildLabels(stored, { ...fields, tier: '' })).toBe(false);
+  });
+
+  it('writes a changed speed and drops a cleared one', () => {
+    const fields = labelFields(stored);
+    expect(buildLabels(stored, { ...fields, speed: 'slow' })).toEqual({
+      domains: 'Code, math ',
+      tier: 'XL',
+      speed: 'slow',
+      team: 'a',
+    });
+    expect(buildLabels({ speed: 'fast' }, { ...labelFields({ speed: 'fast' }), speed: '' })).toEqual({});
   });
 
   it('removes the domains label when the list is emptied', () => {
@@ -75,14 +87,16 @@ describe('validateLabels', () => {
     const fields = labelFields({});
     fields.others = [
       { key: '', value: 'x' },
-      { key: 'Speed', value: 'a' },
-      { key: ' speed', value: 'b' },
+      { key: 'Region', value: 'a' },
+      { key: ' region', value: 'b' },
       { key: 'Tier', value: 'c' },
+      { key: 'speed', value: 'd' },
     ];
     expect(validateLabels({}, fields).map((i) => [i.path.join('.'), i.message])).toEqual([
       ['others.0.key', 'Enter a key.'],
       ['others.2.key', 'This key is used twice.'],
       ['others.3.key', 'Set this under Size.'],
+      ['others.4.key', 'Set this under Speed.'],
     ]);
   });
 

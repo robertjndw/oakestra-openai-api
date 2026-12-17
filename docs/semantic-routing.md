@@ -1,8 +1,8 @@
 # Design: semantic routing for `auto`
 
 By default `auto` picks the least busy ready model among those marked eligible. The scheduler
-strategy `semantic` first works out what a request is about and how hard it is, and then prefers
-the models that suit it. The idea comes from the [vLLM Semantic
+strategy `semantic` first works out what a request is about, how hard it is and whether speed or
+quality matters more, and then prefers the models that suit it. The idea comes from the [vLLM Semantic
 Router](https://github.com/vllm-project/semantic-router). This version runs inside the gateway and
 asks a decision model that is deployed like any other.
 
@@ -38,9 +38,10 @@ or a model changes, so `Rank` always sees the current state. See [scheduler.md](
 ```
 request (model "auto")
   -> candidates: ready, auto-eligible, serve the route          (gateway)
-  -> recall the conversation: domain, difficulty, model         (strategy, in memory)
+  -> recall the conversation: the answers so far, model         (strategy, in memory)
   -> classify the newest user message, if that can matter       (strategy -> Deps.Decide -> decision model)
-  -> order: fit, domain under the load limit, rules, difficulty, same model, least-inflight
+  -> order: fit, domain under the load limit, rules, speed or quality, difficulty, same model,
+     least-inflight
   -> gateway sends and fails over down the order                (gateway)
 ```
 
@@ -56,8 +57,9 @@ strategy reads:
 | Label | Value | Meaning |
 |---|---|---|
 | `domains` | comma-separated domain names, e.g. `code,math` | What the model is good at. A model without it counts as the default domain. |
-| `tier` | `small` or `large` | Easy prompts prefer `small`, hard ones `large`. Optional. |
-| any other | any | Matched by rule preferences (`speed=fast`, ...). |
+| `tier` | `small` or `large` | Easy prompts prefer `small`. Hard ones, and ones that favour quality, prefer `large`. Optional. |
+| `speed` | `fast` or `slow` | Overrides the [measured speed](#measured-speed). Optional. |
+| any other | any | Matched by rule preferences (`region=eu`, ...). |
 
 Domain names are `[a-z0-9-]+`. Labels are trimmed and lowercased when read, and invalid names are
 ignored. A domain the setting does not describe still works; the classifier just gets no
@@ -98,7 +100,7 @@ setting as `{strategy, config}`:
 | `classifier` | `""` | Name of a model that serves `decisions`. Empty disables classification; everything else still applies. |
 | `default_domain` | `general` | Domain for models without a `domains` label and for new chats the classifier is unsure about. |
 | `min_probability` | `0.5` | 0 to 1. Below this, an answer about a new chat is ignored. |
-| `switch_probability` | `0.8` | 0 to 1. A running chat changes domain or difficulty only at this probability or higher. |
+| `switch_probability` | `0.8` | 0 to 1. A running chat changes domain, difficulty or priority only at this probability or higher. |
 | `max_inflight` | `8` | Requests in flight at which a deployment loses its domain preference. 0 means no limit. |
 | `classify_timeout_ms` | `1000` | 50 to 1500. Stays below the gateway's 2 second rank budget so a slow classifier still leaves time to rank. |
 | `classify_chars` | `2000` | 100 to 20000 characters of the prompt the classifier sees. A longer message keeps its first and last halves of that budget. |
@@ -139,9 +141,12 @@ topics mean nothing for embeddings or decisions. Otherwise `Rank` starts from
    `max_inflight` requests in flight come first. At the limit a deployment competes with all the
    others on the remaining keys.
 3. **Rules** that hold, in order: matches the `prefer` selector, first.
-4. **Difficulty.** `hard` puts `tier=large` first, `easy` puts `tier=small` first, `medium` and
+4. **Speed or quality.** `speed` puts fast deployments first, then those of unknown speed, then
+   slow ones. `quality` puts `tier=large` first. With `balanced` or unknown the difficulty
+   decides.
+5. **Difficulty.** `hard` puts `tier=large` first, `easy` puts `tier=small` first, `medium` and
    unknown change nothing.
-5. **Same model** as the conversation's previous turn: the same deployment, since the prompt cache
+6. **Same model** as the conversation's previous turn: the same deployment, since the prompt cache
    lives in one engine, if it is below `max_inflight`.
 
 Nothing is dropped, so the gateway can always fail over.
@@ -150,9 +155,21 @@ The classifier is not excluded from the candidates. A dedicated checkpoint never
 small generative model that serves both may be the only general model; "eligible for auto" controls
 whether it gets chat traffic.
 
+### Measured speed
+
+The gateway times each chat and text completion it relays: tokens per second after the first token
+for a stream, over the whole request otherwise. It keeps a moving average per deployment, so load
+and hardware count. Answers under 16 tokens are ignored. A speed counts after 3 answers and expires
+30 minutes after the last one; a restart starts empty.
+
+Speeds are compared among the candidates that tie on fit and domain, so a small general model does
+not make every code model look slow. At 80% of the fastest or more a deployment is fast, below that
+slow. With fewer than two measured candidates the speed is unknown. A model with a `speed` label is
+left out of the comparison.
+
 ## Classification
 
-One `/v1/systemone` request carries up to two questions:
+One `/v1/systemone` request carries up to three questions:
 
 - `domain`, a choice among the **active domains**: the union of the candidates' domains. Only
   domains some ready model covers are offered. vLLM allows 26 options by default, so at most 26 are
@@ -160,34 +177,41 @@ One `/v1/systemone` request carries up to two questions:
   candidates cover different sets of domains.
 - `difficulty`, a score over `easy`, `medium`, `hard`. The level with the highest probability
   counts. It is asked only when the candidates do not all have the same `tier`.
+- `priority`, a choice between `speed`, `balanced` and `quality`: whether a quick answer is enough
+  or a careful one is worth waiting for. It is asked only when the candidates differ in `tier` or in
+  speed. A client that knows better can send a hint such as `X-OOA-Priority: speed`, matched by a
+  rule that prefers `speed=fast` or `tier=small`; rules come first, and they see labels only, not
+  measured speeds.
 
-A request for which neither question matters, or whose newest user message has no text, makes no
+A request for which no question matters, or whose newest user message has no text, makes no
 call. The text is the newest user message (for `completions`, the prompt); the system prompt is
 left out because it is often long and the same for every topic.
 
-For a new chat, an answer below `min_probability` gives `default_domain` and no difficulty. It is
-remembered as unknown, so the next turn still counts as a new chat instead of being held on the
-default by `switch_probability`.
+For a new chat, an answer below `min_probability` gives `default_domain`, no difficulty and no
+priority. It is remembered as unknown, so the next turn still counts as a new chat instead of being
+held on the default by `switch_probability`.
 
 ### Conversations
 
-The strategy remembers domain, difficulty and the deployment it ranked first, under a hash of the
-system, developer and user messages up to the newest user message. The next turn finds it by hashing
-the same messages without its own newest one, so clients do not have to send a conversation id.
+The strategy remembers domain, difficulty, priority and the deployment it ranked first, under a hash
+of the system, developer and user messages up to the newest user message. The next turn finds it by
+hashing the same messages without its own newest one, so clients do not have to send a conversation
+id.
 
 - **Same key:** a retry, or a tool loop (only assistant and tool messages were added), reuses the
   result without a call. An answer that is missing, or a domain that is no longer active, is asked
   again.
-- **Next turn:** classified, but domain and difficulty each change only at `switch_probability`. A
-  remembered domain that is no longer active does not count; the turn is treated as a new chat.
+- **Next turn:** classified, but domain, difficulty and priority each change only at
+  `switch_probability`. A remembered domain that is no longer active does not count; the turn is
+  treated as a new chat.
 - Entries live for 30 minutes after their last use, at most 10000 of them, least recently used out
   first. Only hashes are kept, never prompt text. A restart or a saved setting starts empty, and the
   next turn is classified as a new chat.
 
 ### Failures
 
-On an error or timeout the remembered domain and difficulty apply, else `default_domain` and no
-difficulty. The classifier is then skipped for 15 seconds, so an outage does not cost every request
+On an error or timeout the remembered answers apply, else `default_domain` and no difficulty or
+priority. The classifier is then skipped for 15 seconds, so an outage does not cost every request
 the timeout. A cancelled client request does not count as a failure. The outage is logged once when
 it starts and once when it ends.
 
@@ -236,6 +260,11 @@ keys of a score back into names and returns an error when an answer is missing.
       "type": "score",
       "instructions": "How hard is this request to answer well?",
       "criteria": ["easy", "medium", "hard"]
+    },
+    "priority": {
+      "type": "choice",
+      "instructions": "What matters more for this request, a fast answer or a high quality one?",
+      "criteria": {"speed": "a quick answer is enough: ...", "balanced": "...", "quality": "..."}
     }
   }
 }
@@ -273,8 +302,8 @@ routable set and `Rank` being called per request.
 ### Labels in the model dialog
 
 The model dialog has a **Good at** field for `domains` that suggests the domains from the scheduler
-setting, a **Size** field for `tier`, and an editor for any other label. All stay editable while the
-model is deployed.
+setting, **Size** and **Speed** fields for `tier` and `speed`, and an editor for any other label.
+All stay editable while the model is deployed.
 
 ### Routing preview
 
@@ -335,12 +364,12 @@ fine here because this is the admin listener.
 
 ## Observability
 
-- A debug log line per ranked request: domain, difficulty, classifier latency, whether it was
-  remembered. Never prompt text.
-- With `OOA_DEBUG_HEADERS=true`, `X-OOA-Route` carries the domain and difficulty next to the
-  existing `X-OOA-Model`, for example `domain=code difficulty=hard`. The strategy passes it through
-  `Request.Note`, a `func(string)` that may be nil. Without the flag nothing about routing appears
-  on `/v1`.
+- A debug log line per ranked request: domain, difficulty, priority, classifier latency, whether it
+  was remembered. Never prompt text.
+- With `OOA_DEBUG_HEADERS=true`, `X-OOA-Route` carries the domain, difficulty and priority next to
+  the existing `X-OOA-Model`, for example `domain=code difficulty=hard priority=quality`. The
+  strategy passes it through `Request.Note`, a `func(string)` that may be nil. Without the flag
+  nothing about routing appears on `/v1`.
 
 ## Alternatives considered
 

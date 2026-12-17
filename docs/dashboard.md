@@ -44,12 +44,12 @@ none for `least-inflight`, and a custom strategy keeps the config it had when it
 
 Selecting `semantic` shows its config as a form:
 
-- **Classifier**: the decision model that works out topic and difficulty (any model that serves
-  Decisions, or none), the default domain, the classifier timeout (50 to 1500 ms) and how many
-  characters of the prompt it sees (100 to 20000).
+- **Classifier**: the decision model that works out topic, difficulty and priority (any model that
+  serves Decisions, or none), the default domain, the classifier timeout (50 to 1500 ms) and how
+  many characters of the prompt it sees (100 to 20000).
 - **Thresholds**: the minimum probability for a new chat (default 0.5), the switch probability that
-  moves a running chat to another domain or difficulty (default 0.8), and the number of requests in
-  flight at which a deployment loses its domain preference (default 8, 0 for no limit).
+  moves a running chat to another domain, difficulty or priority (default 0.8), and the number of
+  requests in flight at which a deployment loses its domain preference (default 8, 0 for no limit).
 - **Domains**: up to 26 names with a description each. The descriptions are the classifier's
   criteria.
 - **Rules**: applied in order, earlier ones weigh more. A rule holds when all its conditions do

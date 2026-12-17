@@ -225,6 +225,7 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 		return
 	}
 	ranked, route := g.rank(ctx, api, fields, r.Header, eps, auto)
+	sent := time.Now()
 	e, resp, done, err := g.tryEngines(ctx, ranked, r, bodies)
 	switch {
 	case errors.Is(err, errUnreachable):
@@ -249,6 +250,16 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 	u.PromptTokens, u.CompletionTokens = res.usage.Prompt, res.usage.Completion
 	if !res.first.IsZero() {
 		u.TTFT = res.first.Sub(start)
+	}
+	if resp.StatusCode == http.StatusOK && !res.clientGone && !res.aborted && rt.capability == CapabilityChat {
+		switch {
+		case stream && !res.first.IsZero():
+			e.speed.observe(res.usage.Completion, time.Since(res.first), time.Now())
+		case !stream && e == ranked[0]:
+			// After a failover the time includes the engines that did not
+			// answer, so such an answer is not timed.
+			e.speed.observe(res.usage.Completion, time.Since(sent), time.Now())
+		}
 	}
 	status := resp.StatusCode
 	switch {
