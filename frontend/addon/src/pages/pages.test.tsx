@@ -1659,11 +1659,172 @@ describe('SchedulerPage', () => {
     expect(save.disabled).toBe(false);
     await user.click(save);
     await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
-    // The strategy's own config goes back as the backend returned it; access is untouched.
+    // Another strategy's config is never carried over, or the backend would reject it as
+    // unknown fields; access is untouched.
     expect(putsTo(backend, '/v1/settings')[0]?.body).toEqual({
-      scheduler: { strategy: 'least-loaded', config: { k: 1 } },
+      scheduler: { strategy: 'least-loaded', config: null },
     });
     expect(putsTo(backend, '/v1/access')).toHaveLength(0);
+  });
+});
+
+const semanticSettings = (config: unknown, strategy = 'semantic') => ({
+  scheduler: { strategy, config },
+  strategies: ['least-inflight', 'semantic'],
+});
+
+const clef: Model = { ...model, id: 'm-clef', name: 'clef', auto: false, capabilities: ['decisions'] };
+const coder: Model = { ...model, id: 'm-coder', name: 'coder', labels: { domains: 'code', speed: 'fast' } };
+const readyOf = (m: Model): Deployment => ({
+  ...deployment,
+  id: `d-${m.id}`,
+  model_id: m.id,
+  model_name: m.name,
+  state: 'ready',
+  error: '',
+});
+
+describe('SchedulerPage semantic strategy', () => {
+  const stored = {
+    classifier: 'clef',
+    default_domain: 'general',
+    min_probability: 0.5,
+    switch_probability: 0.8,
+    max_inflight: 8,
+    classify_timeout_ms: 1000,
+    classify_chars: 2000,
+    domains: { code: 'programming', general: 'everything else' },
+    rules: [{ when: { keywords: ['urgent'] }, prefer: { speed: 'fast', tier: 'small' } }],
+  };
+  const semanticBackend = (config: unknown = stored, strategy = 'semantic') =>
+    fakeBackend({
+      'GET /v1/me': () => adminMe,
+      'GET /v1/settings': () => semanticSettings(config, strategy),
+      'GET /v1/models': () => ({ models: [clef, coder] }),
+      'GET /v1/deployments': () => ({ deployments: [readyOf(clef), readyOf(coder)] }),
+      'PUT /v1/settings': () => semanticSettings(config, strategy),
+    });
+
+  it('fills the form from the stored config and previews the routing with its warnings', async () => {
+    const backend = semanticBackend();
+    render(<SchedulerPage />, backend);
+    expect((await screen.findByLabelText<HTMLInputElement>('Default domain')).value).toBe('general');
+    expect(screen.getByLabelText<HTMLInputElement>('Domain 1 name').value).toBe('code');
+    expect(screen.getByLabelText<HTMLInputElement>('Domain 2 description').value).toBe('everything else');
+    expect(screen.getByLabelText<HTMLInputElement>('preference 1 key').value).toBe('speed');
+    expect(screen.getByLabelText<HTMLInputElement>('keyword 1').value).toBe('urgent');
+
+    const code = await screen.findByTestId('preview-domain-code');
+    expect(within(code).getByText('coder')).toBeTruthy();
+    expect(within(screen.getByTestId('preview-domain-general')).getByText('No ready model')).toBeTruthy();
+    expect(screen.getByText('No ready model covers the domain "general".')).toBeTruthy();
+    expect(screen.getByText('Rule 1 prefers speed=fast, tier=small, which no ready model has.')).toBeTruthy();
+  });
+
+  it('follows the form in the preview and saves the whole config', async () => {
+    const backend = semanticBackend();
+    render(<SchedulerPage />, backend);
+    const user = userEvent.setup();
+    const fallback = await screen.findByLabelText('Default domain');
+    await screen.findByTestId('preview-domain-code');
+    await user.clear(fallback);
+    await user.type(fallback, 'code');
+    // The preview follows the draft without saving.
+    await waitFor(() => expect(within(screen.getByTestId('preview-domain-code')).getByText('default')).toBeTruthy());
+    expect(putsTo(backend, '/v1/settings')).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Add domain' }));
+    await user.type(screen.getByLabelText('Domain 3 name'), 'legal');
+    await user.type(screen.getByLabelText('Domain 3 description'), 'contracts');
+    await user.click(saveChanges());
+    await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
+    expect(putsTo(backend, '/v1/settings')[0]?.body).toEqual({
+      scheduler: {
+        strategy: 'semantic',
+        config: { ...stored, default_domain: 'code', domains: { ...stored.domains, legal: 'contracts' } },
+      },
+    });
+  });
+
+  it('refuses invalid values before anything is sent', async () => {
+    const backend = semanticBackend();
+    render(<SchedulerPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add domain' }));
+    await user.type(screen.getByLabelText('Domain 3 name'), 'Not Valid');
+    await user.click(screen.getByRole('button', { name: 'Add rule' }));
+    await user.click(saveChanges());
+    expect(await screen.findByText("Use lowercase letters, digits and '-' only.")).toBeTruthy();
+    expect(screen.getByText('Give the rule at least one condition.')).toBeTruthy();
+    expect(putsTo(backend, '/v1/settings')).toHaveLength(0);
+  });
+
+  it('reorders and removes rules', async () => {
+    const backend = semanticBackend({
+      ...stored,
+      rules: [
+        { when: { keywords: ['a'] }, prefer: { x: '1' } },
+        { when: { keywords: ['b'] }, prefer: { y: '2' } },
+      ],
+    });
+    render(<SchedulerPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Move rule 2 up' }));
+    await user.click(saveChanges());
+    await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
+    const rules = (putsTo(backend, '/v1/settings')[0]?.body as { scheduler: { config: { rules: unknown[] } } })
+      .scheduler.config.rules;
+    expect(rules).toEqual([
+      { when: { keywords: ['b'] }, prefer: { y: '2' } },
+      { when: { keywords: ['a'] }, prefer: { x: '1' } },
+    ]);
+  });
+
+  it('shows the form after switching to semantic and sends only that config', async () => {
+    const backend = fakeBackend({
+      'GET /v1/me': () => adminMe,
+      'GET /v1/settings': () => semanticSettings({ stale: true }, 'least-inflight'),
+      'GET /v1/models': () => ({ models: [clef, coder] }),
+      'GET /v1/deployments': () => ({ deployments: [readyOf(clef), readyOf(coder)] }),
+      'PUT /v1/settings': () => semanticSettings(null),
+    });
+    render(<SchedulerPage />, backend);
+    const user = userEvent.setup();
+    await screen.findByRole('radio', { name: 'semantic' });
+    expect(screen.queryByLabelText('Default domain')).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'semantic' }));
+    expect((await screen.findByLabelText<HTMLInputElement>('Default domain')).value).toBe('general');
+    await user.click(saveChanges());
+    await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
+    expect(putsTo(backend, '/v1/settings')[0]?.body).toEqual({
+      scheduler: {
+        strategy: 'semantic',
+        config: {
+          classifier: '',
+          default_domain: 'general',
+          min_probability: 0.5,
+          switch_probability: 0.8,
+          max_inflight: 8,
+          classify_timeout_ms: 1000,
+          classify_chars: 2000,
+          domains: {},
+          rules: [],
+        },
+      },
+    });
+  });
+
+  it('sends no config when switching away from semantic', async () => {
+    const backend = semanticBackend();
+    render(<SchedulerPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: /least-inflight$/ }));
+    expect(screen.queryByLabelText('Default domain')).toBeNull();
+    await user.click(saveChanges());
+    await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
+    expect(putsTo(backend, '/v1/settings')[0]?.body).toEqual({
+      scheduler: { strategy: 'least-inflight', config: null },
+    });
   });
 });
 
@@ -2202,5 +2363,172 @@ describe('OverviewPage traffic', () => {
     });
     render(<OverviewPage />, backend);
     expect(await screen.findByText('1 request and 1 token in the last 24 hours.')).toBeTruthy();
+  });
+});
+
+describe('ModelDialog labels', () => {
+  const labelled: Model = {
+    ...model,
+    labels: { domains: 'Code, math', tier: 'XL', Speed: 'fast', team: 'a' },
+  };
+  const openEditor = async (backend: FakeBackend) => {
+    render(<ModelsPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for qwen-7b' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    await screen.findByRole('combobox', { name: 'Good at' });
+    return user;
+  };
+  const patched = (backend: FakeBackend) => backend.calls.filter((c) => c.method === 'PATCH');
+  const labelsBackend = (labels: Model['labels'], deployments: Deployment[] = [{ ...deployment, state: 'ready', error: '' }]) =>
+    fakeBackend({
+      'GET /v1/me': () => adminMe,
+      'GET /v1/models': () => ({ models: [{ ...model, labels }] }),
+      'GET /v1/deployments': () => ({ deployments }),
+      'GET /v1/settings': () =>
+        semanticSettings({ default_domain: 'general', domains: { code: 'x', legal: 'y' } }),
+      'PATCH /v1/models/m1': () => ({ ...model, labels }),
+    });
+
+  it('sends labels the user did not touch back unchanged while the model is deployed', async () => {
+    const backend = labelsBackend(labelled.labels);
+    const user = await openEditor(backend);
+    expect(screen.getByText('Code')).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>('label 1 key').value).toBe('Speed');
+    // An unknown tier stays selectable instead of being shown as "None".
+    expect(screen.getByRole('combobox', { name: 'Size' }).textContent).toContain('XL');
+    await user.click(screen.getByRole('switch', { name: 'Eligible for auto' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(patched(backend)).toHaveLength(1));
+    expect(patched(backend)[0]?.body).toMatchObject({ auto: false, labels: labelled.labels });
+  });
+
+  it('edits domains, size and other labels', async () => {
+    const backend = labelsBackend({ team: 'a' });
+    const user = await openEditor(backend);
+    const goodAt = screen.getByRole('combobox', { name: 'Good at' });
+    await user.type(goodAt, 'Legal{Enter}code,');
+    expect(screen.getByRole('button', { name: 'Remove legal' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove code' })).toBeTruthy();
+    await user.click(screen.getByRole('combobox', { name: 'Size' }));
+    await user.click(await screen.findByRole('option', { name: 'small' }));
+    await user.click(screen.getByRole('button', { name: 'Add label' }));
+    await user.type(screen.getByLabelText('label 2 key'), 'Speed');
+    await user.type(screen.getByLabelText('label 2 value'), 'fast');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(patched(backend)).toHaveLength(1));
+    expect(patched(backend)[0]?.body).toMatchObject({
+      labels: { team: 'a', domains: 'legal,code', tier: 'small', Speed: 'fast' },
+    });
+  });
+
+  it('suggests the domains of the scheduler setting', async () => {
+    const backend = labelsBackend({});
+    await openEditor(backend);
+    await waitFor(() =>
+      expect(Array.from(document.querySelectorAll('datalist option')).map((o) => o.getAttribute('value'))).toEqual([
+        'code',
+        'legal',
+        'general',
+      ]),
+    );
+  });
+
+  it('refuses empty and duplicate keys', async () => {
+    const backend = labelsBackend({});
+    const user = await openEditor(backend);
+    await user.click(screen.getByRole('button', { name: 'Add label' }));
+    await user.click(screen.getByRole('button', { name: 'Add label' }));
+    await user.click(screen.getByRole('button', { name: 'Add label' }));
+    await user.type(screen.getByLabelText('label 2 key'), 'a');
+    await user.type(screen.getByLabelText('label 3 key'), ' A');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Enter a key.')).toBeTruthy();
+    expect(screen.getByText('This key is used twice.')).toBeTruthy();
+    expect(patched(backend)).toHaveLength(0);
+  });
+
+  it('keeps the labels when chat is unticked and hides their fields', async () => {
+    const backend = labelsBackend(labelled.labels, []);
+    const user = await openEditor(backend);
+    await user.click(screen.getByRole('checkbox', { name: 'Decisions' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Chat' }));
+    expect(screen.queryByRole('combobox', { name: 'Good at' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(patched(backend)).toHaveLength(1));
+    expect(patched(backend)[0]?.body).toMatchObject({ capabilities: ['decisions'], labels: labelled.labels });
+  });
+});
+
+describe('Playground "Why this model?"', () => {
+  const ready: Deployment = { ...deployment, state: 'ready', error: '' };
+  const explained = {
+    strategy: 'semantic',
+    steps: [
+      { name: 'Domain', detail: 'code (0.91), asked clef in 120 ms' },
+      { name: 'Rule 1', detail: 'does not apply' },
+    ],
+    order: [
+      { model: 'qwen-7b', deployment_id: 'd1', cluster: 'edge', node: 'worker-1' },
+      { model: 'coder', deployment_id: 'd2', cluster: 'edge', node: 'worker-2' },
+    ],
+  };
+  const chatRoutes = (extra: FakeRoutes = {}, models: Model[] = [model], me = adminMe) =>
+    fakeBackend({
+      'GET /v1/me': () => me,
+      'GET /v1/overview': () => overviewBody,
+      'GET /v1/models': () => ({ models }),
+      'GET /v1/deployments': () => ({ deployments: [ready] }),
+      'POST /v1/playground/chat/completions': () =>
+        sse([{ model: 'qwen-7b', choices: [{ delta: { content: 'Hello!' } }] }]),
+      ...extra,
+    });
+  const ask = async () => {
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Message' }), 'Hi{Enter}');
+    await waitFor(() => expect(screen.getByTestId('assistant-message').textContent).toBe('Hello!'));
+    return user;
+  };
+
+  it('asks the scheduler about the messages of the answer and shows strategy, steps and order', async () => {
+    const backend = chatRoutes({ 'POST /v1/scheduler/explain': () => explained });
+    render(<PlaygroundPage />, backend);
+    const user = await ask();
+    await user.click(await screen.findByRole('button', { name: 'Why this model?' }));
+    const panel = await screen.findByTestId('explain-panel');
+    await waitFor(() => expect(within(panel).getByText('semantic')).toBeTruthy());
+    expect(within(panel).getByText('Domain:')).toBeTruthy();
+    expect(within(panel).getByText(/code \(0\.91\)/)).toBeTruthy();
+    expect(within(within(panel).getByRole('list', { name: 'Order' })).getAllByRole('listitem')).toHaveLength(2);
+    const call = backend.calls.find((c) => c.path === '/v1/scheduler/explain');
+    expect(call?.body).toEqual({ api: 'chat.completions', body: { messages: [{ role: 'user', content: 'Hi' }] } });
+  });
+
+  it('shows a failure with a retry', async () => {
+    let calls = 0;
+    const backend = chatRoutes({
+      'POST /v1/scheduler/explain': () =>
+        ++calls === 1 ? errorResponse(503, 'unavailable', 'no deployment is ready') : explained,
+    });
+    render(<PlaygroundPage />, backend);
+    const user = await ask();
+    await user.click(await screen.findByRole('button', { name: 'Why this model?' }));
+    expect(await screen.findByText(/Could not explain the routing: no deployment is ready/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.getByText('semantic')).toBeTruthy());
+  });
+
+  it('is hidden for non-admins and for answers not requested with auto', async () => {
+    const member = chatRoutes({}, [model], memberMe);
+    const view = render(<PlaygroundPage />, member);
+    await ask();
+    await screen.findByText(/Hello/);
+    expect(screen.queryByRole('button', { name: 'Why this model?' })).toBeNull();
+    view.unmount();
+
+    // Without a model that takes part in auto the picker offers no "auto".
+    render(<PlaygroundPage />, chatRoutes({}, [{ ...model, auto: false }]));
+    await ask();
+    expect(screen.queryByRole('button', { name: 'Why this model?' })).toBeNull();
   });
 });

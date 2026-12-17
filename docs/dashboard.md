@@ -27,6 +27,42 @@ A model's thinking shows above its answer and folds away once the answer starts.
 before answering" sends `chat_template_kwargs: {"enable_thinking": false}`, which Qwen3 and other
 models with a thinking mode honor.
 
+For an answer requested with `auto`, admins get a **Why this model?** action. It asks the scheduler
+(`POST /admin/v1/scheduler/explain`) about the messages that produced the answer and shows the
+strategy, its steps and the order of deployments it would try. It runs when you click it, not with
+every reply, and load may have changed since, so the order can differ from what happened. Other
+users do not see it.
+
+## Settings
+
+Settings has three tabs, each with its own draft and **Save changes**: Access, Limits and Scheduler.
+
+### Scheduler
+
+Pick the strategy that serves `auto`. Each strategy is sent only its own config when you save:
+none for `least-inflight`, and a custom strategy keeps the config it had when it stays selected.
+
+Selecting `semantic` shows its config as a form:
+
+- **Classifier**: the decision model that works out topic and difficulty (any model that serves
+  Decisions, or none), the default domain, the classifier timeout (50 to 1500 ms) and how many
+  characters of the prompt it sees (100 to 20000).
+- **Thresholds**: the minimum probability for a new chat (default 0.5), the switch probability that
+  moves a running chat to another domain or difficulty (default 0.8), and the number of requests in
+  flight at which a deployment loses its domain preference (default 8, 0 for no limit).
+- **Domains**: up to 26 names with a description each. The descriptions are the classifier's
+  criteria.
+- **Rules**: applied in order, earlier ones weigh more. A rule holds when all its conditions do
+  (estimated tokens over a number, tools declared or not, hints, keywords) and then prefers the models
+  whose labels match. Rules can be reordered, added and removed.
+
+Below the form, a **Routing preview** shows each domain with the ready models that cover it, built
+from the form as you edit it and the models and deployments as they are, and warns about
+problems: a domain with no ready model, a model domain the list does not describe, an auto-eligible chat
+model without Good at, a classifier that is empty, missing, not ready or not serving decisions,
+and a rule whose preference matches no ready model. Nothing is saved until you press **Save
+changes**. The design is in [semantic-routing.md](semantic-routing.md).
+
 ## Usage
 
 The Usage page shows requests, tokens, error rate, time to first token and output speed for the

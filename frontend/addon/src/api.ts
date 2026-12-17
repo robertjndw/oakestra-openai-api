@@ -24,6 +24,8 @@ import type {
   Deployment,
   Directory,
   ErrorBody,
+  ExplainRequest,
+  ExplainResponse,
   Key,
   Me,
   Model,
@@ -129,6 +131,8 @@ export function createClient(client: AddonClient) {
     settings: (signal?: AbortSignal) => client.get<Settings>('/v1/settings', { signal }),
     saveSettings: (scheduler: Settings['scheduler']) =>
       client.put<Settings>('/v1/settings', { body: { scheduler } }),
+    explain: (input: ExplainRequest, signal?: AbortSignal) =>
+      client.post<ExplainResponse>('/v1/scheduler/explain', { body: input, signal }),
     access: (signal?: AbortSignal) => client.get<AccessSettings>('/v1/access', { signal }),
     saveAccess: (input: AccessSettingsInput) =>
       client.put<AccessSettings>('/v1/access', { body: input }),
@@ -285,6 +289,18 @@ export const useKeys = () => {
 export const useSettings = () => {
   const client = useClient();
   return useQuery({ queryKey: key('settings'), queryFn: ({ signal }) => client.settings(signal) });
+};
+
+/**
+ * Asks the strategy why it would rank a request the way it does. Run on demand, and the failure
+ * is shown beside the answer it belongs to, so nothing is toasted.
+ */
+export const useExplain = () => {
+  const client = useClient();
+  return useAddonMutation({
+    mutationFn: (input: ExplainRequest) => client.explain(input),
+    errorMessage: false,
+  });
 };
 
 export const useAccess = () => {

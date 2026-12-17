@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -434,6 +435,48 @@ func TestSettingsSwap(t *testing.T) {
 	}
 }
 
+func TestSchedulerExplain(t *testing.T) {
+	e := newEnv(t, nil)
+	e.want(e.do(http.MethodPost, "/scheduler/explain", `{"body":{}}`), http.StatusServiceUnavailable)
+
+	var got gateway.ExplainRequest
+	e.rebuild(func(o *Options) {
+		o.Explain = func(_ context.Context, req gateway.ExplainRequest) (gateway.Explanation, error) {
+			got = req
+			switch req.API {
+			case "images":
+				return gateway.Explanation{}, fmt.Errorf("%w %q", gateway.ErrUnknownAPI, req.API)
+			case "embeddings":
+				return gateway.Explanation{}, gateway.ErrNothingReady
+			}
+			return gateway.Explanation{
+				Strategy: "semantic",
+				Steps:    []scheduler.Step{{Name: "Domain", Detail: "legal (0.87)"}},
+				Order:    []gateway.ExplainedCandidate{{Model: "saul", DeploymentID: "d_1", Cluster: "c1", Node: "gpu-1"}},
+			}, nil
+		}
+	})
+	body := e.want(e.do(http.MethodPost, "/scheduler/explain",
+		`{"api":"chat.completions","body":{"model":"llama","messages":[]},"hints":{"priority":"low"}}`), http.StatusOK)
+	if body["strategy"] != "semantic" || len(arr(body["steps"])) != 1 || len(arr(body["order"])) != 1 {
+		t.Fatalf("body = %v", body)
+	}
+	if first := obj(arr(body["order"])[0]); first["deployment_id"] != "d_1" || first["node"] != "gpu-1" || first["model"] != "saul" {
+		t.Fatalf("order = %v", body["order"])
+	}
+	if got.API != "chat.completions" || got.Hints["priority"] != "low" || string(got.Body["messages"]) != "[]" {
+		t.Fatalf("request = %+v", got)
+	}
+
+	if body := e.want(e.do(http.MethodPost, "/scheduler/explain", `{"api":"images","body":{}}`), http.StatusUnprocessableEntity); errCode(body) != "unprocessable" {
+		t.Fatalf("unknown api = %v", body)
+	}
+	e.want(e.do(http.MethodPost, "/scheduler/explain", `{"api":"embeddings","body":{}}`), http.StatusServiceUnavailable)
+	e.want(e.do(http.MethodPost, "/scheduler/explain", `{"api":"chat.completions"}`), http.StatusBadRequest)
+	e.want(e.do(http.MethodPost, "/scheduler/explain", `{"body":{},"model":"x"}`), http.StatusBadRequest)
+	e.want(e.do(http.MethodPost, "/scheduler/explain", `{"body":[]}`), http.StatusBadRequest)
+}
+
 func TestLoadScheduler(t *testing.T) {
 	db, err := store.Open(t.Context(), t.TempDir())
 	if err != nil {
@@ -482,6 +525,7 @@ func TestAdminGate(t *testing.T) {
 		{http.MethodPost, "/deployments/d_1/retry", ""},
 		{http.MethodPost, "/keys", `{"name":"k"}`},
 		{http.MethodPut, "/settings", `{"scheduler":{"strategy":"least-inflight","config":null}}`},
+		{http.MethodPost, "/scheduler/explain", `{"body":{"messages":[]}}`},
 		{http.MethodPost, "/playground/chat/completions", `{"model":"auto","messages":[]}`},
 		{http.MethodPost, "/playground/systemone", `{"model":"auto","state":"x","questions":{"q":{"type":"noul"}}}`},
 		{http.MethodGet, "/access", ""},

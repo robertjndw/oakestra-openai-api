@@ -33,10 +33,10 @@ either. Durations use Go syntax (`5s`, `15m`).
 | `OOA_POLL_INTERVAL` | `5s` | Period of the deployment loop (minimum 100ms). |
 | `OOA_SCHEDULE_TIMEOUT` | `15m` | Wait for Oakestra to report RUNNING, including the model pull. |
 | `OOA_STARTUP_TIMEOUT` | `30m` | Wait for the engine to answer its health probe. |
-| `OOA_SCHEDULER` | `least-inflight` | Strategy for `auto`, used to seed the setting on first start. The Settings page changes it afterwards. |
+| `OOA_SCHEDULER` | `least-inflight` | Strategy for `auto` (`least-inflight` or `semantic`, see [scheduler.md](scheduler.md)), used to seed the setting on first start with the strategy's default config. The Settings page changes it afterwards. |
 | `OOA_MAX_ATTEMPTS` | `3` | Candidates tried per request when connecting fails before any response. |
 | `OOA_MAX_BODY_BYTES` | `16MiB` | Cap for `/v1` request bodies. Plain bytes or a `KiB`/`MiB`/`GiB` suffix. |
-| `OOA_DEBUG_HEADERS` | `false` | Adds deployment and node headers to `/v1` responses. Reveals topology. |
+| `OOA_DEBUG_HEADERS` | `false` | Adds deployment and node headers to `/v1` responses, and for `auto` the strategy's routing note (`X-OOA-Route`, for example `domain=code difficulty=hard`). Reveals topology. |
 | `OOA_AUTH_URL` | `http://system_manager:10000/api` | API base used to validate dashboard tokens (`GET <url>/user/<sub>`). Not used in a p2p network. |
 | `OOA_ADMIN_AUTH` | `introspect`, or `headers` in a p2p network | `introspect` validates the dashboard token with the system manager. `headers` takes the user from `X-Oakestra-User` and `X-Oakestra-Roles`, which a p2p node sets; it is refused outside a p2p network. `none` treats every admin request as Admin. Tests only. |
 

@@ -120,7 +120,7 @@ func run() error {
 		KnownModel:   knownModel(ctx, mgr),
 		Usage:        usage,
 	})
-	deps := scheduler.Deps{Complete: gw.Complete, Logger: logger}
+	deps := scheduler.Deps{Complete: gw.Complete, Decide: gw.Decide, Logger: logger}
 	strategy, setting := api.LoadScheduler(ctx, db, cfg.Scheduler, deps, logger)
 	gw.SetStrategy(strategy)
 	logger.Info("scheduler strategy", "strategy", strategy.Name())
@@ -149,7 +149,7 @@ func run() error {
 		models = cat
 	}
 	admin := api.New(api.Options{
-		DB: db, Deploy: mgr, Keys: keys, Access: access, Gateway: gw, Playground: gw.ServePlayground, Usage: usage,
+		DB: db, Deploy: mgr, Keys: keys, Access: access, Gateway: gw, Playground: gw.ServePlayground, Explain: gw.Explain, Usage: usage,
 		SchedulerDeps: deps, Scheduler: setting, Inspector: registry, Catalog: models,
 		AuthMode: cfg.AdminAuth, Introspector: in,
 		PublicURL: cfg.PublicURL, Version: version, Logger: logger,

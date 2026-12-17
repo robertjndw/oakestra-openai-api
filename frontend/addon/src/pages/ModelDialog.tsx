@@ -19,6 +19,7 @@ import {
 import {
   CheckboxGroupField,
   FormDialog,
+  SelectField,
   SwitchField,
   TextareaField,
   TextField,
@@ -30,8 +31,10 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useController, useFormContext, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
-import { errorDetails, useModelInspection, useNodes, useSaveModel } from '../api';
+import { errorDetails, useModelInspection, useNodes, useSaveModel, useSettings } from '../api';
+import { PairsField, TagsField } from '../components/label-fields';
 import { formatMb, splitLines } from '../lib';
+import { buildLabels, labelFields, validateLabels, TIERS } from '../model-labels';
 import {
   fitNodes,
   formatGb,
@@ -41,6 +44,7 @@ import {
   mergeArgs,
   suggestName,
 } from '../model-sizing';
+import { parseSemanticConfig, SEMANTIC } from '../semantic-routing';
 import type { CatalogModel, Capability, Model, ModelInspection, ModelRecommendation } from '../types';
 import { capabilitiesOf } from './playground/decision';
 
@@ -57,46 +61,58 @@ const toMb = (value: string, unit: MemoryUnit): number => {
 // message lands on the field when it disagrees.
 const NAME_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
-const schema = z
-  .object({
-    name: z.string(),
-    reference: z.string(),
-    engineImage: z.string(),
-    engineArgs: z.string(),
-    command: z.string(),
-    memory: z.string(),
-    memoryUnit: z.enum(['GB', 'MB']),
-    vgpus: z.string(),
-    auto: z.boolean(),
-    capabilities: z.array(z.enum(['chat', 'embeddings', 'decisions'])),
-  })
-  .superRefine((form, ctx) => {
-    const issue = (path: string, message: string) =>
-      ctx.addIssue({ code: 'custom', path: [path], message });
-    const name = form.name.trim();
-    if (!name) issue('name', 'Enter a name.');
-    else if (!NAME_PATTERN.test(name)) issue('name', "Use up to 64 letters, digits, '.', '_' or '-'.");
-    else if (name.toLowerCase() === 'auto')
-      issue('name', '"auto" is reserved for automatic model selection.');
+const buildSchema = (originalLabels: Record<string, string> | undefined) =>
+  z
+    .object({
+      name: z.string(),
+      reference: z.string(),
+      engineImage: z.string(),
+      engineArgs: z.string(),
+      command: z.string(),
+      memory: z.string(),
+      memoryUnit: z.enum(['GB', 'MB']),
+      vgpus: z.string(),
+      auto: z.boolean(),
+      capabilities: z.array(z.enum(['chat', 'embeddings', 'decisions'])),
+      domains: z.array(z.string()),
+      tier: z.string(),
+      others: z.array(z.object({ key: z.string(), value: z.string() })),
+    })
+    .superRefine((form, ctx) => {
+      const issue = (path: string, message: string) =>
+        ctx.addIssue({ code: 'custom', path: [path], message });
+      const name = form.name.trim();
+      if (!name) issue('name', 'Enter a name.');
+      else if (!NAME_PATTERN.test(name)) issue('name', "Use up to 64 letters, digits, '.', '_' or '-'.");
+      else if (name.toLowerCase() === 'auto')
+        issue('name', '"auto" is reserved for automatic model selection.');
 
-    if (!form.reference.trim()) issue('reference', 'Enter the ModelPack reference.');
-    if (form.capabilities.length === 0) issue('capabilities', 'Pick at least one.');
-    else if (form.capabilities.includes('decisions') && form.capabilities.includes('embeddings'))
-      issue('capabilities', 'Decisions and Embeddings cannot be combined.');
+      if (!form.reference.trim()) issue('reference', 'Enter the ModelPack reference.');
+      if (form.capabilities.length === 0) issue('capabilities', 'Pick at least one.');
+      else if (form.capabilities.includes('decisions') && form.capabilities.includes('embeddings'))
+        issue('capabilities', 'Decisions and Embeddings cannot be combined.');
 
-    const memory = Number(form.memory);
-    if (!form.memory.trim()) issue('memory', 'Enter how much memory the engine needs.');
-    else if (!Number.isFinite(memory) || toMb(form.memory, form.memoryUnit) <= 0)
-      issue('memory', 'Must be more than 0.');
-    else if (form.memoryUnit === 'MB' && !Number.isInteger(memory))
-      issue('memory', 'Use whole megabytes.');
+      const memory = Number(form.memory);
+      if (!form.memory.trim()) issue('memory', 'Enter how much memory the engine needs.');
+      else if (!Number.isFinite(memory) || toMb(form.memory, form.memoryUnit) <= 0)
+        issue('memory', 'Must be more than 0.');
+      else if (form.memoryUnit === 'MB' && !Number.isInteger(memory))
+        issue('memory', 'Use whole megabytes.');
 
-    const vgpus = Number(form.vgpus);
-    if (form.vgpus.trim() && (!Number.isInteger(vgpus) || vgpus < 0))
-      issue('vgpus', 'Use a whole number, 0 or more.');
-  });
+      const vgpus = Number(form.vgpus);
+      if (form.vgpus.trim() && (!Number.isInteger(vgpus) || vgpus < 0))
+        issue('vgpus', 'Use a whole number, 0 or more.');
 
-type FormState = z.infer<typeof schema>;
+      // Labels only steer chat routing and are hidden without chat, so an error in a field nobody
+      // can see must not block the save.
+      if (form.capabilities.includes('chat')) {
+        for (const labelIssue of validateLabels(originalLabels, form)) {
+          ctx.addIssue({ code: 'custom', path: labelIssue.path, message: labelIssue.message });
+        }
+      }
+    });
+
+type FormState = z.infer<ReturnType<typeof buildSchema>>;
 
 /** Validation details of the backend, by its field names, onto the form's. */
 const SERVER_FIELDS: Record<string, keyof FormState> = {
@@ -106,6 +122,7 @@ const SERVER_FIELDS: Record<string, keyof FormState> = {
   vgpus: 'vgpus',
   command: 'command',
   capabilities: 'capabilities',
+  labels: 'others',
 };
 
 // Shown in GB unless that would need a fraction, so an odd value like 5000 MB is not turned into
@@ -128,6 +145,7 @@ const fromModel = (model?: Model): FormState => ({
   vgpus: String(model?.vgpus ?? 1),
   auto: model?.auto ?? true,
   capabilities: model ? capabilitiesOf(model) : ['chat'],
+  ...labelFields(model?.labels),
 });
 
 const CAPABILITIES: { value: Capability; label: string; description: string }[] = [
@@ -254,6 +272,22 @@ export function ModelDialog({
   // Set below once the inspection has answered; read when saving.
   const refusedRef = useRef<string | undefined>(undefined);
 
+  const [schema] = useState(() => buildSchema(model?.labels));
+  const settings = useSettings();
+  // The scheduler's config belongs to its strategy, so only a semantic one lends its vocabulary.
+  const domainSuggestions = useMemo(() => {
+    const scheduler = settings.data?.scheduler;
+    if (scheduler?.strategy !== SEMANTIC) return [];
+    const config = parseSemanticConfig(scheduler.config);
+    return [...new Set([...config.domains.map((d) => d.name), config.default_domain])];
+  }, [settings.data?.scheduler]);
+  const tierOptions = useMemo(() => {
+    // A tier set through the API stays selectable, so opening the dialog never changes it.
+    const known: string[] = [...TIERS];
+    if (initial.tier && !known.includes(initial.tier)) known.push(initial.tier);
+    return known.map((tier) => ({ value: tier, label: tier }));
+  }, [initial.tier]);
+
   const form = useSchemaForm({
     schema,
     defaultValues: initial,
@@ -274,6 +308,7 @@ export function ModelDialog({
           vgpus: Number(values.vgpus) || 0,
           auto: values.auto,
           capabilities: values.capabilities,
+          labels: buildLabels(model?.labels, values),
         },
       });
     },
@@ -453,6 +488,45 @@ export function ModelDialog({
           }
         />
       </FormSection>
+
+      {capabilities.includes('chat') ? (
+        <FormSection
+          title="Routing"
+          description={
+            <>
+              What the <InlineCode>semantic</InlineCode> scheduler strategy reads to pick this model
+              for <InlineCode>"model": "auto"</InlineCode>. Stays editable while the model is
+              deployed.
+            </>
+          }
+          variant="plain"
+          layout="stack"
+        >
+          <TagsField
+            name="domains"
+            label="Good at"
+            suggestions={domainSuggestions}
+            placeholder="code, math"
+            normalize={(tag) => tag.trim().toLowerCase()}
+            description="Topics this model handles well. Without any, it counts as the default domain."
+          />
+          <SelectField
+            name="tier"
+            label="Size"
+            emptyOption={{ label: 'None' }}
+            options={tierOptions}
+            description="Easy prompts prefer small models, hard ones large models."
+          />
+          <PairsField
+            name="others"
+            label="Other labels"
+            itemLabel="label"
+            keyPlaceholder="speed"
+            valuePlaceholder="fast"
+            description="Matched by the scheduler's rules, for example speed=fast."
+          />
+        </FormSection>
+      ) : null}
 
       <FormSection
         title="Engine"

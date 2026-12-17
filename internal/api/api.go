@@ -7,6 +7,8 @@
 // only their own usage. GET /usage buckets the gateway's usage records for
 // the Usage page and names the API keys in them. /access is where admins set
 // the access policy, the default quota and per-user grants. POST
+// /scheduler/explain (admin only) runs the current strategy for a request
+// without sending it and says why it orders the candidates as it does. POST
 // /models/inspect changes nothing but is admin only all the same: it makes
 // the server fetch from a registry the caller names.
 package api
@@ -58,6 +60,10 @@ type Options struct {
 	Playground func(api string) http.HandlerFunc
 	// Usage serves the Usage page and the quota figures. Required.
 	Usage UsageReader
+	// Explain ranks a request with the current strategy without sending it,
+	// as gateway.Explain does. Optional: without it the explain route
+	// answers 503.
+	Explain func(ctx context.Context, req gateway.ExplainRequest) (gateway.Explanation, error)
 	// SchedulerDeps is handed to every strategy built from the settings.
 	SchedulerDeps scheduler.Deps
 	// Scheduler is the setting currently in effect, as returned by
@@ -148,6 +154,9 @@ func (a *API) Handler() http.Handler {
 
 	mux.HandleFunc("GET "+Prefix+"/settings", a.getSettings)
 	write("PUT "+Prefix+"/settings", a.putSettings)
+	// Admin only although it changes nothing: it consults the classifier
+	// and names nodes.
+	write("POST "+Prefix+"/scheduler/explain", a.explainScheduler)
 
 	// Admin only, reads included: they reveal other users' grants and usage.
 	write("GET "+Prefix+"/access", a.getAccess)

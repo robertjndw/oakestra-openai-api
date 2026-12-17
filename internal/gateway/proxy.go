@@ -224,7 +224,7 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 		g.encodeFailed(w, r, err)
 		return
 	}
-	ranked := g.rank(ctx, api, fields, r.Header, eps, auto)
+	ranked, route := g.rank(ctx, api, fields, r.Header, eps, auto)
 	e, resp, done, err := g.tryEngines(ctx, ranked, r, bodies)
 	switch {
 	case errors.Is(err, errUnreachable):
@@ -243,7 +243,7 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 	var res relayResult
 	func() {
 		defer done()
-		res = g.relay(w, resp, e, bodies.injected())
+		res = g.relay(w, resp, e, route, bodies.injected())
 	}()
 	u.ServedModel, u.DeploymentID, u.Cluster, u.Node = e.ModelName, e.DeploymentID, e.Cluster, e.Node
 	u.PromptTokens, u.CompletionTokens = res.usage.Prompt, res.usage.Completion
@@ -421,7 +421,8 @@ const maxPendingEvent = 1 << 20
 // relay passes the engine's answer to the client, apart from hop-by-hop
 // headers, the SSE tuning headers, and a usage-only chunk the gateway asked
 // for (injected) on the client's behalf. It reads token usage on the way.
-func (g *Gateway) relay(w http.ResponseWriter, resp *http.Response, e *ep, injected bool) relayResult {
+// route is the strategy's note for X-OOA-Route, "" for none.
+func (g *Gateway) relay(w http.ResponseWriter, resp *http.Response, e *ep, route string, injected bool) relayResult {
 	defer func() { _ = resp.Body.Close() }()
 	h := w.Header()
 	for k, vs := range resp.Header {
@@ -439,6 +440,9 @@ func (g *Gateway) relay(w http.ResponseWriter, resp *http.Response, e *ep, injec
 		h.Set("X-OOA-Deployment", e.DeploymentID)
 		h.Set("X-OOA-Node", e.Node)
 		h.Set("X-OOA-Model", e.ModelName)
+		if route != "" {
+			h.Set("X-OOA-Route", route)
+		}
 	}
 	w.WriteHeader(resp.StatusCode)
 
