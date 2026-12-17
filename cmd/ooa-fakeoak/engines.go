@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
 	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
@@ -391,6 +393,75 @@ func fixedSplit(n int) []float64 {
 	return p
 }
 
+// matchedSplit gives label best 0.9 and shares the rest evenly.
+func matchedSplit(n, best int) []float64 {
+	p := make([]float64, n)
+	for i := range p {
+		switch {
+		case n == 1:
+			p[i] = 1
+		case i == best:
+			p[i] = 0.9
+		default:
+			p[i] = 0.1 / float64(n-1)
+		}
+	}
+	return p
+}
+
+// matchOption lets a demo route by topic without a model: it returns the
+// index in names of the option whose name, or a word of at least 4 letters
+// of its description, occurs as a whole word in state (case-insensitive),
+// or -1 when none does. Every distinct matching word counts once, the most
+// wins, and a tie goes to the first sorted name.
+func matchOption(state string, names []string, options map[string]*string) int {
+	state = strings.ToLower(state)
+	best, bestHits := -1, 0
+	for i, n := range names {
+		words := map[string]bool{}
+		if n = strings.ToLower(n); n != "" {
+			words[n] = true
+		}
+		if d := options[names[i]]; d != nil {
+			for w := range strings.FieldsFuncSeq(strings.ToLower(*d), func(r rune) bool { return !isWordRune(r) }) {
+				if utf8.RuneCountInString(w) >= 4 {
+					words[w] = true
+				}
+			}
+		}
+		hits := 0
+		for w := range words {
+			if hasWord(state, w) {
+				hits++
+			}
+		}
+		if hits > bestHits {
+			best, bestHits = i, hits
+		}
+	}
+	return best
+}
+
+// hasWord reports whether w occurs in s delimited by non-alphanumerics.
+func hasWord(s, w string) bool {
+	for from := 0; ; {
+		i := strings.Index(s[from:], w)
+		if i < 0 {
+			return false
+		}
+		i += from
+		end := i + len(w)
+		before, _ := utf8.DecodeLastRuneInString(s[:i])
+		after, _ := utf8.DecodeRuneInString(s[end:])
+		if (i == 0 || !isWordRune(before)) && (end == len(s) || !isWordRune(after)) {
+			return true
+		}
+		from = i + 1
+	}
+}
+
+func isWordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+
 // systemoneQuestion is one /v1/systemone question. vLLM rejects any other
 // field with 400, so the fake decodes it strictly.
 type systemoneQuestion struct {
@@ -401,8 +472,9 @@ type systemoneQuestion struct {
 
 // answer checks q's criteria the way vLLM documents them and answers with
 // the first label (option names sorted, since a JSON object has no order
-// once decoded).
-func (q systemoneQuestion) answer() (map[string]any, error) {
+// once decoded). A choice goes to the option the state talks about, when
+// there is one (see matchOption).
+func (q systemoneQuestion) answer(state string) (map[string]any, error) {
 	switch q.Type {
 	case "choice":
 		var options map[string]*string
@@ -410,12 +482,16 @@ func (q systemoneQuestion) answer() (map[string]any, error) {
 			return nil, errors.New("choice criteria must map at least one option to a description or null")
 		}
 		names := slices.Sorted(maps.Keys(options))
+		best := 0
 		split := fixedSplit(len(names))
+		if m := matchOption(state, names, options); m >= 0 {
+			best, split = m, matchedSplit(len(names), m)
+		}
 		probs := map[string]float64{}
 		for i, n := range names {
 			probs[n] = split[i]
 		}
-		return map[string]any{"type": "choice", "choice": names[0], "probabilities": probs, "confidence": split[0]}, nil
+		return map[string]any{"type": "choice", "choice": names[best], "probabilities": probs, "confidence": split[best]}, nil
 	case "noul":
 		var c map[string]*string
 		if len(q.Criteria) > 0 {
@@ -540,7 +616,7 @@ func (r *responder) systemone(w http.ResponseWriter, req *http.Request) {
 		err := dec.Decode(&q)
 		var a map[string]any
 		if err == nil {
-			a, err = q.answer()
+			a, err = q.answer(state)
 		}
 		if err != nil {
 			openAIError(w, http.StatusBadRequest, "BadRequestError", "questions."+id, err.Error())

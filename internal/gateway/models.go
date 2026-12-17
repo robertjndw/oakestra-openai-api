@@ -114,13 +114,6 @@ func (g *Gateway) getModel(w http.ResponseWriter, r *http.Request) {
 // of the named model and returns the assistant text. It is meant for
 // scheduler.Deps.Complete, so a strategy can consult a decision model.
 func (g *Gateway) Complete(ctx context.Context, model string, msgs []scheduler.Message) (string, error) {
-	eps := g.state.Load().byModel[model]
-	if len(eps) == 0 {
-		return "", fmt.Errorf("gateway: no ready deployment of model %q", model)
-	}
-	if eps = serving(eps, CapabilityChat); len(eps) == 0 {
-		return "", fmt.Errorf("gateway: model %q does not serve chat", model)
-	}
 	type chatMessage struct {
 		Role    string `json:"role"`
 		Content string `json:"content"`
@@ -133,24 +126,12 @@ func (g *Gateway) Complete(ctx context.Context, model string, msgs []scheduler.M
 	if err != nil {
 		return "", err
 	}
-	fields := map[string]json.RawMessage{
+	resp, done, err := g.call(ctx, APIChat, model, map[string]json.RawMessage{
 		"messages": messages,
 		"stream":   json.RawMessage("false"),
-	}
-
-	in, err := http.NewRequestWithContext(ctx, http.MethodPost, "/v1/chat/completions", http.NoBody)
+	})
 	if err != nil {
 		return "", err
-	}
-	// No client model name to keep, so every body is built for its engine.
-	bodies, err := newBodyCache(nil, "", fields, false)
-	if err != nil {
-		return "", err
-	}
-	ranked := g.rank(ctx, APIChat, fields, in.Header, eps, false)
-	_, resp, done, err := g.tryEngines(ctx, ranked, in, bodies)
-	if err != nil {
-		return "", fmt.Errorf("gateway: model %q: %w", model, err)
 	}
 	defer done()
 	return readCompletion(resp)

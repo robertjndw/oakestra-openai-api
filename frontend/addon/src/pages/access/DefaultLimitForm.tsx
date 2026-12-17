@@ -1,10 +1,10 @@
 import { FormSection } from '@oakestra/ui';
-import { SelectField, SettingsForm, useSchemaForm } from '@oakestra/ui/form';
+import { SegmentedField, SettingsForm, useSchemaForm } from '@oakestra/ui/form';
 import { useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
 import { useSaveSettings } from '../../api';
-import { tokensHint, windowName } from '../../tokens';
+import { tokensHint, windowSpan } from '../../tokens';
 import type { AccessSettings, QuotaWindow } from '../../types';
 import { TokenLimitField, tokenLimit } from './limit';
 
@@ -32,7 +32,7 @@ export function DefaultLimitForm({ access }: { access: AccessSettings }) {
       <FormSection
         id="default-limit"
         title="Default limit"
-        description="How many tokens each user may use, counting prompt and completion. Administrators are unlimited unless they get their own limit. Limits are soft: the request that crosses one still finishes. A single user's own limit is set in the user list under Access."
+        description="How many tokens each user may use, prompt and answer together. The request that crosses the limit still finishes. Give a single user their own limit under Access; administrators are unlimited unless they have one."
       >
         <DefaultLimitFields windows={access.windows} />
       </FormSection>
@@ -53,12 +53,11 @@ function DefaultLimitFields({ windows }: { windows: QuotaWindow[] }) {
             : tokensHint(tokens, window as QuotaWindow)
         }
       />
-      <SelectField
+      <SegmentedField
         name="window"
-        label="Window"
+        label="Counted over"
         description="The same for everyone, including users with their own limit."
-        controlWidth="sm"
-        options={windows.map((w) => ({ value: w, label: windowName(w) }))}
+        options={windows.map((w) => ({ value: w, label: windowSpan(w) }))}
       />
     </>
   );

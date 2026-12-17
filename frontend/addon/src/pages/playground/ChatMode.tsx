@@ -1,4 +1,6 @@
 import {
+  Alert,
+  AlertDescription,
   Badge,
   Button,
   CopyButton,
@@ -18,13 +20,14 @@ import {
 import {
   ArrowUpIcon,
   BrainIcon,
+  HelpCircleIcon,
   SlidersHorizontalIcon,
   SparklesIcon,
   SquareIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { useClient, useRefreshMe } from '../../api';
+import { useClient, useExplain, useIsAdmin, useRefreshMe } from '../../api';
 import { readChatResponse, readChatStream, splitThinking } from '../../chat-stream';
 import {
   Bubble,
@@ -52,7 +55,8 @@ import {
   TraceTitle,
 } from '../../components/chat';
 import { curlCommand, formatCount, formatMs, formatTps } from '../../lib';
-import type { ChatMessage, ChatRequest, ChatUsage } from '../../types';
+import { strategyLabel } from '../../semantic-routing';
+import type { ChatMessage, ChatRequest, ChatUsage, ExplainRequest } from '../../types';
 import { describeError, ModelPicker, pickModel, useModelChoices } from './shared';
 
 interface Turn extends ChatMessage {
@@ -65,6 +69,8 @@ interface Turn extends ChatMessage {
   stats?: { model: string; ms: number; firstTokenMs?: number; usage?: ChatUsage };
   error?: string;
   stopped?: boolean;
+  /** What the scheduler is asked about, kept only for answers requested with model auto. */
+  explain?: ExplainRequest;
 }
 
 interface Options {
@@ -161,7 +167,85 @@ function ThinkingTrace({ turn, thinking }: { turn: Turn; thinking: boolean }) {
   );
 }
 
+/**
+ * "Why this model?" for an answer routed by auto. It asks the scheduler on demand about the
+ * messages that produced the answer; load may have changed since, so the order can differ from
+ * what happened.
+ */
+function WhyThisModel({ request }: { request: ExplainRequest }) {
+  const explain = useExplain();
+  const [open, setOpen] = useState(false);
+  const { data } = explain;
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+          if (!open && !data && !explain.isPending) explain.mutate(request);
+        }}
+      >
+        <HelpCircleIcon aria-hidden /> Why this model?
+      </Button>
+      {open ? (
+        <div
+          data-testid="explain-panel"
+          className="oai:basis-full oai:rounded-md oai:border oai:bg-muted/40 oai:p-3 oai:text-sm"
+        >
+          {explain.isPending ? (
+            <p role="status" className="oai:text-muted-foreground">
+              Asking the scheduler...
+            </p>
+          ) : explain.isError ? (
+            <Alert variant="destructive">
+              <AlertDescription className="oai:flex oai:items-center oai:justify-between oai:gap-2">
+                <span>Could not explain the routing: {describeError(explain.error)}</span>
+                <Button type="button" variant="outline" size="xs" onClick={() => explain.mutate(request)}>
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : data ? (
+            <div className="oai:flex oai:flex-col oai:gap-2">
+              <p>
+                Strategy <Badge variant="outline">{strategyLabel(data.strategy)}</Badge>
+              </p>
+              {data.steps.length > 0 ? (
+                <ul aria-label="Steps" className="oai:flex oai:flex-col oai:gap-0.5">
+                  {data.steps.map((step) => (
+                    <li key={step.name}>
+                      <span className="oai:font-medium oai:text-foreground">{step.name}:</span>
+                      <span className="oai:text-muted-foreground"> {step.detail}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="oai:text-muted-foreground">This strategy gives no steps.</p>
+              )}
+              <ol aria-label="Order" className="oai:list-decimal oai:pl-5">
+                {data.order.map((entry) => (
+                  <li key={entry.deployment_id}>
+                    {entry.model}{' '}
+                    <span className="oai:text-muted-foreground">
+                      on {entry.node} ({entry.cluster})
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
+  const admin = useIsAdmin();
   const waiting = running && !turn.content && !turn.reasoning;
   return (
     <Message>
@@ -190,7 +274,7 @@ function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
           </Bubble>
         ) : null}
         {turn.stats || turn.stopped ? (
-          <MessageFooter className="oai:gap-2">
+          <MessageFooter className="oai:flex-wrap oai:gap-2">
             {turn.stats ? (
               <>
                 <Badge variant="outline">{turn.stats.model}</Badge>
@@ -202,6 +286,7 @@ function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
             {turn.content ? (
               <CopyButton value={turn.content} label="Copy reply" size="icon-xs" />
             ) : null}
+            {admin && turn.explain && turn.stats ? <WhyThisModel request={turn.explain} /> : null}
           </MessageFooter>
         ) : null}
       </MessageContent>
@@ -368,6 +453,13 @@ export function useChatSession() {
     const user: Turn = { id: nextId.current++, role: 'user', content: text };
     const reply: Turn = { id: nextId.current++, role: 'assistant', content: '' };
     const req = buildRequest({ ...opts, model }, [...history(turns), user]);
+    // Kept on the answer so the explanation can be asked for later, long after the draft is gone.
+    if (req.model === 'auto') {
+      // The new user turn still carries the transcript's bookkeeping fields; the scheduler
+      // only needs what a client would have sent.
+      const messages = req.messages.map(({ role, content }) => ({ role, content }));
+      reply.explain = { api: 'chat.completions', body: { messages } };
+    }
     setTurns((list) => [...list, user, reply]);
     setDraft('');
     setBusy(true);

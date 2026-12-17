@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -111,7 +112,9 @@ type Options struct {
 	// MaxBodyBytes caps request bodies; 0 means 16 MiB.
 	MaxBodyBytes int64
 	// DebugHeaders adds X-OOA-Deployment, X-OOA-Node and X-OOA-Model to
-	// responses. Off by default so clients learn nothing about topology.
+	// responses, and X-OOA-Route with what the strategy passed to
+	// scheduler.Request.Note. Off by default so clients learn nothing about
+	// topology or routing.
 	DebugHeaders bool
 	Logger       *slog.Logger
 	// Transport carries requests to engines. Nil uses a transport with a
@@ -200,6 +203,7 @@ func serving(eps []*ep, capability string) []*ep {
 type stats struct {
 	inflight atomic.Int64
 	ttftNS   atomic.Int64
+	speed    speed
 	// failedAt is when a connection to the engine last failed (unix nanos).
 	failedAt atomic.Int64
 }
@@ -246,6 +250,54 @@ func (s *stats) observeTTFT(d time.Duration) {
 			return
 		}
 	}
+}
+
+const (
+	// minSpeedTokens keeps answers too short to time out of the estimate.
+	minSpeedTokens = 16
+	// minSpeedSamples is how many answers a deployment needs before its
+	// speed counts.
+	minSpeedSamples = 3
+	// speedTTL is how long a speed stays valid without new answers. One
+	// measured under load would otherwise keep requests away for good.
+	speedTTL = 30 * time.Minute
+)
+
+// speed estimates how many tokens per second a deployment generates for one
+// request.
+type speed struct {
+	mu      sync.Mutex
+	tps     float64
+	samples int
+	at      time.Time
+}
+
+// observe folds in an answer of tokens generated in d.
+func (s *speed) observe(tokens int64, d time.Duration, now time.Time) {
+	if tokens < minSpeedTokens || d <= 0 {
+		return
+	}
+	const alpha = 0.3
+	v := float64(tokens) / d.Seconds()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.samples == 0 || now.Sub(s.at) >= speedTTL {
+		s.tps, s.samples = v, 0
+	} else {
+		s.tps = alpha*v + (1-alpha)*s.tps
+	}
+	s.samples++
+	s.at = now
+}
+
+// tokensPerSecond is the estimate, 0 when there are too few recent answers.
+func (s *speed) tokensPerSecond(now time.Time) float64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.samples < minSpeedSamples || now.Sub(s.at) >= speedTTL {
+		return 0
+	}
+	return s.tps
 }
 
 type state struct {
@@ -314,6 +366,11 @@ func candidate(e *ep) scheduler.Candidate {
 		Labels:       e.Labels,
 		InFlight:     int(e.inflight.Load()),
 		TTFT:         time.Duration(e.ttftNS.Load()),
+
+		TokensPerSecond: e.speed.tokensPerSecond(time.Now()),
+
+		MaxModelLen: e.MaxModelLen,
+		Features:    slices.Clone(e.Features),
 	}
 }
 
@@ -344,24 +401,85 @@ func order(eps []*ep, ranked []scheduler.Candidate) []*ep {
 // rank orders eps for a request to api. Explicit models always use
 // least-inflight; "auto" asks the configured strategy under a time budget
 // and falls back to least-inflight on error, timeout or an empty answer.
-func (g *Gateway) rank(ctx context.Context, api string, fields map[string]json.RawMessage, h http.Header, eps []*ep, auto bool) []*ep {
+// With debug headers on, route is what the strategy passed to Request.Note.
+func (g *Gateway) rank(ctx context.Context, api string, fields map[string]json.RawMessage, h http.Header, eps []*ep, auto bool) (ranked []*ep, route string) {
 	cands := candidates(eps)
 	strat := *g.strategy.Load()
 	// The built-in least-inflight strategy ignores the request and cannot
 	// fail or stall, so it skips decoding the prompt and the guarded call.
 	if !auto || strat.Name() == scheduler.LeastInflight {
-		return order(eps, scheduler.RankLeastInflight(cands))
+		return order(eps, scheduler.RankLeastInflight(cands)), ""
 	}
-	ranked, err := g.runStrategy(ctx, strat, buildRequest(api, fields, h), cands)
+	r := buildRequest(api, fields, h)
+	var note *routeNote
+	if g.opts.DebugHeaders {
+		note = &routeNote{}
+		r.Note = note.set
+	}
+	ranked, _, used := g.rankAuto(ctx, strat, r, eps, cands, false)
+	route = note.seal()
+	if !used {
+		// The note belongs to an order the gateway did not use.
+		route = ""
+	}
+	return ranked, route
+}
+
+// routeNote collects what a strategy passes to Request.Note. A strategy the
+// gateway stopped waiting for keeps running and may still call it while the
+// response headers are written, so the gateway seals the note first and
+// later calls are dropped.
+type routeNote struct {
+	mu     sync.Mutex
+	text   string
+	sealed bool
+}
+
+func (n *routeNote) set(s string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !n.sealed {
+		n.text = s
+	}
+}
+
+func (n *routeNote) seal() string {
+	if n == nil {
+		return ""
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.sealed = true
+	return n.text
+}
+
+// rankAuto runs strat for an "auto" request under the rank budget and the
+// panic guard, falling back to least-inflight; used is false after a
+// fallback. With explain it calls Explain when the strategy has it and
+// collects its steps.
+func (g *Gateway) rankAuto(ctx context.Context, strat scheduler.Strategy, r scheduler.Request, eps []*ep, cands []scheduler.Candidate, explain bool) (ranked []*ep, steps []scheduler.Step, used bool) {
+	run := func(ctx context.Context) ([]scheduler.Candidate, []scheduler.Step, error) {
+		out, err := strat.Rank(ctx, r, cands)
+		return out, nil, err
+	}
+	if ex, ok := strat.(scheduler.Explainer); ok && explain {
+		run = func(ctx context.Context) ([]scheduler.Candidate, []scheduler.Step, error) {
+			return ex.Explain(ctx, r, cands)
+		}
+	}
+	out, steps, err := g.runStrategy(ctx, run)
 	if err == nil {
-		if out := order(eps, ranked); len(out) > 0 {
-			return out
+		if ranked = order(eps, out); len(ranked) > 0 {
+			return ranked, steps, true
 		}
 		err = errNoCandidates
 	}
 	g.log.WarnContext(ctx, "scheduler strategy failed, using least-inflight",
 		"strategy", strat.Name(), "err", err)
-	return order(eps, scheduler.RankLeastInflight(cands))
+	if explain {
+		steps = append(steps, scheduler.Step{Name: "Fallback", Detail: "least-inflight, because the strategy failed: " + err.Error()})
+	}
+	return order(eps, scheduler.RankLeastInflight(cands)), steps, false
 }
 
 var (
@@ -371,12 +489,13 @@ var (
 
 // runStrategy enforces the time budget even for a strategy that ignores its
 // context, and keeps a panicking strategy from taking the request down.
-func (g *Gateway) runStrategy(ctx context.Context, s scheduler.Strategy, r scheduler.Request, c []scheduler.Candidate) ([]scheduler.Candidate, error) {
+func (g *Gateway) runStrategy(ctx context.Context, run func(context.Context) ([]scheduler.Candidate, []scheduler.Step, error)) ([]scheduler.Candidate, []scheduler.Step, error) {
 	ctx, cancel := context.WithTimeout(ctx, g.opts.RankTimeout)
 	defer cancel()
 	type result struct {
-		c   []scheduler.Candidate
-		err error
+		c     []scheduler.Candidate
+		steps []scheduler.Step
+		err   error
 	}
 	ch := make(chan result, 1)
 	go func() {
@@ -385,13 +504,13 @@ func (g *Gateway) runStrategy(ctx context.Context, s scheduler.Strategy, r sched
 				ch <- result{err: errStrategyPanicked}
 			}
 		}()
-		out, err := s.Rank(ctx, r, c)
-		ch <- result{out, err}
+		out, steps, err := run(ctx)
+		ch <- result{out, steps, err}
 	}()
 	select {
 	case res := <-ch:
-		return res.c, res.err
+		return res.c, res.steps, res.err
 	case <-ctx.Done():
-		return nil, context.Cause(ctx)
+		return nil, nil, context.Cause(ctx)
 	}
 }

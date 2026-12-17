@@ -400,3 +400,55 @@ func TestCmdFlag(t *testing.T) {
 		t.Fatalf("fallbacks: served %q key %q", r.served, r.key)
 	}
 }
+
+func TestChoiceFollowsTheState(t *testing.T) {
+	crit := `{"code":"programming, debugging, shell commands","general":"everything else","legal":"contracts, regulations, compliance","it":null}`
+	for name, tc := range map[string]struct {
+		state, want string
+		prob        float64
+	}{
+		"description word": {"Why does debugging this loop hang?", "code", 0.9},
+		"option name":      {"Is this LEGAL?", "legal", 0.9},
+		"most words wins":  {"compliance with regulations while debugging", "legal", 0.9},
+		"tie, first name":  {"debugging and compliance", "code", 0.9},
+		"whole words only": {"the encoded recoding of contracted", "code", 0.6},
+		"no match":         {"hello there", "code", 0.6},
+	} {
+		q := systemoneQuestion{Type: "choice", Criteria: json.RawMessage(crit)}
+		a, err := q.answer(tc.state)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		probs, _ := a["probabilities"].(map[string]float64)
+		if a["choice"] != tc.want || math.Abs(probs[tc.want]-tc.prob) > 1e-9 || a["confidence"] != probs[tc.want] {
+			t.Errorf("%s: answer = %v", name, a)
+		}
+		var sum float64
+		for _, p := range probs {
+			sum += p
+		}
+		if math.Abs(sum-1) > 1e-9 {
+			t.Errorf("%s: probabilities sum to %v", name, sum)
+		}
+	}
+	// the rest is shared evenly among the other three options
+	q := systemoneQuestion{Type: "choice", Criteria: json.RawMessage(crit)}
+	a, _ := q.answer("debugging")
+	probs, _ := a["probabilities"].(map[string]float64)
+	if p := probs["legal"]; math.Abs(p-0.1/3) > 1e-9 {
+		t.Errorf("rest = %v", p)
+	}
+	// words under 4 letters of a description never match
+	q = systemoneQuestion{Type: "choice", Criteria: json.RawMessage(`{"a":null,"b":"the cat"}`)}
+	if a, _ = q.answer("the cat"); a["choice"] != "a" || a["confidence"] != 0.6 {
+		t.Errorf("short description words: %v", a)
+	}
+	// a single option stays certain, matched or not
+	for _, state := range []string{"only", "nothing"} {
+		q = systemoneQuestion{Type: "choice", Criteria: json.RawMessage(`{"only":null}`)}
+		a, _ = q.answer(state)
+		if a["confidence"] != 1.0 {
+			t.Errorf("single option, state %q: %v", state, a)
+		}
+	}
+}

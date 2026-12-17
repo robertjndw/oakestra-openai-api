@@ -39,6 +39,17 @@
 // finishes. Keys without an owner are never limited. The gateway knows
 // nothing about grants or policies; whoever wires it supplies both.
 //
+// Strategies reach deployed models through Complete (chat) and Decide
+// (/v1/systemone), which pick a ready deployment least-inflight, fail over
+// like a client request and record no usage. Explain ranks an "auto"
+// request exactly like serveProxy (same candidates, rank budget, panic
+// guard and demotion of recently failed engines) without sending it, for
+// the admin API. With DebugHeaders, an "auto" response carries X-OOA-Route
+// with what the strategy passed to scheduler.Request.Note; the note is
+// sealed before headers are written, so a strategy still running after its
+// budget cannot race them, and a note from an order that was not used is
+// dropped.
+//
 // The gateway knows nothing about how deployments are created: whoever owns
 // the lifecycle pushes the routable set with SetEndpoints whenever it
 // changes.

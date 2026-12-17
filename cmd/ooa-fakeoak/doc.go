@@ -35,7 +35,14 @@
 // decision endpoints POST /v1/systemone and /v1/decisions. Those answer
 // deterministically: the first label gets probability 0.6 (for systemone the
 // alphabetically first choice option, yes for noul, level 0 for score) and
-// usage is input_tokens and output_tokens counted in words. /v1/systemone
+// usage is input_tokens and output_tokens counted in words. A systemone
+// choice follows the state instead when it can, so a demo routes by topic:
+// the option whose name, or a word of at least 4 letters from its
+// description, occurs as a whole word in the state (case-insensitive) wins,
+// the most distinct matching words first and the first sorted name on a
+// tie. It gets probability 0.9 and the rest share 0.1 evenly (a single
+// option stays 1); with no match the 0.6 rule above applies. Only choice
+// does this, and /v1/decisions never. /v1/systemone
 // takes and answers questions keyed by id and rejects criteria that do not
 // match the question type, or unknown question fields, with 400, as vLLM
 // does. Like vLLM, both answer 501 unless the SLA cmd sets --logprobs-mode. A port that is

@@ -44,6 +44,12 @@ type Request struct {
 	Hints map[string]string
 	// Raw is the parsed request body. Treat it as read-only.
 	Raw map[string]json.RawMessage
+	// Note passes a short routing summary (for example "domain=code
+	// difficulty=hard") to the gateway, which shows it in X-OOA-Route when
+	// debug headers are on. Nil when nobody listens. It is safe to call
+	// from any goroutine and at any time: a call after the gateway stopped
+	// waiting for Rank is dropped.
+	Note func(string)
 }
 
 // Candidate is one ready deployment a request could be sent to.
@@ -54,6 +60,14 @@ type Candidate struct {
 	InFlight int
 	// TTFT is the recent time to response headers, 0 when unknown.
 	TTFT time.Duration
+	// TokensPerSecond is how fast the deployment recently generated output
+	// for one request, 0 when unknown.
+	TokensPerSecond float64
+	// MaxModelLen is the engine's context length, 0 when it reports none.
+	MaxModelLen int
+	// Features lists what the engine accepts beyond its routes ("tools",
+	// "reasoning"), sorted.
+	Features []string
 }
 
 // Strategy orders candidates for a request.
@@ -69,7 +83,50 @@ type Deps struct {
 	// Complete runs a non-streaming chat completion against a deployed
 	// model, so a strategy can consult a decision model. May be nil in tests.
 	Complete func(ctx context.Context, model string, msgs []Message) (string, error)
-	Logger   *slog.Logger
+	// Decide asks a deployed model that serves decisions about text. The
+	// answers are keyed like questions, and every question has one when the
+	// error is nil. Requests it sends are not recorded as usage. May be nil
+	// in tests.
+	Decide func(ctx context.Context, model, text string, questions map[string]Question) (map[string]Answer, error)
+	Logger *slog.Logger
+}
+
+// Question is one question to a decision model. Exactly one of Options and
+// Levels is set.
+type Question struct {
+	Instructions string
+	// Options makes it a choice: name to description, which may be empty.
+	Options map[string]string
+	// Levels makes it a score: the level names, lowest first.
+	Levels []string
+}
+
+// Answer maps each option or level name to its probability.
+type Answer map[string]float64
+
+// Best returns the most likely name and its probability. Ties go to the
+// name that sorts first, so the result never depends on map order. An empty
+// answer gives "" and 0.
+func (a Answer) Best() (name string, p float64) {
+	for n, q := range a {
+		if name == "" || q > p || (q == p && n < name) {
+			name, p = n, q
+		}
+	}
+	return name, p
+}
+
+// Explainer is a Strategy that can say why it ranks the way it does. Explain
+// must have no side effects on later Rank calls.
+type Explainer interface {
+	Explain(ctx context.Context, r Request, c []Candidate) (ranked []Candidate, steps []Step, err error)
+}
+
+// Step is one line of an explanation, text for people rather than an
+// interface.
+type Step struct {
+	Name   string `json:"name"`
+	Detail string `json:"detail"`
 }
 
 // Factory builds a strategy from its JSON config (may be empty or null).

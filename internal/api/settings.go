@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
+	"github.com/robertjndw/oakestra-openai-api/internal/gateway"
 	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
 	"github.com/robertjndw/oakestra-openai-api/internal/scheduler"
 	"github.com/robertjndw/oakestra-openai-api/internal/store"
@@ -108,4 +110,37 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) {
 
 	a.log.Info("api: scheduler strategy changed", "strategy", next.Strategy)
 	httpx.WriteJSON(w, http.StatusOK, a.settings())
+}
+
+// explainScheduler answers POST /scheduler/explain. The body's model is
+// ignored: the request is always ranked as "auto".
+func (a *API) explainScheduler(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		API   string                     `json:"api"`
+		Body  map[string]json.RawMessage `json:"body"`
+		Hints map[string]string          `json:"hints"`
+	}
+	if err := httpx.ReadJSON(r, &in); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if in.Body == nil {
+		httpx.WriteError(w, r, httpx.BadRequest("body must be a JSON object"))
+		return
+	}
+	if a.opts.Explain == nil {
+		httpx.WriteError(w, r, httpx.Unavailable("explaining the scheduler is not available"))
+		return
+	}
+	out, err := a.opts.Explain(r.Context(), gateway.ExplainRequest{API: in.API, Body: in.Body, Hints: in.Hints})
+	switch {
+	case errors.Is(err, gateway.ErrUnknownAPI):
+		httpx.WriteError(w, r, httpx.Unprocessable("%v", err))
+	case errors.Is(err, gateway.ErrNothingReady):
+		httpx.WriteError(w, r, httpx.Unavailable("%v", err))
+	case err != nil:
+		httpx.WriteError(w, r, err)
+	default:
+		httpx.WriteJSON(w, http.StatusOK, out)
+	}
 }

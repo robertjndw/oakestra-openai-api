@@ -272,6 +272,20 @@ export interface Settings {
   strategies: string[];
 }
 
+/** POST /scheduler/explain: what the current strategy would do with a request, without sending it. */
+export interface ExplainRequest {
+  api?: string;
+  body: { messages: ChatMessage[] };
+  hints?: Record<string, string>;
+}
+
+export interface ExplainResponse {
+  strategy: string;
+  /** Text for people, not an interface. */
+  steps: { name: string; detail: string }[];
+  order: { model: string; deployment_id: string; cluster: string; node: string }[];
+}
+
 export interface ErrorBody {
   error?: { code?: string; message?: string; details?: Record<string, unknown> };
 }

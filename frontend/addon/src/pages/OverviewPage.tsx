@@ -26,6 +26,7 @@ import { Link } from 'react-router';
 
 import { useCanUse, useIsAdmin, useOverview, useUsage } from '../api';
 import { baseUrl, curlCommand, formatCount } from '../lib';
+import { strategyLabel } from '../semantic-routing';
 import type { Overview } from '../types';
 import type { PlaygroundMode } from './playground/decision';
 
@@ -348,13 +349,13 @@ export function OverviewPage() {
           loading={loading}
         />
         <StatCard
-          label="Scheduler"
-          value={data?.scheduler}
-          hint="strategy for auto"
+          label="Routing"
+          value={data ? strategyLabel(data.scheduler) : undefined}
+          hint="how auto picks a model"
           loading={loading}
           asChild={admin}
         >
-          {statLink(admin ? path('settings') : undefined)}
+          {statLink(admin ? path('settings', 'scheduler') : undefined)}
         </StatCard>
       </StatGroup>
 

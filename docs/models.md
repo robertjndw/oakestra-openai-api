@@ -22,12 +22,23 @@ for that model, and "Add your own" opens it empty.
 | Memory, GPUs | Resources requested in the SLA. Memory is entered in GB or MB. A new model asks for 1 GPU, which the default vLLM image needs. |
 | Serves | What the model answers: Chat (chat, completions), Embeddings (`/v1/embeddings`) and/or Decisions (`/v1/systemone`, `/v1/decisions`). Defaults to Chat. Locked while the model has deployments. |
 | Eligible for auto | Whether `auto` may route to this model. |
+| Good at | Label `domains`: the topics the model handles well, such as `code` or `math`, which the `semantic` [scheduler strategy](scheduler.md) routes by. Type a name and press Enter or a comma; names are lowercase letters, digits and `-`. The dialog suggests the topics from Settings > Routing and the default topic, and any other name is allowed. A model without any counts as the default topic. |
+| Size | Label `tier`: `small` or `large`, or none. Easy prompts prefer small models. Hard ones, and ones that need a careful answer, prefer large models. |
+| Speed | Label `speed`: `fast` or `slow`. With Measured, the gateway goes by the tokens per second of each deployment's recent answers. Prompts that need a quick answer prefer fast models. |
+| Other labels | Any further labels as key/value pairs, matched by the scheduler's rules (`region=eu`). Keys must not be empty or repeated, and `domains`, `tier` and `speed` are set with the fields above. |
+
+Good at, Size, Speed and Other labels only show while Chat is ticked. Unticking Chat keeps the
+labels, it never removes them.
 
 The dialog reads the model's size, context length and chat template from its registry and suggests
 memory, GPUs and engine arguments; [Sizing from the artifact](#sizing-from-the-artifact) explains how.
 
-While a model has deployments only "eligible for auto" and labels can be edited. A model can be
-deleted once its deployments are removed.
+While a model has deployments only "eligible for auto" and labels can be edited, which includes Good
+at, Size, Speed and Other labels. A model can be deleted once its deployments are removed.
+
+Saving replaces the whole label set, so the dialog sends back every label it did not change exactly
+as stored. An unusual `tier` or `speed` value set through the API stays selectable and is only
+replaced when you pick another.
 
 ## Engine command
 
@@ -41,9 +52,9 @@ SLA `cmd` replaces the image's entrypoint and command entirely, so an image alon
 an engine whose server is not started by default. Your command must serve the OpenAI API on
 `{port}`, answer `/health` and `/v1/models`, and require `{api_key}` as bearer token.
 
-Labels and the container port are not in the dialog; set them through the admin API with
-`PATCH /admin/v1/models/{id}` (`labels`, `container_port`). A [custom scheduler
-strategy](scheduler.md) reads the labels.
+The container port is not in the dialog; set it through the admin API with
+`PATCH /admin/v1/models/{id}` (`container_port`). A [custom scheduler strategy](scheduler.md) reads
+the labels too, and `labels` can be set through the same call.
 
 ## Sizing from the artifact
 

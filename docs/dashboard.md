@@ -27,6 +27,56 @@ A model's thinking shows above its answer and folds away once the answer starts.
 before answering" sends `chat_template_kwargs: {"enable_thinking": false}`, which Qwen3 and other
 models with a thinking mode honor.
 
+For an answer requested with `auto`, admins get a **Why this model?** action. It asks the scheduler
+(`POST /admin/v1/scheduler/explain`) about the messages that produced the answer and shows the
+strategy, its steps and the order of deployments it would try. It runs when you click it, not with
+every reply, and load may have changed since, so the order can differ from what happened. Other
+users do not see it.
+
+## Settings
+
+Settings has three tabs, each with its own draft and **Save changes**: Access, Limits and Routing.
+
+### Routing
+
+Pick how `auto` chooses a model. The dashboard shows friendlier names than the API and
+`OOA_SCHEDULER`:
+
+| In the dashboard | Strategy |
+|---|---|
+| Least busy | `least-inflight` |
+| Best match | `semantic` |
+
+Custom strategies keep their registered name. Each strategy is sent only its own config when you
+save: none for Least busy, and a custom strategy keeps the config it had when it stays selected.
+
+Best match needs three things. The **Setup** list at the top shows what is still missing and updates
+as you edit:
+
+1. **Choose a classifier**: the decision model that works out topic, difficulty and priority (any
+   model that serves Decisions).
+2. **List the topics** (`domains` in the config): up to 26 names with a description each. The
+   descriptions are the classifier's criteria. **Add common topics** fills an empty list. Each topic
+   shows the ready models it goes to. If a model has a topic that is not in the list, you can add it
+   with one click. The default topic is used when the classifier is unsure about a new chat and for
+   models without a topic.
+3. **Give models their topics**: under Good at in the model dialog.
+
+You can skip the rest:
+
+- **Rules**: start from a ready-made one or an empty one. Each reads as a sentence, such as "If the
+  prompt is over 8,000 tokens, prefer fast models"; open it to edit. A rule applies when all its
+  conditions hold (prompt length, tools, words in the message, hints from the client) and then
+  prefers the models whose labels match. Earlier rules weigh more. If no ready model has the labels,
+  the rule says so.
+- **Fine-tuning**: sliders for the number of requests at which a deployment counts as busy
+  (`max_inflight`, 8), the certainty the classifier needs for a new chat (`min_probability`, 50%)
+  and to change a running one (`switch_probability`, 80%), how long to wait for it
+  (`classify_timeout_ms`, 1 s) and how much text it reads (`classify_chars`, 2000). The API also
+  accepts values between the steps. They are kept until you move the slider.
+
+The design is in [semantic-routing.md](semantic-routing.md).
+
 ## Usage
 
 The Usage page shows requests, tokens, error rate, time to first token and output speed for the

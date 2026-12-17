@@ -49,5 +49,29 @@
 //
 // Rank may drop candidates. The gateway walks the returned order when an
 // engine cannot be reached, gives Rank a short time budget, and falls back
-// to [LeastInflight] when Rank returns an error or nothing.
+// to [LeastInflight] when Rank returns an error or nothing. A Rank the
+// gateway stopped waiting for keeps running, so a strategy must stay safe
+// under concurrent and abandoned calls; Request.Note may be called at any
+// time and is dropped once the gateway has moved on.
+//
+// Deps.Decide asks a deployed decision model questions about a text and
+// returns a probability per option or level. A strategy that also
+// implements [Explainer] can say why it ranks as it does, which the admin
+// API shows; Explain must leave the strategy's state as it found it.
+//
+// # Semantic routing
+//
+// [Semantic] (semantic*.go, designed in docs/semantic-routing.md) reads
+// what models are good at from their labels (domains, tier, speed) and asks
+// the configured classifier, through Deps.Decide, for the domain, the
+// difficulty and whether speed or quality matters more for the newest user
+// message, only when the answer can change the order. It remembers each
+// conversation under a length-delimited hash of its system, developer and
+// user messages (never the text) for 30 minutes, at most 10000 entries, so
+// retries and tool loops make no call and a next turn changes an answer
+// only at switch_probability. After a classifier failure (its own timeout
+// included, a cancelled request not) the classifier is skipped for 15
+// seconds. The order is a stable sort of least-inflight by fit, domain
+// under max_inflight, rules, speed or quality, difficulty tier and same
+// deployment; nothing is dropped.
 package scheduler
