@@ -6,11 +6,21 @@
  */
 import { DOMAIN_NAME, effectiveDomains, normalizeKey } from './model-labels';
 import { capabilitiesOf } from './pages/playground/decision';
+import { groupTokens } from './tokens';
 import type { Deployment, Model } from './types';
 
 export const SEMANTIC = 'semantic';
 const LEAST_INFLIGHT = 'least-inflight';
 export const MAX_DOMAINS = 26;
+
+/** Display names. The config and the API use the registered ones. */
+const STRATEGY_LABELS: Record<string, string> = {
+  [LEAST_INFLIGHT]: 'Least busy',
+  [SEMANTIC]: 'Best match',
+};
+
+/** A custom strategy has only its registered name. */
+export const strategyLabel = (name: string): string => STRATEGY_LABELS[name] ?? name;
 
 export const DEFAULTS = {
   default_domain: 'general',
@@ -27,6 +37,19 @@ export const RANGES = {
   classify_chars: { min: 100, max: 20000 },
 } as const;
 
+/**
+ * The stops of the fine-tuning sliders. Other values can be set through the API and stay until the
+ * slider is moved.
+ */
+export const STEPS = {
+  min_probability: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+  switch_probability: [0.5, 0.6, 0.7, 0.8, 0.9, 0.95],
+  // 0 is "no limit", so it belongs after the largest number.
+  max_inflight: [2, 4, 8, 16, 32, 0],
+  classify_timeout_ms: [250, 500, 750, 1000, 1250, 1500],
+  classify_chars: [500, 1000, 2000, 4000, 8000, 16000],
+} as const;
+
 export interface Pair {
   key: string;
   value: string;
@@ -36,6 +59,21 @@ export interface DomainRow {
   name: string;
   description: string;
 }
+
+/** Topics most installations start from. The descriptions are what the classifier reads. */
+export const COMMON_TOPICS: readonly DomainRow[] = [
+  { name: 'general', description: 'everyday questions and everything else' },
+  { name: 'code', description: 'programming, debugging, shell commands, code review' },
+  { name: 'math', description: 'calculations, proofs, statistics' },
+  { name: 'writing', description: 'drafting, rewriting and summarizing text' },
+  { name: 'translation', description: 'translating between languages' },
+  { name: 'data', description: 'tables, SQL, data analysis and charts' },
+  { name: 'legal', description: 'contracts, regulations, compliance' },
+  { name: 'medical', description: 'symptoms, treatments, medication' },
+];
+
+/** What "Add common topics" fills an empty list with. */
+export const STARTER_TOPICS = COMMON_TOPICS.slice(0, 4);
 
 export type ToolsCondition = 'any' | 'yes' | 'no';
 
@@ -102,6 +140,34 @@ export const emptyRule = (): RuleForm => ({
   prefer: [],
 });
 
+/** Ready-made rules for the "Add rule" menu. */
+export const RULE_TEMPLATES: readonly { label: string; rule: () => RuleForm }[] = [
+  {
+    label: 'Long prompts to fast models',
+    rule: () => ({ ...emptyRule(), tokens_over: 8000, prefer: [{ key: 'speed', value: 'fast' }] }),
+  },
+  {
+    label: 'Urgent requests to fast models',
+    rule: () => ({
+      ...emptyRule(),
+      keywords: ['urgent', 'asap'],
+      prefer: [{ key: 'speed', value: 'fast' }],
+    }),
+  },
+  {
+    label: 'Tool use to large models',
+    rule: () => ({ ...emptyRule(), tools: 'yes', prefer: [{ key: 'tier', value: 'large' }] }),
+  },
+  {
+    label: 'Low priority to small models',
+    rule: () => ({
+      ...emptyRule(),
+      hints: [{ key: 'priority', value: 'low' }],
+      prefer: [{ key: 'tier', value: 'small' }],
+    }),
+  },
+];
+
 /** Any stored config (including none, or another strategy's) as form values with the defaults. */
 export function parseSemanticConfig(config: unknown): SemanticForm {
   const c = isRecord(config) ? config : {};
@@ -128,11 +194,43 @@ const toObject = (list: Pair[]): Record<string, string> =>
 
 const cleanKeywords = (keywords: string[]) => keywords.map((k) => k.trim()).filter(Boolean);
 
-const conditionCount = (rule: RuleForm): number =>
+export const conditionCount = (rule: RuleForm): number =>
   (rule.tokens_over !== null ? 1 : 0) +
   (rule.tools !== 'any' ? 1 : 0) +
   (rule.hints.length > 0 ? 1 : 0) +
   (cleanKeywords(rule.keywords).length > 0 ? 1 : 0);
+
+const PREFERENCE_WORDS: Record<string, readonly string[]> = {
+  tier: ['small', 'large'],
+  speed: ['fast', 'slow'],
+};
+
+/** A rule as a sentence, with "..." for a half that is still missing. */
+export function ruleSentence(rule: RuleForm): string {
+  const when: string[] = [];
+  if (rule.tokens_over !== null && !Number.isNaN(rule.tokens_over)) {
+    when.push(`the prompt is over ${groupTokens(rule.tokens_over)} tokens`);
+  }
+  if (rule.tools !== 'any') when.push(rule.tools === 'yes' ? 'it uses tools' : 'it uses no tools');
+  const keywords = cleanKeywords(rule.keywords);
+  if (keywords.length > 0) when.push(`it mentions ${keywords.map((k) => `"${k}"`).join(' or ')}`);
+  for (const hint of rule.hints) {
+    if (hint.key.trim()) when.push(`${hint.key.trim()} is "${hint.value.trim()}"`);
+  }
+
+  const adjectives: string[] = [];
+  const labels: string[] = [];
+  for (const pair of rule.prefer) {
+    const key = normalizeKey(pair.key);
+    const value = pair.value.trim().toLowerCase();
+    if (PREFERENCE_WORDS[key]?.includes(value)) adjectives.push(value);
+    else if (key) labels.push(`${key}=${value}`);
+  }
+  const models = [...adjectives, 'models'].join(' ');
+  const prefer =
+    labels.length > 0 ? `${models} with ${labels.join(', ')}` : adjectives.length > 0 ? models : '...';
+  return `If ${when.join(' and ') || '...'}, prefer ${prefer}`;
+}
 
 /** The JSON the backend takes. Every field is sent, so the saved config no longer depends on defaults. */
 export function buildSemanticConfig(form: SemanticForm): Record<string, unknown> {
@@ -211,13 +309,13 @@ export function validateSemantic(form: SemanticForm): Issue[] {
   checkNumber(issues, 'classify_chars', form.classify_chars, RANGES.classify_chars.min, RANGES.classify_chars.max, true);
 
   const fallback = form.default_domain.trim();
-  if (!fallback) issues.push({ path: ['default_domain'], message: 'Enter a domain name.' });
+  if (!fallback) issues.push({ path: ['default_domain'], message: 'Choose a topic.' });
   else if (!DOMAIN_NAME.test(fallback)) {
     issues.push({ path: ['default_domain'], message: "Use lowercase letters, digits and '-' only." });
   }
 
   if (form.domains.length > MAX_DOMAINS) {
-    issues.push({ path: ['domains'], message: `At most ${MAX_DOMAINS} domains.` });
+    issues.push({ path: ['domains'], message: `At most ${MAX_DOMAINS} topics.` });
   }
   const names = new Set<string>();
   form.domains.forEach((domain, i) => {
@@ -225,7 +323,7 @@ export function validateSemantic(form: SemanticForm): Issue[] {
     if (!name) issues.push({ path: ['domains', i, 'name'], message: 'Enter a name.' });
     else if (!DOMAIN_NAME.test(name)) {
       issues.push({ path: ['domains', i, 'name'], message: "Use lowercase letters, digits and '-' only." });
-    } else if (names.has(name)) issues.push({ path: ['domains', i, 'name'], message: 'This domain is listed twice.' });
+    } else if (names.has(name)) issues.push({ path: ['domains', i, 'name'], message: 'This topic is listed twice.' });
     names.add(name);
   });
 
@@ -254,9 +352,21 @@ export interface PreviewDomain {
   models: { name: string; deployments: number }[];
 }
 
+export type ClassifierState = 'none' | 'missing' | 'unsupported' | 'not-ready' | 'ready';
+
 export interface RoutingPreview {
   domains: PreviewDomain[];
-  warnings: string[];
+  classifier: ClassifierState;
+  /** Ready models `auto` may pick for chat. */
+  readyModels: number;
+  /** Ready models that name at least one topic; without any, topics change nothing. */
+  readyWithTopics: number;
+  /** Models `auto` may pick that name no topic, so they count as the default one. */
+  withoutTopics: string[];
+  /** Topics models name that the list lacks, so the classifier gets no description of them. */
+  unlisted: { name: string; models: string[] }[];
+  /** Per rule: whether no ready model has the labels it prefers. */
+  unmatchedRules: boolean[];
 }
 
 const labelMap = (model: Model): Record<string, string> =>
@@ -299,57 +409,40 @@ export function previewRouting(
       .map((m) => ({ name: m.name, deployments: readyCount.get(m.id) ?? 0 })),
   }));
 
-  const warnings: string[] = [];
-  if (ready.length === 0) {
-    warnings.push('No model that is eligible for auto and serves chat is ready, so nothing can be routed yet.');
-  }
+  const found = models.find((m) => m.name === form.classifier);
+  let classifier: ClassifierState = 'ready';
+  if (!form.classifier) classifier = 'none';
+  else if (!found) classifier = 'missing';
+  else if (!capabilitiesOf(found).includes('decisions')) classifier = 'unsupported';
+  else if (!readyCount.has(found.id)) classifier = 'not-ready';
 
-  const classifier = form.classifier;
-  if (!classifier) {
-    warnings.push('No classifier is set, so requests are routed without topic, difficulty or priority.');
-  } else {
-    const found = models.find((m) => m.name === classifier);
-    if (!found) warnings.push(`Classifier "${classifier}" is not a model.`);
-    else if (!capabilitiesOf(found).includes('decisions')) {
-      warnings.push(`Classifier "${classifier}" does not serve decisions.`);
-    } else if (!readyCount.has(found.id)) {
-      warnings.push(`Classifier "${classifier}" has no ready deployment, so requests are routed without topic, difficulty or priority.`);
-    }
-  }
-
-  for (const d of domains) {
-    if ((d.described || d.isDefault) && d.models.length === 0 && ready.length > 0) {
-      warnings.push(`No ready model covers the domain "${d.name}".`);
-    }
-  }
+  const hasTopics = (m: Model) => effectiveDomains(labelMap(m).domains).length > 0;
+  const unlisted = new Map<string, string[]>();
   for (const m of eligible) {
-    const own = effectiveDomains(labelMap(m).domains);
-    if (own.length === 0) {
-      warnings.push(`Model ${m.name} has no domains, so it counts as "${fallback}".`);
-    }
-    for (const d of own) {
-      if (!described.has(d)) {
-        warnings.push(`Model ${m.name} is good at "${d}", which the domain list does not describe.`);
-      }
+    for (const d of effectiveDomains(labelMap(m).domains)) {
+      if (!described.has(d)) unlisted.set(d, [...(unlisted.get(d) ?? []), m.name]);
     }
   }
 
-  if (ready.length > 0) {
-    form.rules.forEach((rule, i) => {
-      const wanted = rule.prefer
-        .map((p) => [normalizeKey(p.key), p.value.trim().toLowerCase()] as const)
-        .filter(([key]) => key !== '');
-      if (wanted.length === 0) return;
-      const matches = ready.some((m) => {
-        const labels = labelMap(m);
-        return wanted.every(([key, value]) => labels[key] === value);
-      });
-      if (!matches) {
-        warnings.push(
-          `Rule ${i + 1} prefers ${wanted.map(([k, v]) => `${k}=${v}`).join(', ')}, which no ready model has.`,
-        );
-      }
+  const unmatchedRules = form.rules.map((rule) => {
+    const wanted = rule.prefer
+      .map((p) => [normalizeKey(p.key), p.value.trim().toLowerCase()] as const)
+      .filter(([key]) => key !== '');
+    // Without any ready model every rule would be unmatched, which says nothing about the rule.
+    if (wanted.length === 0 || ready.length === 0) return false;
+    return !ready.some((m) => {
+      const labels = labelMap(m);
+      return wanted.every(([key, value]) => labels[key] === value);
     });
-  }
-  return { domains, warnings };
+  });
+
+  return {
+    domains,
+    classifier,
+    readyModels: ready.length,
+    readyWithTopics: ready.filter(hasTopics).length,
+    withoutTopics: eligible.filter((m) => !hasTopics(m)).map((m) => m.name),
+    unlisted: [...unlisted].map(([name, names]) => ({ name, models: names })),
+    unmatchedRules,
+  };
 }

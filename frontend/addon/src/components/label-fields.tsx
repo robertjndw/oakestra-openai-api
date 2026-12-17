@@ -121,7 +121,14 @@ export function PairsField({
   itemLabel,
   keyPlaceholder = 'key',
   valuePlaceholder = 'value',
-}: Shell & { itemLabel: string; keyPlaceholder?: string; valuePlaceholder?: string }) {
+  isHidden = () => false,
+}: Shell & {
+  itemLabel: string;
+  keyPlaceholder?: string;
+  valuePlaceholder?: string;
+  /** Pairs another control already shows. They stay in the value and keep their index for errors. */
+  isHidden?: (index: number) => boolean;
+}) {
   const id = useId();
   const { control } = useFormContext();
   const { field } = useController({ name, control });
@@ -137,6 +144,8 @@ export function PairsField({
       <FieldLabel id={`${id}-label`}>{label}</FieldLabel>
       <div role="group" aria-labelledby={`${id}-label`} className="oai:flex oai:flex-col oai:gap-2">
         {pairs.map((pair, index) => {
+          if (isHidden(index)) return null;
+          const position = pairs.slice(0, index).filter((_, i) => !isHidden(i)).length + 1;
           const rowError = message(get(errors, `${name}.${index}.key`));
           return (
             // Rows have no identity of their own; every input is controlled, so removing a row
@@ -144,7 +153,7 @@ export function PairsField({
             <div key={index} className="oai:flex oai:flex-col oai:gap-1">
               <div className="oai:flex oai:items-center oai:gap-2">
                 <Input
-                  aria-label={`${itemLabel} ${index + 1} key`}
+                  aria-label={`${itemLabel} ${position} key`}
                   aria-invalid={!!rowError || undefined}
                   value={pair.key}
                   placeholder={keyPlaceholder}
@@ -153,7 +162,7 @@ export function PairsField({
                   onChange={(event) => update(index, { key: event.target.value })}
                 />
                 <Input
-                  aria-label={`${itemLabel} ${index + 1} value`}
+                  aria-label={`${itemLabel} ${position} value`}
                   value={pair.value}
                   placeholder={valuePlaceholder}
                   autoComplete="off"
@@ -164,7 +173,7 @@ export function PairsField({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Remove ${itemLabel} ${index + 1}`}
+                  aria-label={`Remove ${itemLabel} ${position}`}
                   onClick={() => field.onChange(pairs.filter((_, i) => i !== index))}
                 >
                   <XIcon aria-hidden />

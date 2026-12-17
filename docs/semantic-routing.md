@@ -69,7 +69,7 @@ Context length and tool support are not labels: the gateway knows both from the 
 
 ## Scheduler setting
 
-Selected under **Settings > Scheduler** as strategy `semantic`, stored in the existing `scheduler`
+Selected under **Settings > Routing** as Best match (strategy `semantic`), stored in the existing `scheduler`
 setting as `{strategy, config}`:
 
 ```json
@@ -307,13 +307,15 @@ All stay editable while the model is deployed.
 
 ### Routing preview
 
-Under **Settings > Scheduler**, when `semantic` is selected, a live table built from data the page
-already loads (models, deployments, the setting):
+Under **Settings > Routing**, when Best match (`semantic`) is selected, the form is checked live
+against data the page already loads (models, deployments, the setting). The dashboard calls domains
+topics. It shows:
 
-- each domain with the ready models that cover it;
-- warnings: a domain with no ready model, a model domain the setting does not describe, an
-  auto-eligible chat model without `domains`, a `classifier` that is empty, missing, not ready or
-  does not serve `decisions`, a rule whose `prefer` matches no model.
+- a setup list on top: whether the classifier is chosen, exists, serves `decisions` and is ready,
+  whether every topic has a ready model, and whether ready models name topics;
+- under each topic, the ready models that cover it;
+- below the topics, those a model names but the setting does not describe;
+- on a rule, that its `prefer` matches no ready model.
 
 The form sends a strategy only its own config, so switching strategies never carries one's config
 into another.

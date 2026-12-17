@@ -55,6 +55,7 @@ import {
   TraceTitle,
 } from '../../components/chat';
 import { curlCommand, formatCount, formatMs, formatTps } from '../../lib';
+import { strategyLabel } from '../../semantic-routing';
 import type { ChatMessage, ChatRequest, ChatUsage, ExplainRequest } from '../../types';
 import { describeError, ModelPicker, pickModel, useModelChoices } from './shared';
 
@@ -211,7 +212,7 @@ function WhyThisModel({ request }: { request: ExplainRequest }) {
           ) : data ? (
             <div className="oai:flex oai:flex-col oai:gap-2">
               <p>
-                Strategy <Badge variant="outline">{data.strategy}</Badge>
+                Strategy <Badge variant="outline">{strategyLabel(data.strategy)}</Badge>
               </p>
               {data.steps.length > 0 ? (
                 <ul aria-label="Steps" className="oai:flex oai:flex-col oai:gap-0.5">

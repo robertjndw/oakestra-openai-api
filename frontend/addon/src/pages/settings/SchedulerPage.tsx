@@ -9,23 +9,24 @@ import {
   parseSemanticConfig,
   schedulerConfigFor,
   SEMANTIC,
+  strategyLabel,
   validateSemantic,
 } from '../../semantic-routing';
 import type { Settings } from '../../types';
-import { RoutingPreview } from './RoutingPreview';
 import { SemanticFields } from './SemanticFields';
 import { SettingsFrame } from './SettingsFrame';
+import { SetupStatus } from './SetupStatus';
 
 /** Mirrors the strategies registered in internal/scheduler; unknown names get a generic line. */
 const STRATEGY_DESCRIPTIONS: Record<string, string> = {
   'least-inflight':
-    'Sends each request to the ready deployment with the fewest requests in flight, then the lowest known time to first token.',
+    'Sends each request to the ready model with the fewest requests running. Nothing to set up.',
   [SEMANTIC]:
-    'Asks a decision model what a request is about, how hard it is and whether speed or quality matters more, then prefers the models labelled for that. Set the labels under Routing in the model dialog.',
+    'Looks at what each request is about and how hard it is, and picks a model that suits it. Needs some setup below.',
 };
 
 const pair = z.object({ key: z.string(), value: z.string() });
-const number = z.number().nullable();
+const number = z.number({ error: 'Enter a number.' }).nullable();
 
 const schema = z
   .object({
@@ -99,23 +100,23 @@ function SchedulerForm({ settings }: { settings: Settings }) {
     <SettingsForm form={form} errorTitle="Could not save the settings">
       <FormSection
         id="scheduler"
-        title="Scheduler"
-        description='Decides which ready model serves a request for model "auto".'
+        title="How auto picks a model"
+        description='For requests sent with "model": "auto". A request that names a model always goes to that model.'
       >
         <ChoiceField
           name="strategy"
-          label="Strategy"
+          label="Pick the model by"
           options={settings.strategies.map((name) => ({
             value: name,
-            label: name,
+            label: strategyLabel(name),
             description: STRATEGY_DESCRIPTIONS[name] ?? 'A custom strategy provided by this backend.',
           }))}
         />
       </FormSection>
       {strategy === SEMANTIC ? (
         <>
+          <SetupStatus />
           <SemanticFields />
-          <RoutingPreview />
         </>
       ) : null}
     </SettingsForm>

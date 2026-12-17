@@ -16,7 +16,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
             Access
           </TabNavLink>
           <TabNavLink href={addonPath('settings', 'limits')}>Limits</TabNavLink>
-          <TabNavLink href={addonPath('settings', 'scheduler')}>Scheduler</TabNavLink>
+          <TabNavLink href={addonPath('settings', 'scheduler')}>Routing</TabNavLink>
         </TabNav>
       }
     >

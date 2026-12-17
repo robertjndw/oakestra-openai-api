@@ -498,9 +498,8 @@ export function ModelDialog({
           title="Routing"
           description={
             <>
-              What the <InlineCode>semantic</InlineCode> scheduler strategy reads to pick this model
-              for <InlineCode>"model": "auto"</InlineCode>. Stays editable while the model is
-              deployed.
+              What <InlineCode>"model": "auto"</InlineCode> goes by when it picks the best match
+              (Settings, Routing). Stays editable while the model is deployed.
             </>
           }
           variant="plain"
@@ -512,7 +511,7 @@ export function ModelDialog({
             suggestions={domainSuggestions}
             placeholder="code, math"
             normalize={(tag) => tag.trim().toLowerCase()}
-            description="Topics this model handles well. Without any, it counts as the default domain."
+            description="Topics this model handles well. Without any, it counts as the default topic."
           />
           <SelectField
             name="tier"
@@ -534,7 +533,7 @@ export function ModelDialog({
             itemLabel="label"
             keyPlaceholder="region"
             valuePlaceholder="eu"
-            description="Matched by the scheduler's rules, for example region=eu."
+            description="Matched by the routing rules, for example region=eu."
           />
         </FormSection>
       ) : null}

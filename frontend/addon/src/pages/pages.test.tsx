@@ -1336,7 +1336,7 @@ describe('Settings access and limits', () => {
     const tabs = within(await screen.findByRole('navigation', { name: 'Settings sections' }));
     expect(tabs.getByRole('link', { name: 'Access' }).getAttribute('href')).toMatch(/\/settings$/);
     expect(tabs.getByRole('link', { name: 'Limits' }).getAttribute('href')).toMatch(/\/settings\/limits$/);
-    expect(tabs.getByRole('link', { name: 'Scheduler' }).getAttribute('href')).toMatch(/\/settings\/scheduler$/);
+    expect(tabs.getByRole('link', { name: 'Routing' }).getAttribute('href')).toMatch(/\/settings\/scheduler$/);
   });
 
   it('widens the policy on save, without asking', async () => {
@@ -1708,34 +1708,36 @@ describe('SchedulerPage semantic strategy', () => {
   it('fills the form from the stored config and previews the routing with its warnings', async () => {
     const backend = semanticBackend();
     render(<SchedulerPage />, backend);
-    expect((await screen.findByLabelText<HTMLInputElement>('Default domain')).value).toBe('general');
-    expect(screen.getByLabelText<HTMLInputElement>('Domain 1 name').value).toBe('code');
-    expect(screen.getByLabelText<HTMLInputElement>('Domain 2 description').value).toBe('everything else');
-    expect(screen.getByLabelText<HTMLInputElement>('preference 1 key').value).toBe('speed');
-    expect(screen.getByLabelText<HTMLInputElement>('keyword 1').value).toBe('urgent');
+    expect((await screen.findByRole('combobox', { name: 'Default topic' })).textContent).toBe('general');
+    expect(screen.getByLabelText<HTMLInputElement>('Topic 1 name').value).toBe('code');
+    expect(screen.getByLabelText<HTMLInputElement>('Topic 2 description').value).toBe('everything else');
+    // A rule reads as a sentence until it is opened.
+    const rule = screen.getByRole('button', { name: /^If it mentions "urgent", prefer fast small models/ });
+    expect(rule.getAttribute('aria-expanded')).toBe('false');
+    // The models load after the settings.
+    await waitFor(() => expect(rule.textContent).toContain('No effect yet: no ready model has these labels.'));
 
-    const code = await screen.findByTestId('preview-domain-code');
+    const code = await screen.findByTestId('topic-models-code');
     expect(within(code).getByText('coder')).toBeTruthy();
-    expect(within(screen.getByTestId('preview-domain-general')).getByText('No ready model')).toBeTruthy();
-    expect(screen.getByText('No ready model covers the domain "general".')).toBeTruthy();
-    expect(screen.getByText('Rule 1 prefers speed=fast, tier=small, which no ready model has.')).toBeTruthy();
+    expect(screen.getByTestId('topic-models-general').textContent).toContain('No ready model.');
+    const steps = within(screen.getByRole('list', { name: 'Setup steps' }));
+    expect(steps.getByText('clef is ready.')).toBeTruthy();
+    expect(steps.getByText('No ready model for general.')).toBeTruthy();
+    expect(steps.getByText('Every model has a topic.')).toBeTruthy();
   });
 
   it('follows the form in the preview and saves the whole config', async () => {
     const backend = semanticBackend();
     render(<SchedulerPage />, backend);
     const user = userEvent.setup();
-    const fallback = await screen.findByLabelText('Default domain');
-    await screen.findByTestId('preview-domain-code');
-    await user.clear(fallback);
-    await user.type(fallback, 'code');
-    // The preview follows the draft without saving.
-    await waitFor(() => expect(within(screen.getByTestId('preview-domain-code')).getByText('default')).toBeTruthy());
+    await user.click(await screen.findByRole('combobox', { name: 'Default topic' }));
+    await user.click(await screen.findByRole('option', { name: 'code' }));
+    await user.click(screen.getByRole('button', { name: 'Add topic' }));
+    await user.type(screen.getByLabelText('Topic 3 name'), 'legal');
+    await user.type(screen.getByLabelText('Topic 3 description'), 'contracts');
+    // The status follows the draft without saving.
+    expect(await screen.findByText('No ready model for general, legal.')).toBeTruthy();
     expect(putsTo(backend, '/v1/settings')).toHaveLength(0);
-
-    await user.click(screen.getByRole('button', { name: 'Add domain' }));
-    await user.type(screen.getByLabelText('Domain 3 name'), 'legal');
-    await user.type(screen.getByLabelText('Domain 3 description'), 'contracts');
     await user.click(saveChanges());
     await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
     expect(putsTo(backend, '/v1/settings')[0]?.body).toEqual({
@@ -1750,13 +1752,69 @@ describe('SchedulerPage semantic strategy', () => {
     const backend = semanticBackend();
     render(<SchedulerPage />, backend);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Add domain' }));
-    await user.type(screen.getByLabelText('Domain 3 name'), 'Not Valid');
+    await user.click(await screen.findByRole('button', { name: 'Add topic' }));
+    await user.type(screen.getByLabelText('Topic 3 name'), 'Not Valid');
     await user.click(screen.getByRole('button', { name: 'Add rule' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Empty rule' }));
     await user.click(saveChanges());
     expect(await screen.findByText("Use lowercase letters, digits and '-' only.")).toBeTruthy();
     expect(screen.getByText('Give the rule at least one condition.')).toBeTruthy();
     expect(putsTo(backend, '/v1/settings')).toHaveLength(0);
+  });
+
+  it('starts from common topics and a ready-made rule', async () => {
+    const backend = semanticBackend(null);
+    render(<SchedulerPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add common topics' }));
+    await user.click(screen.getByRole('button', { name: 'legal' }));
+    await user.click(screen.getByRole('button', { name: 'Add rule' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Long prompts to fast models' }));
+    expect(screen.getByRole('button', { name: /^If the prompt is over 8,000 tokens, prefer fast models/ })).toBeTruthy();
+    await user.click(saveChanges());
+    await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
+    const { config } = (putsTo(backend, '/v1/settings')[0]?.body as { scheduler: { config: typeof stored } }).scheduler;
+    expect(Object.keys(config.domains)).toEqual(['general', 'code', 'math', 'writing', 'legal']);
+    expect(config.rules).toEqual([{ when: { tokens_over: 8000 }, prefer: { speed: 'fast' } }]);
+  });
+
+  it('edits what a rule prefers without losing labels it has no choice for', async () => {
+    const backend = semanticBackend({
+      ...stored,
+      rules: [{ when: { tools: true }, prefer: { speed: 'fast', region: 'eu', tier: 'medium' } }],
+    });
+    render(<SchedulerPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^If it uses tools/ }));
+    const rule = within(screen.getByRole('listitem', { name: 'Rule 1' }));
+    expect(within(rule.getByRole('radiogroup', { name: 'Speed' })).getByRole('radio', { name: 'Fast' }).getAttribute('aria-checked')).toBe('true');
+    // speed is shown by its choice; the size it cannot show stays a row.
+    expect(rule.getByLabelText<HTMLInputElement>('label 1 key').value).toBe('region');
+    expect(rule.getByLabelText<HTMLInputElement>('label 2 key').value).toBe('tier');
+
+    await user.click(within(rule.getByRole('radiogroup', { name: 'Size' })).getByRole('radio', { name: 'Large' }));
+    await user.click(within(rule.getByRole('radiogroup', { name: 'Speed' })).getByRole('radio', { name: 'Any' }));
+    expect(rule.queryByLabelText('label 2 key')).toBeNull();
+    await user.click(saveChanges());
+    await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
+    expect(putsTo(backend, '/v1/settings')[0]?.body).toMatchObject({
+      scheduler: { config: { rules: [{ when: { tools: true }, prefer: { region: 'eu', tier: 'large' } }] } },
+    });
+  });
+
+  it('moves the fine-tuning in steps and keeps a stored value between them', async () => {
+    const backend = semanticBackend({ ...stored, max_inflight: 12 });
+    render(<SchedulerPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Fine-tuning.*1 changed/ }));
+    expect(screen.getByRole('slider', { name: 'Busy at' }).getAttribute('aria-valuetext')).toBe('12 requests');
+    act(() => screen.getByRole('slider', { name: 'Certainty for a new chat' }).focus());
+    await user.keyboard('{ArrowRight}');
+    await user.click(saveChanges());
+    await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
+    expect(putsTo(backend, '/v1/settings')[0]?.body).toMatchObject({
+      scheduler: { config: { max_inflight: 12, min_probability: 0.6 } },
+    });
   });
 
   it('reorders and removes rules', async () => {
@@ -1790,10 +1848,10 @@ describe('SchedulerPage semantic strategy', () => {
     });
     render(<SchedulerPage />, backend);
     const user = userEvent.setup();
-    await screen.findByRole('radio', { name: 'semantic' });
-    expect(screen.queryByLabelText('Default domain')).toBeNull();
-    await user.click(screen.getByRole('radio', { name: 'semantic' }));
-    expect((await screen.findByLabelText<HTMLInputElement>('Default domain')).value).toBe('general');
+    await screen.findByRole('radio', { name: 'Best match' });
+    expect(screen.queryByRole('combobox', { name: 'Default topic' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Best match' }));
+    expect((await screen.findByRole('combobox', { name: 'Default topic' })).textContent).toContain('general');
     await user.click(saveChanges());
     await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
     expect(putsTo(backend, '/v1/settings')[0]?.body).toEqual({
@@ -1818,8 +1876,8 @@ describe('SchedulerPage semantic strategy', () => {
     const backend = semanticBackend();
     render(<SchedulerPage />, backend);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('radio', { name: /least-inflight$/ }));
-    expect(screen.queryByLabelText('Default domain')).toBeNull();
+    await user.click(await screen.findByRole('radio', { name: /Least busy$/ }));
+    expect(screen.queryByRole('combobox', { name: 'Default topic' })).toBeNull();
     await user.click(saveChanges());
     await waitFor(() => expect(putsTo(backend, '/v1/settings')).toHaveLength(1));
     expect(putsTo(backend, '/v1/settings')[0]?.body).toEqual({
@@ -2500,7 +2558,7 @@ describe('Playground "Why this model?"', () => {
     const user = await ask();
     await user.click(await screen.findByRole('button', { name: 'Why this model?' }));
     const panel = await screen.findByTestId('explain-panel');
-    await waitFor(() => expect(within(panel).getByText('semantic')).toBeTruthy());
+    await waitFor(() => expect(within(panel).getByText('Best match')).toBeTruthy());
     expect(within(panel).getByText('Domain:')).toBeTruthy();
     expect(within(panel).getByText(/code \(0\.91\)/)).toBeTruthy();
     expect(within(within(panel).getByRole('list', { name: 'Order' })).getAllByRole('listitem')).toHaveLength(2);
@@ -2519,7 +2577,7 @@ describe('Playground "Why this model?"', () => {
     await user.click(await screen.findByRole('button', { name: 'Why this model?' }));
     expect(await screen.findByText(/Could not explain the routing: no deployment is ready/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.getByText('semantic')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Best match')).toBeTruthy());
   });
 
   it('is hidden for non-admins and for answers not requested with auto', async () => {

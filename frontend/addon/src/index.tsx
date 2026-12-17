@@ -38,13 +38,13 @@ export default defineAddon({
       children: [
         { index: true, Component: AccessPage },
         { path: 'limits', crumb: 'Limits', Component: LimitsPage },
-        { path: 'scheduler', crumb: 'Scheduler', Component: SchedulerPage },
+        { path: 'scheduler', crumb: 'Routing', Component: SchedulerPage },
       ],
     },
   ],
   settings: {
     path: 'settings',
-    description: 'Who may use the Playground and API keys, token limits and the scheduler.',
+    description: 'Who may use the Playground and API keys, token limits and how auto picks a model.',
     roles: ['Admin'],
   },
   contributions: {

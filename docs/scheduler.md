@@ -10,7 +10,7 @@ A strategy decides where requests for the model `auto` go. Two are built in:
 
 ## Semantic routing
 
-Select `semantic` under **Settings > Scheduler** (or `OOA_SCHEDULER=semantic` before the first
+Select Best match (`semantic`) under **Settings > Routing** (or `OOA_SCHEDULER=semantic` before the first
 start, which starts with the default config). Then:
 
 1. Deploy a model that serves `decisions` (a dedicated checkpoint such as Clef-Flash, ideally on a
@@ -136,6 +136,6 @@ that later `Rank` calls see.
 gateway use `least-inflight`, and a call is cut off after 2 seconds. `Rank` must not modify its
 input.
 
-Select it by name under **Settings > Scheduler**, or set `OOA_SCHEDULER=tiered` before the first start
+Select it by name under **Settings > Routing**, or set `OOA_SCHEDULER=tiered` before the first start
 (afterwards the stored setting wins). The strategy's JSON config is handed to the factory as `cfg`.
 Add a test next to the file; strategies are plain functions over `Request` and `Candidate`.

@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { deployment, model } from '../test/backend';
 import {
+  COMMON_TOPICS,
+  DEFAULTS,
+  RULE_TEMPLATES,
+  ruleSentence,
+  STEPS,
   buildSemanticConfig,
   emptyRule,
   MAX_DOMAINS,
@@ -185,50 +190,75 @@ describe('previewRouting', () => {
     ]);
   });
 
-  it('warns about a domain without a ready model, an undescribed one and a model without domains', () => {
+  it('finds topics without a ready model, unlisted ones and models without topics', () => {
     const coder = chatModel('coder', { domains: 'code' });
     const legal = chatModel('saul', { domains: 'legal' });
     const plain = chatModel('plain');
     const preview = previewRouting(form(described), [coder, legal, plain], [...ready(coder), ...ready(legal)]);
-    expect(preview.warnings).toContain('No ready model covers the domain "general".');
-    expect(preview.warnings).toContain('Model saul is good at "legal", which the domain list does not describe.');
-    expect(preview.warnings).toContain('Model plain has no domains, so it counts as "general".');
+    expect(preview.domains.find((d) => d.name === 'general')?.models).toEqual([]);
     expect(preview.domains.find((d) => d.name === 'legal')).toMatchObject({ described: false });
+    expect(preview.unlisted).toEqual([{ name: 'legal', models: ['saul'] }]);
+    expect(preview.withoutTopics).toEqual(['plain']);
+    expect(preview).toMatchObject({ readyModels: 2, readyWithTopics: 2 });
   });
 
-  it('warns about the classifier', () => {
+  it('checks the classifier', () => {
     const coder = chatModel('coder', { domains: 'code' });
     const deployments = ready(coder);
-    const warn = (classifier: string, models: Model[], d = deployments) =>
-      previewRouting(form({ ...described, classifier }), models, d).warnings.filter((w) => w.includes('lassifier'));
+    const state = (classifier: string, models: Model[], d = deployments) =>
+      previewRouting(form({ ...described, classifier }), models, d).classifier;
 
-    expect(warn('', [coder])).toEqual(['No classifier is set, so requests are routed without topic, difficulty or priority.']);
-    expect(warn('ghost', [coder])).toEqual(['Classifier "ghost" is not a model.']);
-    expect(warn('coder', [coder])).toEqual(['Classifier "coder" does not serve decisions.']);
+    expect(state('', [coder])).toBe('none');
+    expect(state('ghost', [coder])).toBe('missing');
+    expect(state('coder', [coder])).toBe('unsupported');
     const clef = chatModel('clef', {}, { capabilities: ['decisions'], auto: false });
-    expect(warn('clef', [coder, clef])).toEqual([
-      'Classifier "clef" has no ready deployment, so requests are routed without topic, difficulty or priority.',
-    ]);
-    expect(warn('clef', [coder, clef], [...deployments, ...ready(clef)])).toEqual([]);
+    expect(state('clef', [coder, clef])).toBe('not-ready');
+    expect(state('clef', [coder, clef], [...deployments, ...ready(clef)])).toBe('ready');
   });
 
-  it('warns about a rule no ready model matches, comparing labels like the strategy', () => {
+  it('finds a rule no ready model matches, comparing labels like the strategy', () => {
     const fast = chatModel('fast', { domains: 'code', Speed: 'FAST' });
     const rules = [
       { when: { keywords: ['x'] }, prefer: { speed: 'fast' } },
       { when: { keywords: ['y'] }, prefer: { speed: 'fast', tier: 'large' } },
     ];
     const preview = previewRouting(form({ ...described, rules }), [fast], ready(fast));
-    expect(preview.warnings.filter((w) => w.startsWith('Rule'))).toEqual([
-      'Rule 2 prefers speed=fast, tier=large, which no ready model has.',
-    ]);
+    expect(preview.unmatchedRules).toEqual([false, true]);
   });
 
   it('ignores models that do not take part in auto', () => {
     const off = chatModel('off', { domains: 'code' }, { auto: false });
     const embed = chatModel('embed', {}, { capabilities: ['embeddings'] });
     const preview = previewRouting(form(described), [off, embed], [...ready(off), ...ready(embed)]);
-    expect(preview.warnings[0]).toMatch(/nothing can be routed/);
+    expect(preview.readyModels).toBe(0);
     expect(preview.domains.every((d) => d.models.length === 0)).toBe(true);
+  });
+});
+
+describe('defaults and wording', () => {
+  it('offers the defaults as slider steps and valid topics and rules', () => {
+    for (const [name, steps] of Object.entries(STEPS)) {
+      expect(steps).toContain(DEFAULTS[name as keyof typeof STEPS]);
+    }
+    const all = { ...parseSemanticConfig({}), domains: [...COMMON_TOPICS], rules: RULE_TEMPLATES.map((t) => t.rule()) };
+    expect(validateSemantic(all)).toEqual([]);
+  });
+
+  it('reads a rule as a sentence', () => {
+    expect(ruleSentence(emptyRule())).toBe('If ..., prefer ...');
+    expect(
+      ruleSentence({
+        tokens_over: 4000,
+        tools: 'no',
+        hints: [{ key: 'priority', value: 'low' }],
+        keywords: ['urgent', 'asap'],
+        prefer: [
+          { key: 'tier', value: 'small' },
+          { key: 'region', value: 'eu' },
+        ],
+      }),
+    ).toBe(
+      'If the prompt is over 4,000 tokens and it uses no tools and it mentions "urgent" or "asap" and priority is "low", prefer small models with region=eu',
+    );
   });
 });

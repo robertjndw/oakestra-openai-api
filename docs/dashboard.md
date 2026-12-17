@@ -35,33 +35,47 @@ users do not see it.
 
 ## Settings
 
-Settings has three tabs, each with its own draft and **Save changes**: Access, Limits and Scheduler.
+Settings has three tabs, each with its own draft and **Save changes**: Access, Limits and Routing.
 
-### Scheduler
+### Routing
 
-Pick the strategy that serves `auto`. Each strategy is sent only its own config when you save:
-none for `least-inflight`, and a custom strategy keeps the config it had when it stays selected.
+Pick how `auto` chooses a model. The dashboard shows friendlier names than the API and
+`OOA_SCHEDULER`:
 
-Selecting `semantic` shows its config as a form:
+| In the dashboard | Strategy |
+|---|---|
+| Least busy | `least-inflight` |
+| Best match | `semantic` |
 
-- **Classifier**: the decision model that works out topic, difficulty and priority (any model that
-  serves Decisions, or none), the default domain, the classifier timeout (50 to 1500 ms) and how
-  many characters of the prompt it sees (100 to 20000).
-- **Thresholds**: the minimum probability for a new chat (default 0.5), the switch probability that
-  moves a running chat to another domain, difficulty or priority (default 0.8), and the number of
-  requests in flight at which a deployment loses its domain preference (default 8, 0 for no limit).
-- **Domains**: up to 26 names with a description each. The descriptions are the classifier's
-  criteria.
-- **Rules**: applied in order, earlier ones weigh more. A rule holds when all its conditions do
-  (estimated tokens over a number, tools declared or not, hints, keywords) and then prefers the models
-  whose labels match. Rules can be reordered, added and removed.
+Custom strategies keep their registered name. Each strategy is sent only its own config when you
+save: none for Least busy, and a custom strategy keeps the config it had when it stays selected.
 
-Below the form, a **Routing preview** shows each domain with the ready models that cover it, built
-from the form as you edit it and the models and deployments as they are, and warns about
-problems: a domain with no ready model, a model domain the list does not describe, an auto-eligible chat
-model without Good at, a classifier that is empty, missing, not ready or not serving decisions,
-and a rule whose preference matches no ready model. Nothing is saved until you press **Save
-changes**. The design is in [semantic-routing.md](semantic-routing.md).
+Best match needs three things. The **Setup** list at the top shows what is still missing and updates
+as you edit:
+
+1. **Choose a classifier**: the decision model that works out topic, difficulty and priority (any
+   model that serves Decisions).
+2. **List the topics** (`domains` in the config): up to 26 names with a description each. The
+   descriptions are the classifier's criteria. **Add common topics** fills an empty list. Each topic
+   shows the ready models it goes to. If a model has a topic that is not in the list, you can add it
+   with one click. The default topic is used when the classifier is unsure about a new chat and for
+   models without a topic.
+3. **Give models their topics**: under Good at in the model dialog.
+
+You can skip the rest:
+
+- **Rules**: start from a ready-made one or an empty one. Each reads as a sentence, such as "If the
+  prompt is over 8,000 tokens, prefer fast models"; open it to edit. A rule applies when all its
+  conditions hold (prompt length, tools, words in the message, hints from the client) and then
+  prefers the models whose labels match. Earlier rules weigh more. If no ready model has the labels,
+  the rule says so.
+- **Fine-tuning**: sliders for the number of requests at which a deployment counts as busy
+  (`max_inflight`, 8), the certainty the classifier needs for a new chat (`min_probability`, 50%)
+  and to change a running one (`switch_probability`, 80%), how long to wait for it
+  (`classify_timeout_ms`, 1 s) and how much text it reads (`classify_chars`, 2000). The API also
+  accepts values between the steps. They are kept until you move the slider.
+
+The design is in [semantic-routing.md](semantic-routing.md).
 
 ## Usage
 
