@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { createContext, useContext, useState, type DragEvent } from 'react';
 
-import { useRetryDeployment } from '../api';
+import { useClearDrain, useRetryDeployment } from '../api';
 import { DeploymentBadge, formatMb, PHASE_LABELS, pullHint } from '../lib';
 import {
   capacity,
@@ -385,6 +385,38 @@ function BlockedNotice({ node, reason }: { node: Node; reason: string }) {
   );
 }
 
+/**
+ * A model the node may still be downloading although its deployment is gone. The addon cannot
+ * stop a download already under way and often cannot see one either, so it keeps the model off
+ * this node until the drain ends. An admin who knows the node is done says so here.
+ */
+function DrainNotice({ drain }: { drain: Drain }) {
+  const board = useBoard();
+  const clear = useClearDrain();
+  return (
+    <p className="oakai:flex oakai:h-7 oakai:items-center oakai:gap-2 oakai:rounded-md oakai:bg-warning/10 oakai:pr-1 oakai:pl-2.5 oakai:text-xs oakai:leading-3.5 oakai:text-muted-foreground">
+      <LoaderCircleIcon aria-hidden className="oakai:size-4 oakai:shrink-0 oakai:animate-spin oakai:text-warning" />
+      <span className="oakai:line-clamp-2 oakai:flex-1">
+        {drain.model_name} may still be downloading here until {formatClock(drain.until)}
+      </span>
+      {board.admin ? (
+        <Hint label="The node is done with it: let this model go back on this node">
+          <Button
+            size="xs"
+            variant="ghost"
+            className="oakai:shrink-0"
+            aria-label={`Clear the ${drain.model_name} download on this node`}
+            disabled={clear.isPending}
+            onClick={() => clear.mutate(drain)}
+          >
+            Clear
+          </Button>
+        </Hint>
+      ) : null}
+    </p>
+  );
+}
+
 export function WorkerCard({ node }: { node: Node }) {
   const board = useBoard();
   const { drag } = board;
@@ -453,15 +485,7 @@ export function WorkerCard({ node }: { node: Node }) {
         </p>
       )}
       {drains.map((drain) => (
-        <p
-          key={drain.reference}
-          className="oakai:flex oakai:h-7 oakai:items-center oakai:gap-2 oakai:rounded-md oakai:bg-warning/10 oakai:px-2.5 oakai:text-xs oakai:leading-3.5 oakai:text-muted-foreground"
-        >
-          <LoaderCircleIcon aria-hidden className="oakai:size-4 oakai:shrink-0 oakai:animate-spin oakai:text-warning" />
-          <span className="oakai:line-clamp-2">
-            Still stopping {drain.model_name} here until {formatClock(drain.until)}
-          </span>
-        </p>
+        <DrainNotice key={drain.reference} drain={drain} />
       ))}
       {dragging && !blocked ? (
         // Sits over everything below the header (top-[54px] is half way through the gap under
