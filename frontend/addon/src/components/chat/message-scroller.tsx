@@ -22,7 +22,7 @@ function MessageScroller({
     <MessageScrollerPrimitive.Root
       data-slot="message-scroller"
       className={cn(
-        'oai:group/message-scroller oai:relative oai:flex oai:size-full oai:min-h-0 oai:flex-col oai:overflow-hidden',
+        'oakai:group/message-scroller oakai:relative oakai:flex oakai:size-full oakai:min-h-0 oakai:flex-col oakai:overflow-hidden',
         className,
       )}
       {...props}
@@ -38,7 +38,7 @@ function MessageScrollerViewport({
     <MessageScrollerPrimitive.Viewport
       data-slot="message-scroller-viewport"
       className={cn(
-        'oai:size-full oai:min-h-0 oai:min-w-0 oai:scroll-fade-b oai:scrollbar-thin oai:scrollbar-gutter-stable oai:overflow-y-auto oai:overscroll-contain oai:contain-content oai:data-autoscrolling:scrollbar-none oai:data-pending-scroll:invisible',
+        'oakai:size-full oakai:min-h-0 oakai:min-w-0 oakai:scroll-fade-b oakai:scrollbar-thin oakai:scrollbar-gutter-stable oakai:overflow-y-auto oakai:overscroll-contain oakai:contain-content oakai:data-autoscrolling:scrollbar-none oakai:data-pending-scroll:invisible',
         className,
       )}
       {...props}
@@ -53,7 +53,7 @@ function MessageScrollerContent({
   return (
     <MessageScrollerPrimitive.Content
       data-slot="message-scroller-content"
-      className={cn('oai:flex oai:h-max oai:min-h-full oai:flex-col oai:gap-8', className)}
+      className={cn('oakai:flex oakai:h-max oakai:min-h-full oakai:flex-col oakai:gap-8', className)}
       {...props}
     />
   );
@@ -69,7 +69,7 @@ function MessageScrollerItem({
       data-slot="message-scroller-item"
       scrollAnchor={scrollAnchor}
       className={cn(
-        'oai:min-w-0 oai:shrink-0 oai:[contain-intrinsic-size:auto_10rem] oai:[content-visibility:auto]',
+        'oakai:min-w-0 oakai:shrink-0 oakai:[contain-intrinsic-size:auto_10rem] oakai:[content-visibility:auto]',
         className,
       )}
       {...props}
@@ -95,7 +95,7 @@ function MessageScrollerButton({
       data-size={size}
       direction={direction}
       className={cn(
-        'oai:absolute oai:inset-s-1/2 oai:-translate-x-1/2 oai:border-border oai:bg-background oai:text-foreground oai:transition-[translate,scale,opacity] oai:duration-200 oai:hover:bg-muted oai:hover:text-foreground oai:data-[active=false]:pointer-events-none oai:data-[active=false]:scale-95 oai:data-[active=false]:opacity-0 oai:data-[active=false]:duration-400 oai:data-[active=false]:ease-[cubic-bezier(0.7,0,0.84,0)] oai:data-[active=true]:translate-y-0 oai:data-[active=true]:scale-100 oai:data-[active=true]:opacity-100 oai:data-[active=true]:ease-[cubic-bezier(0.23,1,0.32,1)] oai:data-[direction=end]:bottom-4 oai:data-[direction=end]:data-[active=false]:translate-y-full oai:data-[direction=start]:top-4 oai:data-[direction=start]:data-[active=false]:-translate-y-full oai:rtl:translate-x-1/2 oai:data-[direction=start]:[&_svg]:rotate-180',
+        'oakai:absolute oakai:inset-s-1/2 oakai:-translate-x-1/2 oakai:border-border oakai:bg-background oakai:text-foreground oakai:transition-[translate,scale,opacity] oakai:duration-200 oakai:hover:bg-muted oakai:hover:text-foreground oakai:data-[active=false]:pointer-events-none oakai:data-[active=false]:scale-95 oakai:data-[active=false]:opacity-0 oakai:data-[active=false]:duration-400 oakai:data-[active=false]:ease-[cubic-bezier(0.7,0,0.84,0)] oakai:data-[active=true]:translate-y-0 oakai:data-[active=true]:scale-100 oakai:data-[active=true]:opacity-100 oakai:data-[active=true]:ease-[cubic-bezier(0.23,1,0.32,1)] oakai:data-[direction=end]:bottom-4 oakai:data-[direction=end]:data-[active=false]:translate-y-full oakai:data-[direction=start]:top-4 oakai:data-[direction=start]:data-[active=false]:-translate-y-full oakai:rtl:translate-x-1/2 oakai:data-[direction=start]:[&_svg]:rotate-180',
         className,
       )}
       render={render ?? <Button variant={variant} size={size} />}
@@ -104,7 +104,7 @@ function MessageScrollerButton({
       {children ?? (
         <>
           <ArrowDownIcon />
-          <span className="oai:sr-only">
+          <span className="oakai:sr-only">
             {direction === 'end' ? 'Scroll to end' : 'Scroll to start'}
           </span>
         </>

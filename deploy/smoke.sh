@@ -13,8 +13,8 @@
 # Needs bash, curl and jq. Ports follow compose.yaml and the dashboard's compose.dev.yml.
 set -euo pipefail
 
-admin="http://127.0.0.1:${OOA_ADMIN_PORT:-8096}/admin/v1"
-public="http://127.0.0.1:${OOA_PORT:-8095}"
+admin="http://127.0.0.1:${OAKAI_ADMIN_PORT:-8096}/admin/v1"
+public="http://127.0.0.1:${OAKAI_PORT:-8095}"
 login_url="http://localhost:${MOCK_API_PORT:-10010}/api/auth/login"
 dashboard="http://localhost:${DASHBOARD_PORT:-8080}"
 user="${SMOKE_USER:-Admin}"
@@ -181,9 +181,9 @@ call GET "$public/admin/v1/models" "" "${bearer[@]}"
 expect 404 "admin API on the public port"
 step "admin API is not served on the public port"
 
-call GET "$dashboard/addon-assets/openai-api/mf-manifest.json"
+call GET "$dashboard/addon-assets/oakai/mf-manifest.json"
 expect 200 "addon manifest through the dashboard"
-call GET "$dashboard/addon-assets/openai-api/api/v1/me" "" "${bearer[@]}"
+call GET "$dashboard/addon-assets/oakai/api/v1/me" "" "${bearer[@]}"
 expect 200 "admin API through the dashboard and the addon UI"
 [ "$(jq -r '.name' <<<"$body")" = "$user" ] || fail "/me through the dashboard: $body"
 step "dashboard -> addon UI -> admin API chain works"

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // State is the lifecycle state of a deployment, stored as is.

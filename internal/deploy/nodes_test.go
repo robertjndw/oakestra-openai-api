@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra/oakestratest"
 )
 
 func TestNodes(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // Usage group-by names accepted by UsageStore.Aggregate.

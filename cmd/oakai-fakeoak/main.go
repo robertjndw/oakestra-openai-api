@@ -15,20 +15,24 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra/oakestratest"
 )
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		slog.Error("ooa-fakeoak failed", "err", err)
+		slog.Error("oakai-fakeoak failed", "err", err)
 		os.Exit(1)
 	}
 }
 
-// envPrefix turns flag -node-ip into OOA_FAKEOAK_NODE_IP.
-const envPrefix = "OOA_FAKEOAK_"
+// envPrefix turns flag -node-ip into OAKAI_FAKEOAK_NODE_IP. The old
+// OOA_FAKEOAK_ names still work, same as the server's OOA_ variables.
+const (
+	envPrefix       = "OAKAI_FAKEOAK_"
+	legacyEnvPrefix = "OOA_FAKEOAK_"
+)
 
 type flags struct {
 	listen       string
@@ -50,6 +54,8 @@ type flags struct {
 	stageDelay   time.Duration
 	csiListen    string
 	csiToken     string
+	// legacyEnv lists the OOA_FAKEOAK_ variables that set a flag.
+	legacyEnv []string
 }
 
 // parseFlags reads args with defaults taken from the environment through
@@ -58,7 +64,7 @@ type flags struct {
 func parseFlags(args []string, lookup func(string) (string, bool)) (flags, error) {
 	var f flags
 	var noModelpack string
-	fs := flag.NewFlagSet("ooa-fakeoak", flag.ContinueOnError)
+	fs := flag.NewFlagSet("oakai-fakeoak", flag.ContinueOnError)
 	fs.StringVar(&f.listen, "listen", ":10000", "listen address for the fake system manager and abstractors")
 	fs.IntVar(&f.nodes, "nodes", 3, "number of simulated worker nodes (node1, node2, ...), spread round-robin over the clusters")
 	fs.IntVar(&f.clusters, "clusters", 1, "number of clusters (cluster1, cluster2, ...)")
@@ -83,8 +89,16 @@ func parseFlags(args []string, lookup func(string) (string, bool)) (flags, error
 
 	var envErrs []error
 	fs.VisitAll(func(fl *flag.Flag) {
-		key := envPrefix + strings.ToUpper(strings.ReplaceAll(fl.Name, "-", "_"))
-		if v, ok := lookup(key); ok {
+		suffix := strings.ToUpper(strings.ReplaceAll(fl.Name, "-", "_"))
+		key := envPrefix + suffix
+		v, ok := lookup(key)
+		if lv, lok := lookup(legacyEnvPrefix + suffix); lok {
+			f.legacyEnv = append(f.legacyEnv, legacyEnvPrefix+suffix)
+			if !ok {
+				key, v, ok = legacyEnvPrefix+suffix, lv, true
+			}
+		}
+		if ok {
 			if err := fs.Set(fl.Name, v); err != nil {
 				envErrs = append(envErrs, fmt.Errorf("%s: %w", key, err))
 			}
@@ -134,6 +148,10 @@ func run(args []string) error {
 	}
 	logger := httpx.NewLogger(slog.LevelInfo)
 	slog.SetDefault(logger)
+	if len(f.legacyEnv) > 0 {
+		logger.Warn("deprecated "+legacyEnvPrefix+" variables in use, rename them to "+envPrefix,
+			"vars", strings.Join(f.legacyEnv, ", "))
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -144,7 +162,7 @@ func run(args []string) error {
 	}
 	defer closeEngines()
 
-	logger.Info("starting ooa-fakeoak", "listen", f.listen, "clusters", f.clusters, "nodes", f.nodes,
+	logger.Info("starting oakai-fakeoak", "listen", f.listen, "clusters", f.clusters, "nodes", f.nodes,
 		"node_ip", f.nodeIP, "no_modelpack", f.noModelpack, "spawn_engines", f.spawnEngines, "engine_bind", f.engineBind,
 		"stage_delay", f.stageDelay, "csi_status_listen", f.csiListen)
 	logSettings(logger, f)
@@ -206,7 +224,7 @@ func newFake(f flags, logger *slog.Logger) (*oakestratest.Fake, func(), error) {
 // handler serves fake with the admin API.
 func handler(fake *oakestratest.Fake, f flags, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /healthz", httpx.Healthz("ooa-fakeoak"))
+	mux.Handle("GET /healthz", httpx.Healthz("oakai-fakeoak"))
 	(&admin{fake: fake, defaults: f}).routes(mux)
 	mux.Handle("/", fake)
 	return httpx.Chain(mux, httpx.RequestIDs, httpx.Logging(logger), httpx.Recover)
@@ -267,7 +285,7 @@ func baseURL(f flags) string {
 	return "http://" + net.JoinHostPort(host, port)
 }
 
-// abstractorOverrides is the OOA_CLUSTER_ABSTRACTOR_OVERRIDES value that
+// abstractorOverrides is the OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES value that
 // reaches every cluster's abstractor on this fake.
 func abstractorOverrides(f flags) string {
 	base := baseURL(f)
@@ -280,6 +298,6 @@ func abstractorOverrides(f flags) string {
 
 func logSettings(logger *slog.Logger, f flags) {
 	logger.Info("server settings for this fake",
-		"OOA_OAKESTRA_API", baseURL(f),
-		"OOA_CLUSTER_ABSTRACTOR_OVERRIDES", abstractorOverrides(f))
+		"OAKAI_OAKESTRA_API", baseURL(f),
+		"OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES", abstractorOverrides(f))
 }

@@ -18,15 +18,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/auth"
-	"github.com/robertjndw/oakestra-openai-api/internal/catalog"
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
-	"github.com/robertjndw/oakestra-openai-api/internal/deploy"
-	"github.com/robertjndw/oakestra-openai-api/internal/gateway"
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/modelpack"
-	"github.com/robertjndw/oakestra-openai-api/internal/scheduler"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/auth"
+	"github.com/robertjndw/oakestra-oakai/internal/catalog"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/deploy"
+	"github.com/robertjndw/oakestra-oakai/internal/gateway"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/modelpack"
+	"github.com/robertjndw/oakestra-oakai/internal/scheduler"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // Prefix is where the admin API is mounted.

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/modelpack"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/modelpack"
 )
 
 type fakeChecker struct {

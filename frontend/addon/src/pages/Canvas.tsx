@@ -21,7 +21,7 @@ export function Hint({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="top" sideOffset={6} className="oai:max-w-72">
+      <TooltipContent side="top" sideOffset={6} className="oakai:max-w-72">
         {label}
       </TooltipContent>
     </Tooltip>
@@ -146,14 +146,14 @@ export function Canvas({
       ref={frame}
       role="region"
       aria-label={label}
-      className={`oai:relative oai:h-full oai:touch-none oai:overflow-hidden oai:text-muted-foreground/20 ${
-        panning ? 'oai:cursor-grabbing' : 'oai:cursor-grab'
+      className={`oakai:relative oakai:h-full oakai:touch-none oakai:overflow-hidden oakai:text-muted-foreground/20 ${
+        panning ? 'oakai:cursor-grabbing' : 'oakai:cursor-grab'
       }`}
       {...pan}
     >
       <div
         data-canvas-surface
-        className="oai:absolute oai:inset-0"
+        className="oakai:absolute oakai:inset-0"
         style={{
           backgroundImage: 'radial-gradient(currentColor 1px, transparent 1px)',
           backgroundSize: `${gap}px ${gap}px`,
@@ -162,7 +162,7 @@ export function Canvas({
       />
       <div
         // Zero-sized so it never covers the surface: only the cards inside take pointer events.
-        className="oai:absolute oai:top-0 oai:left-0 oai:size-0 oai:cursor-default oai:text-foreground"
+        className="oakai:absolute oakai:top-0 oakai:left-0 oakai:size-0 oakai:cursor-default oakai:text-foreground"
         style={{
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
           transformOrigin: '0 0',
@@ -170,12 +170,12 @@ export function Canvas({
       >
         {children}
       </div>
-      <div className="oai:pointer-events-none oai:absolute oai:inset-0 oai:cursor-default oai:text-foreground">
+      <div className="oakai:pointer-events-none oakai:absolute oakai:inset-0 oakai:cursor-default oakai:text-foreground">
         {overlay}
         <div
           role="toolbar"
           aria-label="Zoom"
-          className="oai:pointer-events-auto oai:absolute oai:bottom-4 oai:left-4 oai:flex oai:items-center oai:gap-0.5 oai:rounded-lg oai:border oai:bg-card oai:p-1 oai:shadow-xs"
+          className="oakai:pointer-events-auto oakai:absolute oakai:bottom-4 oakai:left-4 oakai:flex oakai:items-center oakai:gap-0.5 oakai:rounded-lg oakai:border oakai:bg-card oakai:p-1 oakai:shadow-xs"
         >
           <Hint label="Zoom out">
             <Button
@@ -193,7 +193,7 @@ export function Canvas({
               size="sm"
               variant="ghost"
               aria-label={`Zoom ${Math.round(view.scale * 100)}%, reset to 100%`}
-              className="oai:w-12 oai:px-0 oai:text-xs oai:tabular-nums"
+              className="oakai:w-12 oakai:px-0 oakai:text-xs oakai:tabular-nums"
               onClick={() => zoomCentered(1 / view.scale)}
             >
               {Math.round(view.scale * 100)}%
@@ -210,7 +210,7 @@ export function Canvas({
               <PlusIcon aria-hidden />
             </Button>
           </Hint>
-          <div aria-hidden className="oai:mx-0.5 oai:h-5 oai:w-px oai:bg-border" />
+          <div aria-hidden className="oakai:mx-0.5 oakai:h-5 oakai:w-px oakai:bg-border" />
           <Hint label="Fit to screen">
             <Button size="icon-sm" variant="ghost" aria-label="Fit to screen" onClick={fit}>
               <MaximizeIcon aria-hidden />

@@ -15,9 +15,9 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/modelcsi"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
+	"github.com/robertjndw/oakestra-oakai/internal/modelcsi"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra/oakestratest"
 )
 
 // Fake model sizes: the bar has something to fill, and the first tenth of

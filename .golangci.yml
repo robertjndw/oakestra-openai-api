@@ -82,4 +82,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/robertjndw/oakestra-openai-api
+        - github.com/robertjndw/oakestra-oakai

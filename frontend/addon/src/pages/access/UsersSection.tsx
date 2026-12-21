@@ -60,7 +60,7 @@ function AccessControl({ row, policy }: { row: AccessRow; policy: AccessPolicy }
     // Optimistic: the switch shows the requested state while the save runs.
     const granted = save.isPending ? save.variables.input.granted : (row.user?.granted ?? false);
     return (
-      <div className="oai:flex oai:items-center oai:gap-2">
+      <div className="oakai:flex oakai:items-center oakai:gap-2">
         <Switch
           aria-label={`Access for ${row.username}`}
           checked={granted}
@@ -76,7 +76,7 @@ function AccessControl({ row, policy }: { row: AccessRow; policy: AccessPolicy }
             })
           }
         />
-        <span aria-hidden className="oai:w-16 oai:text-sm oai:text-muted-foreground">
+        <span aria-hidden className="oakai:w-16 oakai:text-sm oakai:text-muted-foreground">
           {granted ? 'Granted' : 'No access'}
         </span>
       </div>
@@ -121,7 +121,7 @@ function RemoveButton({ row, onRemove }: { row: AccessRow; onRemove: () => void 
           variant="ghost"
           size="icon-sm"
           aria-label={`Remove ${row.username}`}
-          className="oai:text-muted-foreground oai:hover:text-destructive"
+          className="oakai:text-muted-foreground oakai:hover:text-destructive"
           onClick={onRemove}
         >
           <Trash2Icon aria-hidden />
@@ -206,15 +206,15 @@ export function UsersSection({
               const label = limitLabel(row, defaults.tokens);
               const keys = row.user?.keys ?? 0;
               return (
-                <Item data-testid={`access-row-${row.username}`} className="oai:flex-wrap">
-                  <ItemContent className="oai:min-w-40">
+                <Item data-testid={`access-row-${row.username}`} className="oakai:flex-wrap">
+                  <ItemContent className="oakai:min-w-40">
                     <ItemTitle>{row.username}</ItemTitle>
                     <MetaList size="xs">
                       {extraRoles.length > 0 ? <span>{extraRoles.join(', ')}</span> : null}
                       <span>{plural(keys, 'API key')}</span>
                     </MetaList>
                   </ItemContent>
-                  <ItemActions className="oai:flex-wrap oai:gap-4">
+                  <ItemActions className="oakai:flex-wrap oakai:gap-4">
                     <AccessControl row={row} policy={policy} />
                     <Button
                       type="button"
@@ -223,14 +223,14 @@ export function UsersSection({
                       aria-label={`Limit for ${row.username}: ${label}`}
                       className={
                         hasOwnLimit(row)
-                          ? 'oai:tabular-nums'
-                          : 'oai:font-normal oai:text-muted-foreground oai:tabular-nums'
+                          ? 'oakai:tabular-nums'
+                          : 'oakai:font-normal oakai:text-muted-foreground oakai:tabular-nums'
                       }
                       onClick={() => setEditing(row)}
                     >
                       {label}
                     </Button>
-                    <div className="oai:w-36">
+                    <div className="oakai:w-36">
                       {row.user ? (
                         <UsageMeter
                           used={row.user.used_tokens}
@@ -240,7 +240,7 @@ export function UsersSection({
                         />
                       ) : (
                         // The backend reports usage only for users with a row or a key.
-                        <span className="oai:text-sm oai:text-muted-foreground">No usage reported</span>
+                        <span className="oakai:text-sm oakai:text-muted-foreground">No usage reported</span>
                       )}
                     </div>
                     <RemoveButton row={row} onRemove={() => setRemoving(row)} />

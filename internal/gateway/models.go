@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/scheduler"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/scheduler"
 )
 
 // modelObject is OpenAI's model object plus a few fields OpenAI clients

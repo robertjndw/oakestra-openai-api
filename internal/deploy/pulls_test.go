@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
-	"github.com/robertjndw/oakestra-openai-api/internal/modelcsi"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/modelcsi"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra/oakestratest"
 )
 
 // fakePulls stands in for the CSI drivers of the nodes, keyed by node IP.

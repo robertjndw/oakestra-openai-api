@@ -1,7 +1,7 @@
 // Package oakestratest is an in-memory fake of the Oakestra APIs the addon
 // uses: the system manager's auth, cluster, application, service and
 // instance endpoints, and one resource abstractor per cluster. It is an
-// http.Handler, so tests serve it with httptest and cmd/ooa-fakeoak serves
+// http.Handler, so tests serve it with httptest and cmd/oakai-fakeoak serves
 // it on a real port.
 //
 // Behaviour follows the real components closely enough to exercise the
@@ -18,7 +18,7 @@
 // returns. SetInstanceStatus holds an instance in any status for tests.
 // Each step of that walk, and SetInstanceStatus, stamps the instance's
 // LastModified, so a reader can tell how long it has been in its step;
-// cmd/ooa-fakeoak derives fake model download progress from that. The CSI
+// cmd/oakai-fakeoak derives fake model download progress from that. The CSI
 // driver's status endpoint it imitates is not part of this package, which
 // stays free of gRPC.
 //

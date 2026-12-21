@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
 )
 
 // AdminRole is the system manager's name for the administrator role

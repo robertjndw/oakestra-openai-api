@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 type clock struct{ t time.Time }
@@ -42,10 +42,10 @@ func TestKeyLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(secretA, "sk-ooa-") || len(secretA) < len("sk-ooa-")+43 {
+	if !strings.HasPrefix(secretA, "sk-oakai-") || len(secretA) < len("sk-oakai-")+43 {
 		t.Fatalf("secret shape %q", secretA)
 	}
-	if a.Prefix != secretA[:11] || secretA == secretB {
+	if a.Prefix != secretA[:len("sk-oakai-")+4] || secretA == secretB {
 		t.Fatalf("prefix %q", a.Prefix)
 	}
 
@@ -60,7 +60,7 @@ func TestKeyLifecycle(t *testing.T) {
 	if o, ok := k.Authenticate(ctx, secretA); !ok || o.ID != a.ID {
 		t.Fatalf("Authenticate(secretA) = %+v, %v", o, ok)
 	}
-	if ok(k.Authenticate(ctx, secretA+"x")) || ok(k.Authenticate(ctx, "")) || ok(k.Authenticate(ctx, "sk-ooa-")) {
+	if ok(k.Authenticate(ctx, secretA+"x")) || ok(k.Authenticate(ctx, "")) || ok(k.Authenticate(ctx, "sk-oakai-")) {
 		t.Fatal("authenticate results wrong")
 	}
 
@@ -181,3 +181,19 @@ func TestKeyJSON(t *testing.T) {
 }
 
 func ok(_ KeyOwner, authenticated bool) bool { return authenticated }
+
+func TestLegacyKeyPrefix(t *testing.T) {
+	k, db, _ := newKeys(t)
+	secret := LegacyKeyPrefix + "old-key-from-before-the-rename"
+	if _, err := db.ExecContext(t.Context(),
+		`INSERT INTO api_keys (id, name, prefix, hash, created_at, owner, owner_admin) VALUES ('k1', 'old', ?, ?, 1, '', 0)`,
+		secret[:len(LegacyKeyPrefix)+4], hashSecret(secret)); err != nil {
+		t.Fatal(err)
+	}
+	if !ok(k.Authenticate(t.Context(), secret)) {
+		t.Fatal("a key issued with the legacy prefix no longer authenticates")
+	}
+	if ok(k.Authenticate(t.Context(), "sk-other-old-key-from-before-the-rename")) {
+		t.Fatal("a key with an unknown prefix authenticated")
+	}
+}

@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra/oakestratest"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // harness wires a Manager to the fake Oakestra through the real HTTP
@@ -47,8 +47,8 @@ type harness struct {
 func newHarness(t *testing.T, tweak func(*config.Config)) *harness {
 	t.Helper()
 	cfg, err := config.LoadFrom(map[string]string{
-		"OOA_OAKESTRA_USER":     "svc",
-		"OOA_OAKESTRA_PASSWORD": "pw",
+		"OAKAI_OAKESTRA_USER":     "svc",
+		"OAKAI_OAKESTRA_PASSWORD": "pw",
 	})
 	if err != nil {
 		t.Fatal(err)

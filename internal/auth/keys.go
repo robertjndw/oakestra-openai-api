@@ -13,14 +13,17 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 const (
 	// KeyPrefix starts every secret, so leaked keys are easy to spot in logs
 	// and by secret scanners.
-	KeyPrefix = "sk-ooa-"
+	KeyPrefix = "sk-oakai-"
+	// LegacyKeyPrefix is what keys looked like before the rename. Keys are
+	// looked up by hash, so the old ones still work.
+	LegacyKeyPrefix = "sk-ooa-"
 
 	// secretBytes of randomness (256 bits) follow the prefix.
 	secretBytes = 32
@@ -284,7 +287,7 @@ func (k *Keys) revoke(ctx context.Context, where, id string, args ...any) error 
 // Only successes are cached, which keeps the cache bounded by the number of
 // real keys.
 func (k *Keys) Authenticate(ctx context.Context, secret string) (KeyOwner, bool) {
-	if !strings.HasPrefix(secret, KeyPrefix) {
+	if !strings.HasPrefix(secret, KeyPrefix) && !strings.HasPrefix(secret, LegacyKeyPrefix) {
 		return KeyOwner{}, false
 	}
 	hash := hashSecret(secret)

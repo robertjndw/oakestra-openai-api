@@ -19,9 +19,9 @@ export function UsageMeter({
 }) {
   if (limit === null) {
     return (
-      <span className="oai:text-sm oai:tabular-nums">
+      <span className="oakai:text-sm oakai:tabular-nums">
         {formatCount(used)}
-        <span className="oai:text-muted-foreground"> used in {span}</span>
+        <span className="oakai:text-muted-foreground"> used in {span}</span>
       </span>
     );
   }
@@ -32,20 +32,20 @@ export function UsageMeter({
   const whole = Math.floor(percent);
   const shown = percent > 0 && whole === 0 ? '<1' : String(whole);
   return (
-    <div className="oai:flex oai:flex-col oai:gap-1.5" title={`Used in the last ${span}`}>
-      <div className="oai:flex oai:items-baseline oai:justify-between oai:gap-2 oai:text-sm oai:tabular-nums">
+    <div className="oakai:flex oakai:flex-col oakai:gap-1.5" title={`Used in the last ${span}`}>
+      <div className="oakai:flex oakai:items-baseline oakai:justify-between oakai:gap-2 oakai:text-sm oakai:tabular-nums">
         <span>
           {formatCount(used)}
-          <span className="oai:text-muted-foreground">/{formatCount(limit)}</span>
+          <span className="oakai:text-muted-foreground">/{formatCount(limit)}</span>
         </span>
         <span
           className={cn(
-            'oai:text-xs',
+            'oakai:text-xs',
             level === 'over'
-              ? 'oai:font-medium oai:text-destructive'
+              ? 'oakai:font-medium oakai:text-destructive'
               : level === 'warn'
-                ? 'oai:font-medium oai:text-warning'
-                : 'oai:text-muted-foreground',
+                ? 'oakai:font-medium oakai:text-warning'
+                : 'oakai:text-muted-foreground',
           )}
         >
           {shown}%
@@ -55,9 +55,9 @@ export function UsageMeter({
         value={Math.min(100, percent)}
         aria-label={`${username} used ${shown}% of their limit`}
         className={cn(
-          'oai:h-1',
-          level === 'over' && 'oai:*:bg-destructive',
-          level === 'warn' && 'oai:*:bg-warning',
+          'oakai:h-1',
+          level === 'over' && 'oakai:*:bg-destructive',
+          level === 'warn' && 'oakai:*:bg-warning',
         )}
       />
     </div>

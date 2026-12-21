@@ -59,7 +59,7 @@ export function ModelPicker({
   const content = (
     <>
       <BoxIcon aria-hidden />
-      <span className="oai:max-w-48 oai:truncate">{model}</span>
+      <span className="oakai:max-w-48 oakai:truncate">{model}</span>
       <ChevronDownIcon aria-hidden />
     </>
   );
@@ -76,16 +76,16 @@ export function ModelPicker({
           </Button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="oai:min-w-56">
+      <DropdownMenuContent align="start" className="oakai:min-w-56">
         <DropdownMenuLabel>Model</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup value={model} onValueChange={onChange}>
           {choices.map((name) => (
             <DropdownMenuRadioItem key={name} value={name}>
               {name === 'auto' ? (
-                <span className="oai:flex oai:flex-col">
+                <span className="oakai:flex oakai:flex-col">
                   auto
-                  <span className="oai:text-xs oai:text-muted-foreground">
+                  <span className="oakai:text-xs oakai:text-muted-foreground">
                     The routing strategy picks a model per request
                   </span>
                 </span>

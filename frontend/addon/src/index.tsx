@@ -19,7 +19,7 @@ const UsagePage = lazy(() => import('./pages/UsagePage').then((m) => ({ default:
 
 export default defineAddon({
   id: ADDON_ID,
-  label: 'OpenAI API',
+  label: 'OakAI',
   routes: [
     { index: true, Component: OverviewPage },
     { path: 'models', crumb: 'Models', Component: ModelsPage },
@@ -51,7 +51,7 @@ export default defineAddon({
     'nav.items': [
       {
         id: 'main',
-        label: 'OpenAI API',
+        label: 'OakAI',
         path: '',
         icon: ServerCogIcon,
         children: [

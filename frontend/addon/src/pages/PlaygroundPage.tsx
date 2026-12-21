@@ -94,14 +94,14 @@ function PlaygroundContent() {
       // composer ended up out of view. Cap it at the panel height minus header and gutters.
       className={
         mode === 'chat'
-          ? 'oai:md:max-h-[calc(100svh-1rem-var(--oak-header-height)-2*var(--oak-gutter-y))]'
+          ? 'oakai:md:max-h-[calc(100svh-1rem-var(--oak-header-height)-2*var(--oak-gutter-y))]'
           : undefined
       }
     >
       <Tabs
         value={mode}
         onValueChange={(value) => setModeParam(parseMode(value))}
-        className="oai:flex oai:min-h-0 oai:flex-col oai:gap-4"
+        className="oakai:flex oakai:min-h-0 oakai:flex-col oakai:gap-4"
       >
         <TabsList variant="segmented" aria-label="Playground mode">
           <TabsTrigger value="chat">
@@ -111,7 +111,7 @@ function PlaygroundContent() {
             <ListChecksIcon aria-hidden /> Decision
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="chat" className="oai:flex oai:min-h-0 oai:flex-1 oai:flex-col">
+        <TabsContent value="chat" className="oakai:flex oakai:min-h-0 oakai:flex-1 oakai:flex-col">
           <ModelsGate mode="chat" models={chat.models}>
             <ChatMode session={chat} />
           </ModelsGate>
@@ -143,7 +143,7 @@ function ModelsGate({
       <QueryErrorAlert title="Could not load the models" error={models.error} onRetry={models.refetch} />
     );
   }
-  if (models.pending) return <Skeleton className="oai:h-96 oai:w-full" />;
+  if (models.pending) return <Skeleton className="oakai:h-96 oakai:w-full" />;
   if (models.choices.length > 0) return <>{children}</>;
   if (mode === 'chat') {
     return (

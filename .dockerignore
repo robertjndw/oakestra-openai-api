@@ -11,4 +11,4 @@ deploy
 **/dist
 .env
 .env.*
-/ooa-*
+/oakai-*

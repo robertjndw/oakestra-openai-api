@@ -3,7 +3,7 @@ package gateway
 import (
 	"net/http"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
 )
 
 // Error codes of the /v1 API.

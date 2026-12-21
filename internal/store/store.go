@@ -20,7 +20,13 @@ import (
 var migrations embed.FS
 
 // FileName is the database file created inside the data directory.
-const FileName = "ooa.db"
+// LegacyFileName is the old name. A data directory that already has it keeps
+// using it: renaming a WAL database under a running install isn't worth the
+// risk.
+const (
+	FileName       = "oakai.db"
+	LegacyFileName = "ooa.db"
+)
 
 // busyTimeout bounds how long a statement waits for another writer. The
 // deployment loop and admin requests may hold short write transactions at
@@ -34,8 +40,9 @@ type DB struct {
 	path string
 }
 
-// Open creates dir if needed, opens (or creates) dir/ooa.db and applies all
-// pending migrations. The caller must Close the returned DB.
+// Open creates dir if needed, opens dir/ooa.db if an older install left one
+// there and dir/oakai.db (creating it) otherwise, and applies all pending
+// migrations. The caller must Close the returned DB.
 func Open(ctx context.Context, dir string) (*DB, error) {
 	if dir == "" {
 		return nil, errors.New("store: data dir is empty")
@@ -44,6 +51,9 @@ func Open(ctx context.Context, dir string) (*DB, error) {
 		return nil, fmt.Errorf("store: create data dir: %w", err)
 	}
 	path := filepath.Join(dir, FileName)
+	if legacy := filepath.Join(dir, LegacyFileName); fileExists(legacy) && !fileExists(path) {
+		path = legacy
+	}
 
 	sqlDB, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
@@ -136,3 +146,8 @@ var (
 	_ Querier = (*sql.Tx)(nil)
 	_ Querier = (*DB)(nil)
 )
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}

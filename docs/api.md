@@ -1,7 +1,7 @@
 # Using the API
 
-Base URL: `http://<host>:8095/v1` (or your `OOA_PUBLIC_URL`). Every `/v1` call needs
-`Authorization: Bearer sk-ooa-...`.
+Base URL: `http://<host>:8095/v1` (or your `OAKAI_PUBLIC_URL`). Every `/v1` call needs
+`Authorization: Bearer sk-oakai-...`. Older keys start with `sk-ooa-` and still work.
 
 | Route | Notes |
 |---|---|
@@ -18,7 +18,7 @@ Base URL: `http://<host>:8095/v1` (or your `OOA_PUBLIC_URL`). Every `/v1` call n
 first. `auto` routes among the ready deployments of models with "eligible for auto" set, ranked by
 the configured strategy; if the strategy fails or takes longer than 2 seconds the gateway falls back
 to `least-inflight`. If connecting to an engine fails before any response, the next candidate is
-tried, up to `OOA_MAX_ATTEMPTS`, and the failed engine goes to the back of the line for 15 seconds.
+tried, up to `OAKAI_MAX_ATTEMPTS`, and the failed engine goes to the back of the line for 15 seconds.
 
 A model serves the API families listed in its capabilities. Naming a model on a route it does not
 serve answers 400 `model_not_supported`, and `auto` only considers models that serve the route.
@@ -32,7 +32,7 @@ Errors use the OpenAI shape `{"error":{"message","type","param","code"}}`:
 | 429 | `insufficient_quota` | the key owner's token quota for the window is used up |
 | 400 | `invalid_json` | body is not a JSON object |
 | 400 | `missing_required_parameter` | no `model` |
-| 413 | `request_too_large` | body over `OOA_MAX_BODY_BYTES` |
+| 413 | `request_too_large` | body over `OAKAI_MAX_BODY_BYTES` |
 | 404 | `model_not_found` | no such model |
 | 400 | `model_not_supported` | the model does not serve this route (for example a chat-only model on `/v1/systemone`) |
 | 404 | `not_found` | unknown `/v1` route (the key is checked first, so without one it is 401) |

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
 )
 
 // API names the proxied routes. They are what Usage.Endpoint records and
@@ -436,9 +436,9 @@ func (g *Gateway) relay(w http.ResponseWriter, resp *http.Response, e *ep, injec
 		h.Set("X-Accel-Buffering", "no")
 	}
 	if g.opts.DebugHeaders {
-		h.Set("X-OOA-Deployment", e.DeploymentID)
-		h.Set("X-OOA-Node", e.Node)
-		h.Set("X-OOA-Model", e.ModelName)
+		h.Set("X-OAKAI-Deployment", e.DeploymentID)
+		h.Set("X-OAKAI-Node", e.Node)
+		h.Set("X-OAKAI-Model", e.ModelName)
 	}
 	w.WriteHeader(resp.StatusCode)
 
@@ -583,7 +583,7 @@ func copyRequestHeaders(dst, src http.Header) {
 	h.Del("Content-Length")
 	h.Del("Content-Type")
 	for k := range h {
-		if strings.HasPrefix(k, hintHeaderPrefix) {
+		if _, _, ok := hintName(k); ok {
 			delete(h, k)
 		}
 	}

@@ -123,7 +123,7 @@ function UserTurn({ turn }: { turn: Turn }) {
     <Message align="end">
       <MessageContent>
         <Bubble variant="muted" align="end">
-          <BubbleContent className="oai:whitespace-pre-wrap">{turn.content}</BubbleContent>
+          <BubbleContent className="oakai:whitespace-pre-wrap">{turn.content}</BubbleContent>
         </Bubble>
       </MessageContent>
     </Message>
@@ -152,7 +152,7 @@ function ThinkingTrace({ turn, thinking }: { turn: Turn; thinking: boolean }) {
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent
           data-testid="assistant-reasoning"
-          className="oai:text-sm oai:whitespace-pre-wrap"
+          className="oakai:text-sm oakai:whitespace-pre-wrap"
         >
           {turn.reasoning}
         </TraceCollapsibleContent>
@@ -171,11 +171,11 @@ function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
         ) : null}
         {turn.content || waiting ? (
           <Bubble variant="ghost">
-            <BubbleContent data-testid="assistant-message" className="oai:whitespace-pre-wrap">
+            <BubbleContent data-testid="assistant-message" className="oakai:whitespace-pre-wrap">
               {waiting ? (
                 // The default highlight is the text color at low alpha, which is hard to see on
                 // normal text. Muted text with a foreground highlight shows up in both themes.
-                <span className="oai:text-muted-foreground oai:motion-safe:animate-pulse">
+                <span className="oakai:text-muted-foreground oakai:motion-safe:animate-pulse">
                   Thinking...
                 </span>
               ) : (
@@ -190,7 +190,7 @@ function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
           </Bubble>
         ) : null}
         {turn.stats || turn.stopped ? (
-          <MessageFooter className="oai:gap-2">
+          <MessageFooter className="oakai:gap-2">
             {turn.stats ? (
               <>
                 <Badge variant="outline">{turn.stats.model}</Badge>
@@ -224,14 +224,14 @@ function ParametersPopover({ opts, set }: { opts: Options; set: SetOption }) {
           <SlidersHorizontalIcon aria-hidden />
           Parameters
           {changed > 0 ? (
-            <Badge variant="secondary" className="oai:px-1.5">
+            <Badge variant="secondary" className="oakai:px-1.5">
               {changed}
             </Badge>
           ) : null}
         </InputGroupButton>
       </PopoverTrigger>
-      <PopoverContent align="start" className="oai:w-80">
-        <FieldGroup className="oai:gap-4">
+      <PopoverContent align="start" className="oakai:w-80">
+        <FieldGroup className="oakai:gap-4">
           <Field>
             <FieldLabel htmlFor="pg-system">System prompt</FieldLabel>
             <Textarea
@@ -240,10 +240,10 @@ function ParametersPopover({ opts, set }: { opts: Options; set: SetOption }) {
               onChange={(event) => set('system', event.target.value)}
               placeholder="You are a helpful assistant."
               rows={3}
-              className="oai:max-h-40"
+              className="oakai:max-h-40"
             />
           </Field>
-          <div className="oai:grid oai:grid-cols-2 oai:gap-3">
+          <div className="oakai:grid oakai:grid-cols-2 oakai:gap-3">
             <Field>
               <FieldLabel htmlFor="pg-temperature">Temperature</FieldLabel>
               <Input
@@ -288,7 +288,7 @@ function ParametersPopover({ opts, set }: { opts: Options; set: SetOption }) {
             />
             <FieldLabel htmlFor="pg-thinking">Think before answering</FieldLabel>
           </Field>
-          <FieldDescription id="pg-thinking-hint" className="oai:-mt-2">
+          <FieldDescription id="pg-thinking-hint" className="oakai:-mt-2">
             For models with a thinking mode, such as Qwen3. Off answers faster; models without
             one ignore it.
           </FieldDescription>
@@ -305,15 +305,15 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
       icon={<SparklesIcon />}
       title="Try a model"
       description="Replies come through the gateway, the same way an API client gets them."
-      className="oai:flex-1"
+      className="oakai:flex-1"
       actions={
-        <div className="oai:flex oai:max-w-xl oai:flex-wrap oai:justify-center oai:gap-2">
+        <div className="oakai:flex oakai:max-w-xl oakai:flex-wrap oakai:justify-center oakai:gap-2">
           {SUGGESTIONS.map((text) => (
             <Button
               key={text}
               variant="outline"
               size="sm"
-              className="oai:rounded-full"
+              className="oakai:rounded-full"
               onClick={() => onPick(text)}
             >
               {text}
@@ -459,15 +459,15 @@ export function ChatMode({ session }: { session: ChatSession }) {
   return (
     <section
       aria-label="Conversation"
-      className="oai:flex oai:min-h-96 oai:flex-1 oai:flex-col oai:overflow-hidden oai:rounded-lg oai:border oai:bg-card"
+      className="oakai:flex oakai:min-h-96 oakai:flex-1 oakai:flex-col oakai:overflow-hidden oakai:rounded-lg oakai:border oakai:bg-card"
     >
       {turns.length === 0 ? (
         <Welcome onPick={send} />
       ) : (
         <MessageScrollerProvider autoScroll>
-          <MessageScroller className="oai:flex-1">
+          <MessageScroller className="oakai:flex-1">
             <MessageScrollerViewport>
-              <MessageScrollerContent className="oai:mx-auto oai:w-full oai:max-w-3xl oai:gap-6 oai:px-4 oai:py-6">
+              <MessageScrollerContent className="oakai:mx-auto oakai:w-full oakai:max-w-3xl oakai:gap-6 oakai:px-4 oakai:py-6">
                 {turns.map((turn, i) => (
                   <MessageScrollerItem
                     key={turn.id}
@@ -489,13 +489,13 @@ export function ChatMode({ session }: { session: ChatSession }) {
       )}
 
       <form
-        className="oai:mx-auto oai:flex oai:w-full oai:max-w-3xl oai:flex-col oai:gap-2 oai:px-4 oai:pb-4"
+        className="oakai:mx-auto oakai:flex oakai:w-full oakai:max-w-3xl oakai:flex-col oakai:gap-2 oakai:px-4 oakai:pb-4"
         onSubmit={(event) => {
           event.preventDefault();
           send(draft.trim());
         }}
       >
-        <InputGroup className="oai:bg-background">
+        <InputGroup className="oakai:bg-background">
           <InputGroupTextarea
             aria-label="Message"
             value={draft}
@@ -509,7 +509,7 @@ export function ChatMode({ session }: { session: ChatSession }) {
               }
             }}
             placeholder="Send a message"
-            className="oai:max-h-48 oai:min-h-14"
+            className="oakai:max-h-48 oakai:min-h-14"
             // The composer is what this tab is for, and it opens on a user's own action.
             // eslint-disable-next-line jsx-a11y/no-autofocus
             autoFocus
@@ -521,18 +521,18 @@ export function ChatMode({ session }: { session: ChatSession }) {
               <InputGroupButton
                 variant="default"
                 size="icon-sm"
-                className="oai:ml-auto oai:rounded-full"
+                className="oakai:ml-auto oakai:rounded-full"
                 aria-label="Stop"
                 onClick={session.stop}
               >
-                <SquareIcon aria-hidden className="oai:fill-current" />
+                <SquareIcon aria-hidden className="oakai:fill-current" />
               </InputGroupButton>
             ) : (
               <InputGroupButton
                 type="submit"
                 variant="default"
                 size="icon-sm"
-                className="oai:ml-auto oai:rounded-full"
+                className="oakai:ml-auto oakai:rounded-full"
                 aria-label="Send"
                 disabled={!draft.trim() || !model}
               >
@@ -541,7 +541,7 @@ export function ChatMode({ session }: { session: ChatSession }) {
             )}
           </InputGroupAddon>
         </InputGroup>
-        <p className="oai:text-center oai:text-xs oai:text-muted-foreground">
+        <p className="oakai:text-center oakai:text-xs oakai:text-muted-foreground">
           <Kbd>Enter</Kbd> to send, <Kbd>Shift</Kbd> + <Kbd>Enter</Kbd> for a new line
         </p>
       </form>

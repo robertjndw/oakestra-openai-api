@@ -84,7 +84,7 @@ export function UsagePage() {
           : 'Your requests and tokens, per key, model or type.'
       }
       actions={
-          <div className="oai:flex oai:flex-wrap oai:items-center oai:gap-2">
+          <div className="oakai:flex oakai:flex-wrap oakai:items-center oakai:gap-2">
             <ToggleGroup
               type="single"
               variant="outline"
@@ -94,13 +94,13 @@ export function UsagePage() {
               onValueChange={(value) => value && setRange(value)}
             >
               {RANGES.map((value) => (
-                <ToggleGroupItem key={value} value={value} aria-label={`Last ${value}`} className="oai:px-3">
+                <ToggleGroupItem key={value} value={value} aria-label={`Last ${value}`} className="oakai:px-3">
                   {value}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
             <Select value={groupBy} onValueChange={setGroupBy}>
-              <SelectTrigger aria-label="Group by" className="oai:w-44">
+              <SelectTrigger aria-label="Group by" className="oakai:w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -115,16 +115,16 @@ export function UsagePage() {
         }
     >
       {apiKeyId ? (
-        <div className="oai:flex oai:flex-wrap oai:items-center oai:gap-2" aria-label="Active filters">
-          <Badge variant="secondary" className="oai:gap-1 oai:pr-1">
+        <div className="oakai:flex oakai:flex-wrap oakai:items-center oakai:gap-2" aria-label="Active filters">
+          <Badge variant="secondary" className="oakai:gap-1 oakai:pr-1">
             API key: {keyName}
             <button
               type="button"
               aria-label="Show every API key"
-              className={cn('oai:rounded-full oai:p-0.5 oai:transition-colors oai:hover:bg-muted', focusRingClassName)}
+              className={cn('oakai:rounded-full oakai:p-0.5 oakai:transition-colors oakai:hover:bg-muted', focusRingClassName)}
               onClick={() => setApiKeyId('')}
             >
-              <XIcon aria-hidden className="oai:size-3" />
+              <XIcon aria-hidden className="oakai:size-3" />
             </button>
           </Badge>
         </div>
@@ -158,7 +158,7 @@ export function UsagePage() {
             <Stack
               gap="lg"
               aria-busy={usage.isPlaceholderData || undefined}
-              className={cn('oai:transition-opacity', usage.isPlaceholderData && 'oai:opacity-60')}
+              className={cn('oakai:transition-opacity', usage.isPlaceholderData && 'oakai:opacity-60')}
             >
               <UsageBody report={report} metric={metric} onMetric={setMetric} />
             </Stack>
@@ -172,7 +172,7 @@ export function UsagePage() {
 function UsageSkeleton() {
   return (
     <Stack gap="lg" aria-busy>
-      <StatGroup className="oai:lg:grid-cols-5">
+      <StatGroup className="oakai:lg:grid-cols-5">
         {['Requests', 'Tokens', 'Error rate', 'Avg time to first token', 'Output speed'].map((label) => (
           <StatCard key={label} label={label} value={undefined} hint="" loading />
         ))}
@@ -196,7 +196,7 @@ function UsageBody({
   const colors = useSeriesColors(report);
   return (
     <>
-      <StatGroup className="oai:lg:grid-cols-5">
+      <StatGroup className="oakai:lg:grid-cols-5">
         <StatCard label="Requests" value={formatCount(total.requests)} hint={`last ${report.range}`} />
         <StatCard
           label="Tokens"
@@ -230,9 +230,9 @@ function UsageBody({
         height={288}
         // The frame is h-full for grid cells; as a direct child of the page column that would be
         // the height of the whole page.
-        className="oai:h-auto"
+        className="oakai:h-auto"
       >
-        <UsageChart report={report} metric={metric} colors={colors} className="oai:h-full" />
+        <UsageChart report={report} metric={metric} colors={colors} className="oakai:h-full" />
       </ChartCard>
       <GroupList report={report} colors={colors} />
     </>
@@ -296,7 +296,7 @@ function GroupList({ report, colors }: { report: UsageReport; colors: SeriesColo
           name = (
             <button
               type="button"
-              className={cn('oai:rounded-sm oai:underline-offset-4 oai:hover:underline', focusRingClassName)}
+              className={cn('oakai:rounded-sm oakai:underline-offset-4 oakai:hover:underline', focusRingClassName)}
               title="Show only this key"
               onClick={() => focusKey(g.key)}
             >
@@ -304,21 +304,21 @@ function GroupList({ report, colors }: { report: UsageReport; colors: SeriesColo
             </button>
           );
         } else if (groupBy === 'node' && !g.other && g.key !== '') {
-          name = <span className="oai:font-mono">{g.label}</span>;
+          name = <span className="oakai:font-mono">{g.label}</span>;
         }
         return (
-          <Item size="sm" className="oai:flex-wrap">
-            <ItemContent className="oai:min-w-48">
-              <ItemTitle className={cn(g.other && 'oai:text-muted-foreground')}>
+          <Item size="sm" className="oakai:flex-wrap">
+            <ItemContent className="oakai:min-w-48">
+              <ItemTitle className={cn(g.other && 'oakai:text-muted-foreground')}>
                 <Swatch color={color} />
                 {name}
               </ItemTitle>
-              <MetaList size="xs" className="oai:tabular-nums">
+              <MetaList size="xs" className="oakai:tabular-nums">
                 <span>{formatCount(g.requests)} requests</span>
                 <span>
                   {formatCount(g.prompt_tokens)} in / {formatCount(g.completion_tokens)} out
                 </span>
-                <span className={g.errors > 0 ? 'oai:text-destructive' : undefined}>
+                <span className={g.errors > 0 ? 'oakai:text-destructive' : undefined}>
                   {formatCount(g.errors)} errors
                 </span>
                 <span>
@@ -328,14 +328,14 @@ function GroupList({ report, colors }: { report: UsageReport; colors: SeriesColo
               </MetaList>
             </ItemContent>
             <ItemActions>
-              <div className="oai:flex oai:items-center oai:gap-2" title={`${formatPercent(pct)} of tokens`}>
-                <div className="oai:h-1.5 oai:w-24 oai:overflow-hidden oai:rounded-full oai:bg-muted">
+              <div className="oakai:flex oakai:items-center oakai:gap-2" title={`${formatPercent(pct)} of tokens`}>
+                <div className="oakai:h-1.5 oakai:w-24 oakai:overflow-hidden oakai:rounded-full oakai:bg-muted">
                   <div
-                    className="oai:h-full oai:rounded-full"
+                    className="oakai:h-full oakai:rounded-full"
                     style={{ backgroundColor: color, width: `${pct}%` }}
                   />
                 </div>
-                <span className="oai:w-9 oai:text-right oai:text-xs oai:text-muted-foreground oai:tabular-nums">
+                <span className="oakai:w-9 oakai:text-right oakai:text-xs oakai:text-muted-foreground oakai:tabular-nums">
                   {formatPercent(pct, 0)}
                 </span>
               </div>

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/modelcsi"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/modelcsi"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
 )
 
 // PullStatus reads the model downloads the CSI driver on a node knows,
@@ -92,7 +92,7 @@ func (m *Manager) explainFailure(reason string) string {
 // node was downloading. The node engine cannot cancel a mount in progress,
 // so the download goes on; the marker makes the loop keep showing it.
 const scheduleTimeoutNote = " The node may still be downloading the model (" + modelcsi.PullInProgressMarker +
-	"); press Retry once it is done, or raise OOA_SCHEDULE_TIMEOUT for models this large."
+	"); press Retry once it is done, or raise OAKAI_SCHEDULE_TIMEOUT for models this large."
 
 // pollPulls asks the CSI driver of every node with a download in progress
 // how far it got. Two kinds of rows qualify: scheduling rows in the

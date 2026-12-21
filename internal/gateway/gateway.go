@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/scheduler"
+	"github.com/robertjndw/oakestra-oakai/internal/scheduler"
 )
 
 // AutoModel is the model name that lets the scheduler choose.
@@ -110,7 +110,7 @@ type Options struct {
 	MaxAttempts int
 	// MaxBodyBytes caps request bodies; 0 means 16 MiB.
 	MaxBodyBytes int64
-	// DebugHeaders adds X-OOA-Deployment, X-OOA-Node and X-OOA-Model to
+	// DebugHeaders adds X-OAKAI-Deployment, X-OAKAI-Node and X-OAKAI-Model to
 	// responses. Off by default so clients learn nothing about topology.
 	DebugHeaders bool
 	Logger       *slog.Logger

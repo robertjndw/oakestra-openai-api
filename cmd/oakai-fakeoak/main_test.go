@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra/oakestratest"
 )
 
 func noEnv(string) (string, bool) { return "", false }
@@ -364,28 +364,40 @@ func TestParseFlags(t *testing.T) {
 	}
 
 	env := map[string]string{
-		"OOA_FAKEOAK_NODE_IP":           "ooa-fakeoak",
-		"OOA_FAKEOAK_ENGINE_BIND":       "0.0.0.0",
-		"OOA_FAKEOAK_NODES":             "4",
-		"OOA_FAKEOAK_NO_MODELPACK":      "node3, node4",
-		"OOA_FAKEOAK_PUBLIC_URL":        "http://ooa-fakeoak:10000/",
-		"OOA_FAKEOAK_CSI_STATUS_LISTEN": ":9100",
+		"OAKAI_FAKEOAK_NODE_IP":           "oakai-fakeoak",
+		"OAKAI_FAKEOAK_ENGINE_BIND":       "0.0.0.0",
+		"OAKAI_FAKEOAK_NODES":             "4",
+		"OAKAI_FAKEOAK_NO_MODELPACK":      "node3, node4",
+		"OAKAI_FAKEOAK_PUBLIC_URL":        "http://oakai-fakeoak:10000/",
+		"OAKAI_FAKEOAK_CSI_STATUS_LISTEN": ":9100",
 	}
 	lookup := func(k string) (string, bool) { v, ok := env[k]; return v, ok }
 	f, err := parseFlags([]string{"-nodes", "5"}, lookup)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.nodeIP != "ooa-fakeoak" || f.engineBind != "0.0.0.0" || f.nodes != 5 || strings.Join(f.noModelpack, ",") != "node3,node4" ||
+	if f.nodeIP != "oakai-fakeoak" || f.engineBind != "0.0.0.0" || f.nodes != 5 || strings.Join(f.noModelpack, ",") != "node3,node4" ||
 		f.csiListen != ":9100" {
 		t.Fatalf("flags = %+v", f)
 	}
-	if got := abstractorOverrides(f); got != "cluster1=http://ooa-fakeoak:10000/cluster/cluster1" {
+	if got := abstractorOverrides(f); got != "cluster1=http://oakai-fakeoak:10000/cluster/cluster1" {
 		t.Fatalf("overrides = %q", got)
 	}
 
-	env["OOA_FAKEOAK_NODES"] = "many"
-	if _, err := parseFlags(nil, lookup); err == nil || !strings.Contains(err.Error(), "OOA_FAKEOAK_NODES") {
+	if len(f.legacyEnv) != 0 {
+		t.Fatalf("legacyEnv = %q", f.legacyEnv)
+	}
+	env["OOA_FAKEOAK_NODE_IP"] = "old"
+	env["OOA_FAKEOAK_GPUS"] = "0"
+	if f, err = parseFlags(nil, lookup); err != nil {
+		t.Fatal(err)
+	}
+	if f.nodeIP != "oakai-fakeoak" || f.gpus != 0 || strings.Join(f.legacyEnv, ",") != "OOA_FAKEOAK_GPUS,OOA_FAKEOAK_NODE_IP" {
+		t.Fatalf("legacy env: nodeIP %q gpus %d legacyEnv %q", f.nodeIP, f.gpus, f.legacyEnv)
+	}
+
+	env["OAKAI_FAKEOAK_NODES"] = "many"
+	if _, err := parseFlags(nil, lookup); err == nil || !strings.Contains(err.Error(), "OAKAI_FAKEOAK_NODES") {
 		t.Fatalf("bad env value: %v", err)
 	}
 }

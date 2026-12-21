@@ -167,9 +167,9 @@ function SnippetTabs({ publicUrl, snippets }: { publicUrl: string; snippets: rea
         ))}
       </TabsList>
       {snippets.map((s) => (
-        <TabsContent key={s.id} value={s.id} className="oai:pt-2">
+        <TabsContent key={s.id} value={s.id} className="oakai:pt-2">
           <Stack gap="sm">
-            {s.hint ? <p className="oai:text-sm oai:text-muted-foreground">{s.hint}</p> : null}
+            {s.hint ? <p className="oakai:text-sm oakai:text-muted-foreground">{s.hint}</p> : null}
             <CodeBlock code={s.build(publicUrl)} title={`${s.label} snippet`} language={s.language} />
           </Stack>
         </TabsContent>
@@ -255,8 +255,8 @@ function TrafficCard() {
       emptyLabel="No requests in the last 24 hours."
     >
       {usage.data ? (
-        <Suspense fallback={<Skeleton className="oai:h-full oai:w-full" />}>
-          <UsageChart report={usage.data} metric="requests" className="oai:h-full" />
+        <Suspense fallback={<Skeleton className="oakai:h-full oakai:w-full" />}>
+          <UsageChart report={usage.data} metric="requests" className="oakai:h-full" />
         </Suspense>
       ) : null}
     </ChartCard>
@@ -289,7 +289,7 @@ export function OverviewPage() {
 
   return (
     <Page
-      title="OpenAI API"
+      title="OakAI"
       description="An OpenAI-compatible endpoint backed by models running on your Oakestra workers."
       meta={data ? <span>Backend version {data.version}</span> : null}
     >
@@ -307,7 +307,7 @@ export function OverviewPage() {
           <AlertTitle>{step.title}</AlertTitle>
           <AlertDescription>
             <p>{step.text}</p>
-            <Button asChild variant="link" size="sm" className="oai:mt-1 oai:h-auto oai:p-0">
+            <Button asChild variant="link" size="sm" className="oakai:mt-1 oakai:h-auto oakai:p-0">
               <Link to={step.to}>
                 {step.action} <ArrowRightIcon aria-hidden />
               </Link>
@@ -337,7 +337,7 @@ export function OverviewPage() {
           label="Oakestra"
           value={
             data ? (
-              <span className="oai:flex oai:h-9 oai:items-center">
+              <span className="oakai:flex oakai:h-9 oakai:items-center">
                 <StatusBadge tone={data.oakestra.reachable ? 'success' : 'destructive'}>
                   {data.oakestra.reachable ? 'Reachable' : 'Unreachable'}
                 </StatusBadge>
@@ -362,14 +362,14 @@ export function OverviewPage() {
 
       <SectionCard title="Endpoint" description="Point any OpenAI client at this base URL.">
         {data ? (
-          <div className="oai:flex oai:items-center oai:gap-2">
-            <code className="oai:min-w-0 oai:flex-1 oai:truncate oai:rounded-md oai:bg-muted oai:px-3 oai:py-2 oai:font-mono oai:text-sm">
+          <div className="oakai:flex oakai:items-center oakai:gap-2">
+            <code className="oakai:min-w-0 oakai:flex-1 oakai:truncate oakai:rounded-md oakai:bg-muted oakai:px-3 oakai:py-2 oakai:font-mono oakai:text-sm">
               {baseUrl(data.public_url)}
             </code>
             <CopyButton value={baseUrl(data.public_url)} label="Copy endpoint URL" variant="outline" />
           </div>
         ) : (
-          <Skeleton className="oai:h-9 oai:w-full" />
+          <Skeleton className="oakai:h-9 oakai:w-full" />
         )}
       </SectionCard>
 
@@ -381,7 +381,7 @@ export function OverviewPage() {
         {data ? (
           <SnippetTabs publicUrl={data.public_url} snippets={SNIPPETS} />
         ) : (
-          <Skeleton className="oai:h-48 oai:w-full" />
+          <Skeleton className="oakai:h-48 oakai:w-full" />
         )}
       </SectionCard>
 
@@ -395,7 +395,7 @@ export function OverviewPage() {
         {data ? (
           <SnippetTabs publicUrl={data.public_url} snippets={DECISION_SNIPPETS} />
         ) : (
-          <Skeleton className="oai:h-48 oai:w-full" />
+          <Skeleton className="oakai:h-48 oakai:w-full" />
         )}
       </SectionCard>
     </Page>

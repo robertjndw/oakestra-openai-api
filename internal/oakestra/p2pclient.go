@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
 )
 
 // P2PClusterName is the name and id of the one cluster a p2p network
@@ -221,7 +221,7 @@ func (c *P2PClient) CreateService(ctx context.Context, appID string, ms Microser
 	sla := SLA{SLAVersion: SLAVersion, Applications: []Application{{
 		ApplicationName:      name,
 		ApplicationNamespace: namespace,
-		ApplicationDesc:      "LLM engines of the openai-api addon",
+		ApplicationDesc:      "LLM engines of the oakai addon",
 		Microservices:        []Microservice{ms},
 	}}}
 	id := FullServiceName(name, namespace, ms.MicroserviceName, ms.MicroserviceNamespace)

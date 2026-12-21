@@ -361,7 +361,7 @@ export function ModelDialog({
             </>
           }
         />
-        <div className="oai:flex oai:flex-col oai:gap-2">
+        <div className="oakai:flex oakai:flex-col oakai:gap-2">
           <TextField
             name="reference"
             label="ModelPack reference"
@@ -536,9 +536,9 @@ function MemoryField({ memoryMb }: { memoryMb: number }) {
   }
 
   return (
-    <Field data-invalid={memoryState.invalid || undefined} className="oai:gap-1.5">
+    <Field data-invalid={memoryState.invalid || undefined} className="oakai:gap-1.5">
       <FieldLabel htmlFor={`${id}-memory`}>Memory</FieldLabel>
-      <div className="oai:flex oai:gap-2">
+      <div className="oakai:flex oakai:gap-2">
         <Input
           {...memoryField}
           id={`${id}-memory`}
@@ -557,12 +557,12 @@ function MemoryField({ memoryMb }: { memoryMb: number }) {
           value={unitField.value}
           // Radix reports '' when the active item is clicked again; keep the unit.
           onValueChange={(next) => next && changeUnit(next as MemoryUnit)}
-          className="oai:shrink-0"
+          className="oakai:shrink-0"
         >
-          <ToggleGroupItem value="GB" className="oai:px-3">
+          <ToggleGroupItem value="GB" className="oakai:px-3">
             GB
           </ToggleGroupItem>
-          <ToggleGroupItem value="MB" className="oai:px-3">
+          <ToggleGroupItem value="MB" className="oakai:px-3">
             MB
           </ToggleGroupItem>
         </ToggleGroup>
@@ -591,8 +591,8 @@ function InspectionSummary({
 }) {
   if (inspection.isPending) {
     return (
-      <p className="oai:flex oai:items-center oai:gap-2 oai:text-sm oai:text-muted-foreground">
-        <LoaderCircleIcon aria-hidden className="oai:size-4 oai:animate-spin" />
+      <p className="oakai:flex oakai:items-center oakai:gap-2 oakai:text-sm oakai:text-muted-foreground">
+        <LoaderCircleIcon aria-hidden className="oakai:size-4 oakai:animate-spin" />
         Reading the model from its registry...
       </p>
     );
@@ -604,13 +604,13 @@ function InspectionSummary({
     // this server lacks, so the reference is kept as typed.
     if (reason === 'private' || reason === 'unreachable') {
       return (
-        <p role="status" className="oai:text-sm oai:text-warning">
+        <p role="status" className="oakai:text-sm oakai:text-warning">
           Could not verify this reference: {inspection.error.message}. It will be saved as is.
         </p>
       );
     }
     return (
-      <p role="status" className="oai:text-sm oai:text-muted-foreground">
+      <p role="status" className="oakai:text-sm oakai:text-muted-foreground">
         Could not read the model: {inspection.error.message}.
       </p>
     );
@@ -618,7 +618,7 @@ function InspectionSummary({
   const { model, recommended } = inspection.data;
   const facts = [model.family, model.param_size, model.precision].filter(Boolean).join(' · ');
   return (
-    <div role="status" aria-label="Model details" className="oai:flex oai:flex-wrap oai:items-center oai:gap-1.5">
+    <div role="status" aria-label="Model details" className="oakai:flex oakai:flex-wrap oakai:items-center oakai:gap-1.5">
       {facts ? <Badge variant="secondary">{facts}</Badge> : null}
       {model.weights_bytes > 0 ? (
         <Badge variant="outline">{formatGb(model.weights_bytes)} weights</Badge>
@@ -629,7 +629,7 @@ function InspectionSummary({
       {model.reasoning ? <Badge variant="outline">Thinking</Badge> : null}
       {model.tool_calls ? <Badge variant="outline">Tool calls</Badge> : null}
       {recommended.engine_args.length === 0 && (model.reasoning || model.tool_calls) ? (
-        <span className="oai:text-xs oai:text-muted-foreground">
+        <span className="oakai:text-xs oakai:text-muted-foreground">
           No known vLLM parser for this format; add one under Engine if you need it.
         </span>
       ) : null}
@@ -652,10 +652,10 @@ function RecommendationLine({
     current.vgpus === recommended.vgpus &&
     mergeArgs(current.engineArgs, recommended.engine_args).length === current.engineArgs.length;
   return (
-    <div className="oai:flex oai:flex-wrap oai:items-center oai:justify-between oai:gap-2 oai:rounded-md oai:bg-muted oai:px-3 oai:py-2 oai:text-sm">
-      <span className="oai:text-muted-foreground">
-        Recommended: <span className="oai:text-foreground">{formatMb(recommended.memory_mb)}</span>{' '}
-        and <span className="oai:text-foreground">{plural(recommended.vgpus, 'GPU')}</span>, enough
+    <div className="oakai:flex oakai:flex-wrap oakai:items-center oakai:justify-between oakai:gap-2 oakai:rounded-md oakai:bg-muted oakai:px-3 oakai:py-2 oakai:text-sm">
+      <span className="oakai:text-muted-foreground">
+        Recommended: <span className="oakai:text-foreground">{formatMb(recommended.memory_mb)}</span>{' '}
+        and <span className="oakai:text-foreground">{plural(recommended.vgpus, 'GPU')}</span>, enough
         for the weights and a {formatTokens(recommended.context_length)} token context. More memory
         gives a longer one.
       </span>
@@ -686,7 +686,7 @@ function NodeFitSummary({ memoryMb, vgpus }: { memoryMb: number; vgpus: number }
         <AlertTriangleIcon aria-hidden />
         <AlertTitle>No node can run this model</AlertTitle>
         <AlertDescription>
-          <ul className="oai:flex oai:flex-col oai:gap-0.5">
+          <ul className="oakai:flex oakai:flex-col oakai:gap-0.5">
             {fits.map((f) => (
               <li key={`${f.node.cluster}/${f.node.name}`}>
                 {f.node.name} {f.reason}.
@@ -703,8 +703,8 @@ function NodeFitSummary({ memoryMb, vgpus }: { memoryMb: number; vgpus: number }
     names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
   const busy = good.filter((f) => f.busy);
   return (
-    <p className="oai:flex oai:items-start oai:gap-2 oai:text-sm oai:text-muted-foreground">
-      <CheckIcon aria-hidden className="oai:mt-0.5 oai:size-4 oai:shrink-0" />
+    <p className="oakai:flex oakai:items-start oakai:gap-2 oakai:text-sm oakai:text-muted-foreground">
+      <CheckIcon aria-hidden className="oakai:mt-0.5 oakai:size-4 oakai:shrink-0" />
       <span>
         Fits on {shown}.
         {busy.length > 0

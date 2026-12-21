@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
 )
 
 // DefaultTimeout bounds one HTTP request to Oakestra when Options.Timeout is
@@ -29,7 +29,7 @@ const maxResponseBytes = 32 << 20
 
 // Options configures an HTTPClient.
 type Options struct {
-	// API is the system-manager base URL (OOA_OAKESTRA_API).
+	// API is the system-manager base URL (OAKAI_OAKESTRA_API).
 	API string
 	// User, Password and Org are the service-account credentials. Org is the
 	// organization name; empty logs in to the root organization.

@@ -1,6 +1,6 @@
 /*
  * Chat primitives from the shadcn registry (`shadcn add message-scroller message bubble
- * input-group`, new-york style), generated with the `oai` prefix. They live here because
+ * input-group`, new-york style), generated with the `oakai` prefix. They live here because
  * @oakestra/ui does not ship them yet; if it does, import them from there and drop this folder.
  * Local edits: imports point at @oakestra/ui, BubbleContent lost `asChild` (unused, and it would
  * pull in radix-ui directly), the scroll-fade utility is copied into addon.css instead of importing

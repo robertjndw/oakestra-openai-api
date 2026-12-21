@@ -6,82 +6,82 @@
 # 1. In a dashboard-v2 checkout:   docker compose -f compose.dev.yml up -d --build
 # 2. Here:                         NODE_AUTH_TOKEN=$(gh auth token) docker compose up -d --build
 #    (the UI build installs @oakestra/* from GitHub Packages, which needs a read:packages token)
-# 3. Open http://localhost:8080, log in as Admin / Admin, open "OpenAI API". Or run deploy/smoke.sh.
+# 3. Open http://localhost:8080, log in as Admin / Admin, open "OakAI". Or run deploy/smoke.sh.
 #
 # Every service joins the dashboard's network, so service names double as DNS names there; they
 # are prefixed to stay clear of the dashboard's own. The dashboard's nginx reaches the UI as
-# addonui-openai-api (the name the addons engine gives a UI service), and the UI reaches the
-# backend as root_ooa, the name the addons engine gives the "ooa" service on a real Oakestra.
-name: oakestra-openai-api
+# addonui-oakai (the name the addons engine gives a UI service), and the UI reaches the
+# backend as root_oakai, the name the addons engine gives the "oakai" service on a real Oakestra.
+name: oakestra-oakai
 
 services:
-  ooa-fakeoak:
+  oakai-fakeoak:
     build:
       context: .
       target: fakeoak
-    image: ooa-fakeoak:dev
+    image: oakai-fakeoak:dev
     environment:
-      OOA_FAKEOAK_LISTEN: ":10000"
-      OOA_FAKEOAK_CLUSTERS: "1"
-      OOA_FAKEOAK_NODES: "3"
+      OAKAI_FAKEOAK_LISTEN: ":10000"
+      OAKAI_FAKEOAK_CLUSTERS: "1"
+      OAKAI_FAKEOAK_NODES: "3"
       # One node without the modelpack CSI driver, to show that placement refuses it.
-      OOA_FAKEOAK_NO_MODELPACK: node3
+      OAKAI_FAKEOAK_NO_MODELPACK: node3
       # Nodes report this container's name as their IP and engines listen on every interface,
-      # so the backend reaches each engine at ooa-fakeoak:<host port>.
-      OOA_FAKEOAK_NODE_IP: ooa-fakeoak
-      OOA_FAKEOAK_ENGINE_BIND: 0.0.0.0
-      OOA_FAKEOAK_SPAWN_ENGINES: "true"
-      OOA_FAKEOAK_USER: ooa
-      OOA_FAKEOAK_PASSWORD: ooa-demo
-      OOA_FAKEOAK_PUBLIC_URL: http://ooa-fakeoak:10000
+      # so the backend reaches each engine at oakai-fakeoak:<host port>.
+      OAKAI_FAKEOAK_NODE_IP: oakai-fakeoak
+      OAKAI_FAKEOAK_ENGINE_BIND: 0.0.0.0
+      OAKAI_FAKEOAK_SPAWN_ENGINES: "true"
+      OAKAI_FAKEOAK_USER: oakai
+      OAKAI_FAKEOAK_PASSWORD: oakai-demo
+      OAKAI_FAKEOAK_PUBLIC_URL: http://oakai-fakeoak:10000
       # A fake of the model CSI driver's status endpoint. Every node reports this container as
       # its IP, so the one listener answers for all of them, and the backend shows download
       # progress while an instance is in INSTANTIATION.
-      OOA_FAKEOAK_CSI_STATUS_LISTEN: ":9100"
+      OAKAI_FAKEOAK_CSI_STATUS_LISTEN: ":9100"
       # Long enough for the progress to move over a few polls; the default is 3s.
-      OOA_FAKEOAK_STAGE_DELAY: 10s
+      OAKAI_FAKEOAK_STAGE_DELAY: 10s
     ports:
       # Engine ports (18000-18999) and the CSI status port stay unpublished: only the backend
       # talks to them.
       # Loopback only: the fake has an unauthenticated control API under /__fake.
-      - "127.0.0.1:${OOA_FAKEOAK_PORT:-10020}:10000"
+      - "127.0.0.1:${OAKAI_FAKEOAK_PORT:-10020}:10000"
     restart: unless-stopped
 
-  ooa-server:
+  oakai-server:
     build:
       context: .
       target: server
       args:
         VERSION: ${VERSION:-dev}
-    image: ooa-server:dev
+    image: oakai-server:dev
     depends_on:
-      ooa-fakeoak:
+      oakai-fakeoak:
         condition: service_started
     networks:
       default:
-        aliases: [root_ooa]
+        aliases: [root_oakai]
     environment:
-      OOA_OAKESTRA_API: http://ooa-fakeoak:10000
+      OAKAI_OAKESTRA_API: http://oakai-fakeoak:10000
       # The fake's cluster IP has nothing listening on it; its abstractor lives under /cluster/.
-      OOA_CLUSTER_ABSTRACTOR_OVERRIDES: cluster1=http://ooa-fakeoak:10000/cluster/cluster1
-      OOA_OAKESTRA_USER: ooa
-      OOA_OAKESTRA_PASSWORD: ooa-demo
+      OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES: cluster1=http://oakai-fakeoak:10000/cluster/cluster1
+      OAKAI_OAKESTRA_USER: oakai
+      OAKAI_OAKESTRA_PASSWORD: oakai-demo
       # Dashboard tokens come from the mock system manager, which answers /user/<name> like the
       # real one, so the admin API checks them the same way it would in production.
-      OOA_AUTH_URL: http://mock-system-manager:10000/api
-      OOA_ADMIN_AUTH: introspect
-      OOA_PUBLIC_URL: http://localhost:${OOA_PORT:-8095}
+      OAKAI_AUTH_URL: http://mock-system-manager:10000/api
+      OAKAI_ADMIN_AUTH: introspect
+      OAKAI_PUBLIC_URL: http://localhost:${OAKAI_PORT:-8095}
       # Faster than the default so the demo reacts quickly.
-      OOA_POLL_INTERVAL: 2s
-      # The fake's CSI status endpoint (see ooa-fakeoak above).
-      OOA_MODEL_CSI_STATUS_PORT: "9100"
+      OAKAI_POLL_INTERVAL: 2s
+      # The fake's CSI status endpoint (see oakai-fakeoak above).
+      OAKAI_MODEL_CSI_STATUS_PORT: "9100"
     volumes:
-      - ooa_data:/data
+      - oakai_data:/data
     ports:
-      - "${OOA_PORT:-8095}:8080"
+      - "${OAKAI_PORT:-8095}:8080"
       # The admin API is published on loopback only, for deploy/smoke.sh. The UI reaches it over
-      # the network as root_ooa:8081.
-      - "127.0.0.1:${OOA_ADMIN_PORT:-8096}:8081"
+      # the network as root_oakai:8081.
+      - "127.0.0.1:${OAKAI_ADMIN_PORT:-8096}:8081"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 5s
@@ -89,34 +89,34 @@ services:
       retries: 10
     restart: unless-stopped
 
-  addonui-openai-api:
+  addonui-oakai:
     build:
       context: ./frontend/addon
       secrets:
         - NODE_AUTH_TOKEN
       args:
-        ADDON_NAME: openai-api
-    image: ooa-addon-ui:dev
+        ADDON_NAME: oakai
+    image: oakai-addon-ui:dev
     environment:
-      API_UPSTREAM: http://root_ooa:8081
+      API_UPSTREAM: http://root_oakai:8081
     restart: unless-stopped
 
-  # One-shot: marks openai-api as an installed, active UI addon at the mock addons manager, then
+  # One-shot: marks oakai as an installed, active UI addon at the mock addons manager, then
   # exits. Safe to run again.
-  ooa-register:
+  oakai-register:
     image: curlimages/curl:8.17.0
     depends_on:
       # The UI must be resolvable before the shell sees the addon and loads it.
-      addonui-openai-api:
+      addonui-oakai:
         condition: service_started
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         for i in $$(seq 1 60); do
-          if curl -fsS -X PUT http://mock-addons-manager:11101/__test/addons/openai-api \
+          if curl -fsS -X PUT http://mock-addons-manager:11101/__test/addons/oakai \
                -H 'Content-Type: application/json' \
                -d '{"enabled":true,"version":"0.1.0","sdk":"^0.1.0"}'; then
-            echo; echo "openai-api registered"; exit 0
+            echo; echo "oakai registered"; exit 0
           fi
           echo "mock addons manager not ready, retrying ($$i)"; sleep 2
         done
@@ -124,7 +124,7 @@ services:
     restart: "no"
 
 volumes:
-  ooa_data:
+  oakai_data:
 
 secrets:
   NODE_AUTH_TOKEN:

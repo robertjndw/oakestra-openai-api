@@ -12,10 +12,10 @@ import (
 // name for different things. Values are JSON; the comment names the Go type.
 const (
 	// SettingScheduler ({strategy, config}) selects the routing strategy.
-	// Seeded from OOA_SCHEDULER when unset.
+	// Seeded from OAKAI_SCHEDULER when unset.
 	SettingScheduler = "scheduler"
 	// SettingOakestraAppID (string) caches the Oakestra application id of
-	// OOA_APP_NAME so restarts do not need to look it up by name.
+	// OAKAI_APP_NAME so restarts do not need to look it up by name.
 	SettingOakestraAppID = "oakestra_app_id"
 	// SettingAccessPolicy (string: "admins", "granted" or "everyone") decides
 	// which dashboard users may use the playground and their own API keys.

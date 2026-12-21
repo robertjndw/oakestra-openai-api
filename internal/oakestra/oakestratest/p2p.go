@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
 )
 
 // P2PNodeSpec describes one member of a fake p2p network.
@@ -281,7 +281,7 @@ func (n *P2PNode) viewLocked(id string, s *p2pFakeService) map[string]any {
 		"microserviceID": id, "microservice_name": s.ms.MicroserviceName, "microservice_namespace": s.ms.MicroserviceNamespace,
 		"applicationID": s.app + "." + s.appNS, "application_name": s.app, "application_namespace": s.appNS,
 		"status": s.status, "status_detail": s.detail, "RR_ip": "10.30.0.1", "instance_list": []any{},
-		"created_by": "addon:openai-api", "sla": s.ms,
+		"created_by": "addon:oakai", "sla": s.ms,
 	}
 	if s.node == "" {
 		return view

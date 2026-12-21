@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/modelpack"
+	"github.com/robertjndw/oakestra-oakai/internal/modelpack"
 )
 
 func TestRecommend(t *testing.T) {

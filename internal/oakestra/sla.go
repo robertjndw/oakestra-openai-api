@@ -15,7 +15,7 @@ const HostpathCSIDriver = "csi.oakestra.io/hostpath"
 // ModelpackCSIDriver is the upstream ModelPack CSI driver
 // (github.com/modelpack/model-csi-driver), and ModelpackReferenceKey the
 // volume attribute that names the OCI model to mount. They are the defaults
-// of OOA_MODEL_CSI_DRIVER and OOA_MODEL_CSI_REF_KEY. The driver treats a
+// of OAKAI_MODEL_CSI_DRIVER and OAKAI_MODEL_CSI_REF_KEY. The driver treats a
 // volume id starting with "pvc-" as a dynamically provisioned volume, so
 // static model volumes must never use that prefix.
 const (

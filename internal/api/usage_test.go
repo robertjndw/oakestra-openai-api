@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/gateway"
+	"github.com/robertjndw/oakestra-oakai/internal/gateway"
 )
 
 func TestUsage(t *testing.T) {

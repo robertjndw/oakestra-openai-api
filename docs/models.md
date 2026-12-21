@@ -7,7 +7,7 @@ command, and how the model dialog sizes a model.
 
 "Add model" first shows the catalog: the chat and decision models of
 [oakestra-modelpack-models](https://github.com/robertjndw/oakestra-modelpack-models) (set by
-`OOA_CATALOG_REPO`), each with its use cases, download size, the memory and GPU a node needs, its
+`OAKAI_CATALOG_REPO`), each with its use cases, download size, the memory and GPU a node needs, its
 context length and license. A decision model is added with Serves set to Decisions. The list is read from GitHub and the model registry and cached for an
 hour; a model whose build has not been published yet is left out. "Add" opens the dialog filled in
 for that model, and "Add your own" opens it empty.
@@ -16,7 +16,7 @@ for that model, and "Add your own" opens it empty.
 |---|---|
 | Name | The value clients pass as `model`. Unique; `auto` is reserved. Also the name the engine serves. |
 | ModelPack reference | OCI reference of the model, passed to the CSI driver. Saving checks the registry: a reference that does not exist or is not a ModelPack model is refused. A private repository or an unreachable registry only logs a warning, since the node may hold credentials the addon lacks. |
-| Engine image | Container image of the engine. Empty means `OOA_DEFAULT_ENGINE_IMAGE` (vLLM). A short Docker Hub name such as `vllm/vllm-openai` is sent to Oakestra as `docker.io/vllm/vllm-openai`, because the node engine's containerd does not add the registry itself. |
+| Engine image | Container image of the engine. Empty means `OAKAI_DEFAULT_ENGINE_IMAGE` (vLLM). A short Docker Hub name such as `vllm/vllm-openai` is sent to Oakestra as `docker.io/vllm/vllm-openai`, because the node engine's containerd does not add the registry itself. |
 | Extra engine arguments | One per line, appended to the engine command. |
 | Command override | Optional argv, one element per line, for engines other than vLLM. |
 | Memory, GPUs | Resources requested in the SLA. Memory is entered in GB or MB. A new model asks for 1 GPU, which the default vLLM image needs. |
@@ -36,7 +36,7 @@ Without a command override the engine runs
 arguments. The container port defaults to 8000.
 
 With an override, these placeholders are replaced in every element: `{model_path}` (the mount
-path, `OOA_MODEL_MOUNT_PATH`), `{name}`, `{port}` and `{api_key}`. The override exists because the
+path, `OAKAI_MODEL_MOUNT_PATH`), `{name}`, `{port}` and `{api_key}`. The override exists because the
 SLA `cmd` replaces the image's entrypoint and command entirely, so an image alone is not enough for
 an engine whose server is not started by default. Your command must serve the OpenAI API on
 `{port}`, answer `/health` and `/v1/models`, and require `{api_key}` as bearer token.
@@ -142,7 +142,7 @@ tokens.
 
 ```sh
 curl http://localhost:8095/v1/systemone \
-  -H "Authorization: Bearer sk-ooa-..." \
+  -H "Authorization: Bearer sk-oakai-..." \
   -H "Content-Type: application/json" \
   -d '{
     "model": "judge",

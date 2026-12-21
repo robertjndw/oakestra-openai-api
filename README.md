@@ -1,4 +1,4 @@
-# oakestra-openai-api
+# OakAI
 
 Run your own LLMs on your [Oakestra](https://oakestra.io) nodes and serve them behind one
 OpenAI-compatible endpoint.
@@ -7,7 +7,7 @@ Pick a model, drag it onto a node in the dashboard, and the addon deploys the en
 default) through Oakestra, waits until it answers and routes traffic to it. Any OpenAI client works
 against it with an API key.
 
-![Deployments page: models on worker nodes, routed from the OpenAI API gateway](docs/images/placement.png)
+![Deployments page: models on worker nodes, routed from the OakAI gateway](docs/images/placement.png)
 
 ## Features
 
@@ -32,7 +32,7 @@ with `read:packages` (`gh auth token` works).
 NODE_AUTH_TOKEN=$(gh auth token) docker compose up -d --build
 ```
 
-Open <http://localhost:8080>, log in as `Admin` / `Admin` and go to **OpenAI API**:
+Open <http://localhost:8080>, log in as `Admin` / `Admin` and go to **OakAI**:
 
 1. **Models**: add a model, for example `demo-small` with any reference and 4096 MB of memory.
 2. **Deployments**: drag it onto a node and press **Apply**.
@@ -40,7 +40,7 @@ Open <http://localhost:8080>, log in as `Admin` / `Admin` and go to **OpenAI API
 
 ```sh
 curl http://localhost:8095/v1/chat/completions \
-  -H "Authorization: Bearer sk-ooa-..." -H "Content-Type: application/json" \
+  -H "Authorization: Bearer sk-oakai-..." -H "Content-Type: application/json" \
   -d '{"model":"demo-small","messages":[{"role":"user","content":"Hello"}]}'
 ```
 

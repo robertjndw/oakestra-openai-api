@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/auth"
-	"github.com/robertjndw/oakestra-openai-api/internal/catalog"
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
-	"github.com/robertjndw/oakestra-openai-api/internal/deploy"
-	"github.com/robertjndw/oakestra-openai-api/internal/gateway"
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/modelpack"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
-	"github.com/robertjndw/oakestra-openai-api/internal/scheduler"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/auth"
+	"github.com/robertjndw/oakestra-oakai/internal/catalog"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/deploy"
+	"github.com/robertjndw/oakestra-oakai/internal/gateway"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/modelpack"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra/oakestratest"
+	"github.com/robertjndw/oakestra-oakai/internal/scheduler"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 type recordingGateway struct {
@@ -75,7 +75,7 @@ func (firstStrategy) Rank(_ context.Context, _ scheduler.Request, c []scheduler.
 func newEnv(t *testing.T, user *auth.User) *env {
 	t.Helper()
 	cfg, err := config.LoadFrom(map[string]string{
-		"OOA_OAKESTRA_USER": "svc", "OOA_OAKESTRA_PASSWORD": "pw", "OOA_ADMIN_AUTH": "none",
+		"OAKAI_OAKESTRA_USER": "svc", "OAKAI_OAKESTRA_PASSWORD": "pw", "OAKAI_ADMIN_AUTH": "none",
 	})
 	if err != nil {
 		t.Fatal(err)

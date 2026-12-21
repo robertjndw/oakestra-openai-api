@@ -4,7 +4,7 @@
 # out of the image:
 #
 #   NODE_AUTH_TOKEN=$(gh auth token) docker buildx build --secret id=NODE_AUTH_TOKEN \
-#     --build-arg ADDON_NAME=openai-api -t openai-api-addon-ui .
+#     --build-arg ADDON_NAME=oakai -t oakai-addon-ui .
 
 # The output is static files, so build once on the host's platform rather than under emulation.
 FROM --platform=$BUILDPLATFORM node:24-slim AS build
@@ -20,7 +20,7 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 
 # The name is baked into the Module Federation container, so it is a build argument.
-ARG ADDON_NAME=openai-api
+ARG ADDON_NAME=oakai
 ENV ADDON_NAME=${ADDON_NAME}
 COPY . .
 RUN pnpm build
@@ -29,7 +29,7 @@ RUN pnpm build
 # network.
 FROM nginx:1.30-alpine
 # Only these two are substituted into the template, so nginx's own $uri, $1 etc. survive.
-ENV API_UPSTREAM=http://root_ooa:8081 \
+ENV API_UPSTREAM=http://root_oakai:8081 \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     NGINX_ENVSUBST_FILTER="API_UPSTREAM|NGINX_LOCAL_RESOLVERS"
 COPY docker/default.conf.template /etc/nginx/templates/default.conf.template

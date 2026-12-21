@@ -155,7 +155,7 @@ function KeysContent() {
                 <ItemContent>
                   <ItemTitle>
                     {key.name}
-                    <code className="oai:font-mono oai:text-xs oai:font-normal oai:text-muted-foreground">
+                    <code className="oakai:font-mono oakai:text-xs oakai:font-normal oakai:text-muted-foreground">
                       {key.prefix}...
                     </code>
                   </ItemTitle>

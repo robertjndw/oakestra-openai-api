@@ -29,20 +29,20 @@ import { capabilitiesOf } from './playground/decision';
 
 function Resources({ model }: { model: Model }) {
   return (
-    <span className="oai:inline-flex oai:items-center oai:gap-3 oai:whitespace-nowrap oai:text-sm oai:tabular-nums">
-      <span className="oai:inline-flex oai:items-center oai:gap-1" title="Memory">
-        <MemoryStickIcon aria-hidden className="oai:size-4 oai:text-muted-foreground" />
+    <span className="oakai:inline-flex oakai:items-center oakai:gap-3 oakai:whitespace-nowrap oakai:text-sm oakai:tabular-nums">
+      <span className="oakai:inline-flex oakai:items-center oakai:gap-1" title="Memory">
+        <MemoryStickIcon aria-hidden className="oakai:size-4 oakai:text-muted-foreground" />
         {formatMb(model.memory_mb)}
       </span>
       <span
         className={
           model.vgpus > 0
-            ? 'oai:inline-flex oai:items-center oai:gap-1'
-            : 'oai:inline-flex oai:items-center oai:gap-1 oai:text-muted-foreground'
+            ? 'oakai:inline-flex oakai:items-center oakai:gap-1'
+            : 'oakai:inline-flex oakai:items-center oakai:gap-1 oakai:text-muted-foreground'
         }
         title="GPUs"
       >
-        <GpuIcon aria-hidden className="oai:size-4 oai:text-muted-foreground" />
+        <GpuIcon aria-hidden className="oakai:size-4 oakai:text-muted-foreground" />
         {model.vgpus > 0 ? `${model.vgpus} GPU` : 'No GPU'}
       </span>
     </span>
@@ -121,8 +121,8 @@ export function ModelsPage() {
             renderItem={(model) => {
               const count = deploymentCount(model);
               return (
-                <Item data-testid={`model-${model.name}`} className="oai:flex-wrap">
-                  <ItemContent className="oai:min-w-48">
+                <Item data-testid={`model-${model.name}`} className="oakai:flex-wrap">
+                  <ItemContent className="oakai:min-w-48">
                     <ItemTitle>
                       {model.name}
                       {model.auto ? (
@@ -139,25 +139,25 @@ export function ModelsPage() {
                         </Badge>
                       ))}
                     </ItemTitle>
-                    <ItemDescription className="oai:flex oai:min-w-0 oai:items-center oai:gap-1">
-                      <code className="oai:min-w-0 oai:truncate oai:font-mono" title={model.reference}>
+                    <ItemDescription className="oakai:flex oakai:min-w-0 oakai:items-center oakai:gap-1">
+                      <code className="oakai:min-w-0 oakai:truncate oakai:font-mono" title={model.reference}>
                         {model.reference}
                       </code>
                       <CopyButton
                         value={model.reference}
                         label={`Copy the reference of ${model.name}`}
                         size="icon-xs"
-                        className="oai:relative oai:z-10 oai:shrink-0"
+                        className="oakai:relative oakai:z-10 oakai:shrink-0"
                       />
                     </ItemDescription>
                   </ItemContent>
-                  <ItemActions className="oai:gap-4">
+                  <ItemActions className="oakai:gap-4">
                     <Resources model={model} />
                     <span
                       className={
                         count
-                          ? 'oai:w-28 oai:text-right oai:text-sm oai:tabular-nums'
-                          : 'oai:w-28 oai:text-right oai:text-sm oai:tabular-nums oai:text-muted-foreground'
+                          ? 'oakai:w-28 oakai:text-right oakai:text-sm oakai:tabular-nums'
+                          : 'oakai:w-28 oakai:text-right oakai:text-sm oakai:tabular-nums oakai:text-muted-foreground'
                       }
                     >
                       {count === undefined ? '-' : plural(count, 'deployment')}

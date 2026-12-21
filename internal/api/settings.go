@@ -7,9 +7,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/scheduler"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/scheduler"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // SchedulerSetting is the value of store.SettingScheduler.
@@ -21,7 +21,7 @@ type SchedulerSetting struct {
 }
 
 // LoadScheduler builds the strategy to start with: the persisted setting,
-// else the configured fallback (OOA_SCHEDULER), else least-inflight. A bad
+// else the configured fallback (OAKAI_SCHEDULER), else least-inflight. A bad
 // setting is logged instead of returned, because routing with the default
 // beats refusing to serve /v1 at all.
 func LoadScheduler(ctx context.Context, db *store.DB, fallback string, deps scheduler.Deps, log *slog.Logger) (scheduler.Strategy, SchedulerSetting) {

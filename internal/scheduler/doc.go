@@ -9,7 +9,7 @@
 // imports for side effects), implement [Strategy] and register it from an
 // init function. Nothing in the gateway, the settings schema or the admin
 // API changes; the strategy is then selectable by name through the
-// "scheduler" setting or OOA_SCHEDULER.
+// "scheduler" setting or OAKAI_SCHEDULER.
 //
 // A complexity classifier, for example, asks a small deployed decision model
 // how hard the prompt is and keeps only the candidates labelled for that
