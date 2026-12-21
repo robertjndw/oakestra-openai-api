@@ -268,7 +268,7 @@ function ApplyBar({
   );
 }
 
-export function PlacementPage() {
+export function DeploymentsPage() {
   const nodesQuery = useNodes();
   const modelsQuery = useModels();
   const deploymentsQuery = useDeployments();
@@ -380,7 +380,7 @@ export function PlacementPage() {
     // and tips would flicker on every pass of the pointer.
     <TooltipProvider delayDuration={300}>
       <Page
-        title="Placement"
+        title="Deployments"
         description="Which model runs on which worker node. Changes are planned on the canvas and take effect when you apply them."
         width="full"
         fill
@@ -416,7 +416,7 @@ export function PlacementPage() {
           <div className="oai:h-full oai:min-h-96 oai:overflow-hidden oai:rounded-lg oai:border oai:bg-muted/30">
             <BoardContext value={board}>
               <Canvas
-                label="Placement canvas"
+                label="Deployment canvas"
                 contentWidth={layout.width}
                 contentHeight={layout.height}
                 insetLeft={PALETTE_INSET}

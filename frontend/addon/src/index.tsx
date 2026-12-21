@@ -8,7 +8,7 @@ import { ADDON_ID } from 'virtual:oakestra-addon';
 import { KeysPage } from './pages/KeysPage';
 import { ModelsPage } from './pages/ModelsPage';
 import { OverviewPage } from './pages/OverviewPage';
-import { PlacementPage } from './pages/PlacementPage';
+import { DeploymentsPage } from './pages/DeploymentsPage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 import { AccessPage } from './pages/settings/AccessPage';
 import { LimitsPage } from './pages/settings/LimitsPage';
@@ -23,7 +23,7 @@ export default defineAddon({
   routes: [
     { index: true, Component: OverviewPage },
     { path: 'models', crumb: 'Models', Component: ModelsPage },
-    { path: 'placement', crumb: 'Placement', Component: PlacementPage },
+    { path: 'deployments', crumb: 'Deployments', Component: DeploymentsPage },
     { path: 'usage', crumb: 'Usage', Component: UsagePage },
     // Playground and API keys are open to every user because the grant list is dynamic and a
     // nav item cannot be hidden per user; the pages show an empty state to users without access
@@ -57,7 +57,7 @@ export default defineAddon({
         children: [
           { id: 'overview', label: 'Overview', path: '' },
           { id: 'models', label: 'Models', path: 'models' },
-          { id: 'placement', label: 'Placement', path: 'placement' },
+          { id: 'deployments', label: 'Deployments', path: 'deployments' },
           { id: 'usage', label: 'Usage', path: 'usage' },
           { id: 'playground', label: 'Playground', path: 'playground' },
           { id: 'keys', label: 'API keys', path: 'keys' },

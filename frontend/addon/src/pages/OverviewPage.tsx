@@ -199,8 +199,8 @@ function nextStep(data: Overview, canUse: boolean, path: (...s: string[]) => str
     return {
       title: 'Place a model on a worker',
       text: 'No deployment is ready yet, so requests have nothing to run on.',
-      to: path('placement'),
-      action: 'Go to Placement',
+      to: path('deployments'),
+      action: 'Go to Deployments',
     };
   }
   if (data.keys === 0 && canUse) {
@@ -328,7 +328,7 @@ export function OverviewPage() {
           loading={loading}
           asChild
         >
-          {statLink(path('placement'))}
+          {statLink(path('deployments'))}
         </StatCard>
         <StatCard label="API keys" value={data?.keys} loading={loading} asChild={canUse}>
           {statLink(canUse ? path('keys') : undefined)}

@@ -5,11 +5,11 @@ snippets to try it, and says what to do next until something is set up.
 
 ![Overview page of the addon](images/overview.png)
 
-On **Placement**, drag a model onto a node (or use + on the node) and press **Apply**. A node that
+On **Deployments**, drag a model onto a node (or use + on the node) and press **Apply**. A node that
 cannot take the model says why. Lines from the gateway at the top show which nodes serve traffic:
 solid once a deployment is ready, dashed while it starts.
 
-Only admins create and edit models, change the placement and open Settings. Playground and API keys
+Only admins create and edit models, change the deployments and open Settings. Playground and API keys
 are open to the users the access policy allows (see [access.md](access.md)).
 
 ## Playground

@@ -7,7 +7,7 @@ Pick a model, drag it onto a node in the dashboard, and the addon deploys the en
 default) through Oakestra, waits until it answers and routes traffic to it. Any OpenAI client works
 against it with an API key.
 
-![Placement page: models on worker nodes, routed from the OpenAI API gateway](docs/images/placement.png)
+![Deployments page: models on worker nodes, routed from the OpenAI API gateway](docs/images/placement.png)
 
 ## Features
 
@@ -35,7 +35,7 @@ NODE_AUTH_TOKEN=$(gh auth token) docker compose up -d --build
 Open <http://localhost:8080>, log in as `Admin` / `Admin` and go to **OpenAI API**:
 
 1. **Models**: add a model, for example `demo-small` with any reference and 4096 MB of memory.
-2. **Placement**: drag it onto a node and press **Apply**.
+2. **Deployments**: drag it onto a node and press **Apply**.
 3. **API keys**: create a key and copy it.
 
 ```sh
@@ -54,7 +54,7 @@ Stop it with `docker compose down -v` here and in `../dashboard-v2`.
 | [Using the API](docs/api.md) | Routes, routing, errors and usage records |
 | [Models](docs/models.md) | The model dialog, engine commands, sizing and decision models |
 | [Deployments](docs/deployments.md) | Deployment states, download progress, Retry and Remove |
-| [Dashboard pages](docs/dashboard.md) | Overview, Placement, Playground and Usage |
+| [Dashboard pages](docs/dashboard.md) | Overview, Deployments, Playground and Usage |
 | [Access and quotas](docs/access.md) | Who may use the API, and token limits |
 | [Configuration](docs/configuration.md) | Every environment variable |
 | [Running on a real Oakestra](docs/production.md) | Installing the addon, preparing worker nodes, known limitations |

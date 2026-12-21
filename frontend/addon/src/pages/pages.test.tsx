@@ -56,7 +56,7 @@ import type {
 import { KeysPage } from './KeysPage';
 import { ModelsPage } from './ModelsPage';
 import { OverviewPage } from './OverviewPage';
-import { PlacementPage } from './PlacementPage';
+import { DeploymentsPage } from './DeploymentsPage';
 import { PlaygroundPage } from './PlaygroundPage';
 import { AccessPage } from './settings/AccessPage';
 import { LimitsPage } from './settings/LimitsPage';
@@ -600,7 +600,7 @@ describe('ModelsPage', () => {
     await user.click(await screen.findByRole('button', { name: `Actions for ${model.name}` }));
     await user.click(await screen.findByRole('menuitem', { name: /delete/i }));
     expect(await screen.findByText(/still being removed from its nodes/)).toBeTruthy();
-    expect(screen.queryByText(/Remove them on the Placement page/)).toBeNull();
+    expect(screen.queryByText(/Remove them on the Deployments page/)).toBeNull();
   });
 
   it('offers the add action in the empty state', async () => {
@@ -737,7 +737,7 @@ describe('model catalog', () => {
   });
 });
 
-describe('PlacementPage', () => {
+describe('DeploymentsPage', () => {
   const routes = (deployments: unknown[]) => ({
     'GET /v1/me': () => adminMe,
     'GET /v1/nodes': () => ({
@@ -750,7 +750,7 @@ describe('PlacementPage', () => {
 
   it('shows the nodes with their deployments and which nodes cannot take a model', async () => {
     const backend = fakeBackend(routes([deployment]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     expect(await screen.findByText('cluster far-away did not answer')).toBeTruthy();
 
     const first = within(await screen.findByTestId('node-worker-1'));
@@ -767,7 +767,7 @@ describe('PlacementPage', () => {
 
   it('shows the API as the entry point with a route to every node serving a model', async () => {
     const backend = fakeBackend(routes([]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const gateway = within(await screen.findByTestId('gateway'));
     expect(gateway.getByText('No routes')).toBeTruthy();
     expect(screen.queryByTestId('routes')).toBeNull();
@@ -783,7 +783,7 @@ describe('PlacementPage', () => {
 
   it('places a model from the node menu without dragging', async () => {
     const backend = fakeBackend(routes([]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const user = userEvent.setup();
     const good = within(await screen.findByTestId('node-worker-1'));
     await user.click(await good.findByRole('button', { name: 'Add a model to worker-1' }));
@@ -798,7 +798,7 @@ describe('PlacementPage', () => {
       ...routes([]),
       'POST /v1/deployments': () => created(deployment),
     });
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const posts = () => backend.calls.filter((c) => c.method === 'POST').map((c) => c.body);
 
     const card = await screen.findByTestId(`model-${model.name}`);
@@ -831,7 +831,7 @@ describe('PlacementPage', () => {
       ...routes([deployment]),
       'DELETE /v1/deployments/d1': () => new Response(null, { status: 202 }),
     });
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const deletes = () => backend.calls.filter((c) => c.method === 'DELETE');
 
     const user = userEvent.setup();
@@ -858,7 +858,7 @@ describe('PlacementPage', () => {
 
   it('shows the phase in one word with its elapsed time, and the full phase on hover', async () => {
     const backend = fakeBackend(routes([downloading]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const first = within(await screen.findByTestId('node-worker-1'));
     const badge = await first.findByRole('button', { name: /^Downloading · 12 min$/ });
     expect(first.queryByText('scheduling')).toBeNull();
@@ -871,7 +871,7 @@ describe('PlacementPage', () => {
 
   it('shows the download percentage in the badge and the bytes and layers on hover', async () => {
     const backend = fakeBackend(routes([{ ...downloading, pull: pull() }]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const first = within(await screen.findByTestId('node-worker-1'));
     const badge = await first.findByRole('button', { name: /^Downloading · 42%$/ });
     await userEvent.setup().hover(badge);
@@ -883,7 +883,7 @@ describe('PlacementPage', () => {
   it('shows only layer counts while the total size is unknown', async () => {
     const unknown = pull({ downloaded_bytes: 0, total_bytes: 0 });
     const backend = fakeBackend(routes([{ ...downloading, pull: unknown }]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const first = within(await screen.findByTestId('node-worker-1'));
     const badge = await first.findByRole('button', { name: /^Downloading · 12 min$/ });
     await userEvent.setup().hover(badge);
@@ -893,7 +893,7 @@ describe('PlacementPage', () => {
   it('keeps the plain failed badge when the node is still downloading in the background', async () => {
     const failed: Deployment = { ...deployment, pull: pull() };
     const backend = fakeBackend(routes([failed]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const first = within(await screen.findByTestId('node-worker-1'));
     const badge = await first.findByRole('button', { name: /^Failed · 42%$/ });
     expect(first.getByRole('button', { name: `Retry ${model.name}` })).toBeTruthy();
@@ -906,7 +906,7 @@ describe('PlacementPage', () => {
   it('tells the user to retry once a failed deployment finished downloading', async () => {
     const done: Deployment = { ...deployment, pull: pull({ state: 'done', downloaded_bytes: 10 * 1024 ** 3, layers_done: 7 }) };
     const backend = fakeBackend(routes([done]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const first = within(await screen.findByTestId('node-worker-1'));
     const badge = await first.findByRole('button', { name: /^Failed$/ });
     await userEvent.setup().hover(badge);
@@ -935,7 +935,7 @@ describe('PlacementPage', () => {
 
   it('shows a transient problem behind the phase badge', async () => {
     const backend = fakeBackend(routes([{ ...downloading, error: 'node unreachable, retrying' }]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const first = within(await screen.findByTestId('node-worker-1'));
     const user = userEvent.setup();
     await user.hover(await first.findByRole('button', { name: /^Downloading/ }));
@@ -947,7 +947,7 @@ describe('PlacementPage', () => {
   it('gives a stopping deployment no remove or move controls', async () => {
     const stopping: Deployment = { ...downloading, state: 'deleting', phase: 'stopping' };
     const backend = fakeBackend(routes([stopping]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const first = within(await screen.findByTestId('node-worker-1'));
     expect(await first.findByText(/Stopping/)).toBeTruthy();
     expect(first.queryByRole('button', { name: `Take ${model.name} off this node` })).toBeNull();
@@ -956,7 +956,7 @@ describe('PlacementPage', () => {
 
   it('warns before removing a model that is still downloading', async () => {
     const backend = fakeBackend(routes([downloading]));
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const user = userEvent.setup();
     const first = within(await screen.findByTestId('node-worker-1'));
     await user.click(await first.findByRole('button', { name: `Take ${model.name} off this node` }));
@@ -973,7 +973,7 @@ describe('PlacementPage', () => {
         drains: [{ cluster: 'edge', node: 'worker-1', reference: model.reference, model_name: 'old-qwen', until }],
       }),
     });
-    render(<PlacementPage />, backend);
+    render(<DeploymentsPage />, backend);
     const user = userEvent.setup();
     const first = within(await screen.findByTestId('node-worker-1'));
     expect(await first.findByText(/Still stopping old-qwen here until/)).toBeTruthy();
@@ -2041,7 +2041,7 @@ describe('PlaygroundPage', () => {
     });
     render(<PlaygroundPage />, backend);
     expect(await screen.findByText('No model is ready')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Go to Placement' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to Deployments' })).toBeTruthy();
   });
 });
 

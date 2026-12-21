@@ -35,7 +35,7 @@
    - GPU nodes need the NVIDIA container toolkit.
    - Engines are published on host ports `18000-18999` (`OOA_ENGINE_PORT_RANGE`). Make them reachable
      from the root host and firewalled from everyone else.
-4. In the placement page, only nodes that advertise the modelpack driver can be chosen.
+4. On the Deployments page, only nodes that advertise the modelpack driver can be chosen.
 
 For a p2p (clusterless) network, see [p2p.md](p2p.md).
 

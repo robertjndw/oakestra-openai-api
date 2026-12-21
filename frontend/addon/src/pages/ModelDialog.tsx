@@ -344,7 +344,7 @@ export function ModelDialog({
       form={form}
       size="lg"
       title={model ? `Edit ${model.name}` : 'Add model'}
-      description="A model is a ModelPack artifact plus the engine that serves it. Place it on nodes on the Placement page."
+      description="A model is a ModelPack artifact plus the engine that serves it. Place it on nodes on the Deployments page."
       submitLabel={model ? 'Save changes' : 'Create model'}
       errorTitle="Could not save the model"
     >
@@ -383,7 +383,7 @@ export function ModelDialog({
           options={CAPABILITIES}
           description={
             deployed
-              ? 'Locked while the model has deployments. Remove them on the Placement page to change it.'
+              ? 'Locked while the model has deployments. Remove them on the Deployments page to change it.'
               : capabilities.includes('decisions')
                 ? 'vLLM is started with --logprobs-mode=raw_logprobs, which decisions need.'
                 : 'A general model like Qwen3 serves chat and decisions from one engine; a dedicated decision checkpoint only serves decisions, and an embedding model only embeddings.'
@@ -675,7 +675,7 @@ function NodeFitSummary({ memoryMb, vgpus }: { memoryMb: number; vgpus: number }
     () => (nodes.data ? fitNodes(nodes.data.nodes, memoryMb, vgpus) : []),
     [nodes.data, memoryMb, vgpus],
   );
-  // Without a node that has the CSI driver nothing can be placed anyway; the Placement page
+  // Without a node that has the CSI driver nothing can be placed anyway; the Deployments page
   // explains that.
   if (fits.length === 0) return null;
 

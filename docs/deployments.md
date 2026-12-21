@@ -45,6 +45,6 @@ Oakestra node engine cannot cancel a model mount in progress, so the node keeps 
 the mount finishes or fails. To avoid a second copy downloading alongside it, placing the same
 model reference on that node again is refused (HTTP 409) for `OOA_SCHEDULE_TIMEOUT` after the
 removal. Other nodes and other models are not affected, and deleting and re-creating the model does
-not lift the block. The placement page shows these nodes with the time the block ends. The same
+not lift the block. The Deployments page shows these nodes with the time the block ends. The same
 applies when you remove a failed deployment whose node is still downloading in the background,
 unless the addon already saw that download end.

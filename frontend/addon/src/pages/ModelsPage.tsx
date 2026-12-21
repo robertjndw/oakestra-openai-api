@@ -81,7 +81,7 @@ export function ModelsPage() {
     if (own.length === 0) return 'The model definition is removed. Clients can no longer request it.';
     if (own.every((d) => d.state === 'deleting'))
       return 'This model is still being removed from its nodes, so the backend will refuse for now. Wait until that finishes, then delete it.';
-    return 'This model still has deployments, so the backend will refuse. Remove them on the Placement page first.';
+    return 'This model still has deployments, so the backend will refuse. Remove them on the Deployments page first.';
   })();
 
   const addButton = (
@@ -112,7 +112,7 @@ export function ModelsPage() {
                 title="No models yet"
                 description={
                   admin
-                    ? 'A model is a ModelPack reference plus the engine that serves it. Add one, then place it on a node on the Placement page.'
+                    ? 'A model is a ModelPack reference plus the engine that serves it. Add one, then place it on a node on the Deployments page.'
                     : 'An admin has not added any models yet.'
                 }
                 actions={admin ? addButton : undefined}
