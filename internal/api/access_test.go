@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/auth"
-	"github.com/robertjndw/oakestra-openai-api/internal/gateway"
+	"github.com/robertjndw/oakestra-oakai/internal/auth"
+	"github.com/robertjndw/oakestra-oakai/internal/gateway"
 )
 
 // accessEnv serves the API to an admin (root) and two dashboard users.
@@ -212,7 +212,7 @@ func TestAccessAdministration(t *testing.T) {
 	e.want(e.do(http.MethodDelete, "/access/users/carol", ""), http.StatusNotFound)
 }
 
-// keyAuth adapts auth.Keys to the gateway as cmd/ooa-server does.
+// keyAuth adapts auth.Keys to the gateway as cmd/oakai-server does.
 type keyAuth struct{ keys *auth.Keys }
 
 func (k keyAuth) Authenticate(ctx context.Context, secret string) (gateway.Caller, bool) {
@@ -284,7 +284,7 @@ func TestDirectory(t *testing.T) {
 	}
 }
 
-// quotaSource adapts auth.Access to the gateway as cmd/ooa-server does.
+// quotaSource adapts auth.Access to the gateway as cmd/oakai-server does.
 type quotaSource struct{ access *auth.Access }
 
 func (q quotaSource) Quota(ctx context.Context, username string, admin bool) (gateway.Quota, bool, error) {

@@ -292,7 +292,7 @@ func TestAccessMigrationKeepsOldKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx,
-		`INSERT INTO api_keys (id, name, prefix, hash, created_at) VALUES ('k_old', 'old', 'sk-ooa-abcd', 'h', 1)`); err != nil {
+		`INSERT INTO api_keys (id, name, prefix, hash, created_at) VALUES ('k_old', 'old', 'sk-oakai-abcd', 'h', 1)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx,
@@ -379,5 +379,35 @@ func TestCapabilitiesMigrationDefaultsToChat(t *testing.T) {
 	}
 	if _, err := p2.DownTo(ctx, 4); err != nil {
 		t.Fatalf("down: %v", err)
+	}
+}
+
+// An old data directory keeps its ooa.db, a fresh one gets oakai.db.
+func TestOpenKeepsLegacyFile(t *testing.T) {
+	fresh := openTest(t)
+	if filepath.Base(fresh.Path()) != FileName {
+		t.Fatalf("fresh path %s", fresh.Path())
+	}
+
+	dir := t.TempDir()
+	raw, err := sql.Open("sqlite", dsn(filepath.Join(dir, LegacyFileName)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(t.Context(), `CREATE TABLE marker (x INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	_ = raw.Close()
+
+	db, err := Open(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if filepath.Base(db.Path()) != LegacyFileName {
+		t.Fatalf("path %s, want the legacy file", db.Path())
+	}
+	if _, err := db.ExecContext(t.Context(), `SELECT x FROM marker`); err != nil {
+		t.Fatalf("legacy data not visible: %v", err)
 	}
 }

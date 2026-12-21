@@ -27,7 +27,7 @@
 // phase_since only moves when the phase changes.
 //
 // Every model volume asks the CSI driver for an async mount
-// ("<driver>/async-mount", OOA_MODEL_CSI_ASYNC_MOUNT, on by default). The
+// ("<driver>/async-mount", OAKAI_MODEL_CSI_ASYNC_MOUNT, on by default). The
 // node engine gives a publish one hour (older ones two minutes) and then
 // fails the instance;
 // with an async mount the driver keeps downloading, and since the volume id
@@ -43,7 +43,7 @@
 // downloading phase carries the marker as well (scheduleTimeoutNote): the
 // node engine cannot cancel the mount, so that download goes on too.
 //
-// With OOA_MODEL_CSI_STATUS_PORT set, each tick asks the driver on every
+// With OAKAI_MODEL_CSI_STATUS_PORT set, each tick asks the driver on every
 // node with a download how far it got (pulls.go, through the PullStatus
 // interface; cmd wires a *modelcsi.Client). Rows that qualify: scheduling
 // in the downloading phase, and failed with a background download. Each
@@ -65,7 +65,7 @@
 // fetching the weights until the mount ends. DeleteDeployment therefore
 // records a drain (Drain, table node_drains) for the node and the model
 // reference when the phase was sending or downloading, lasting
-// OOA_SCHEDULE_TIMEOUT. A failed row with a background download gets one
+// OAKAI_SCHEDULE_TIMEOUT. A failed row with a background download gets one
 // too: the node engine never unpublishes a volume whose publish failed, so
 // removing the service does not stop it. While it lasts CreateDeployment
 // refuses that reference on that node with a 409, so two copies do not

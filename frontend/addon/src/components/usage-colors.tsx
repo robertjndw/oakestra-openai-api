@@ -44,7 +44,7 @@ export function Swatch({ color, className }: { color: SeriesColor; className?: s
     <span
       aria-hidden
       style={{ backgroundColor: color }}
-      className={cn('oai:inline-block oai:size-2.5 oai:shrink-0 oai:rounded-sm', className)}
+      className={cn('oakai:inline-block oakai:size-2.5 oakai:shrink-0 oakai:rounded-sm', className)}
     />
   );
 }

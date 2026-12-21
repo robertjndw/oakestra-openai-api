@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/modelpack"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/modelpack"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // DefaultContainerPort is the port vLLM listens on inside the container.

@@ -39,8 +39,9 @@ type Request struct {
 	// and descriptions of its criteria; for "decisions" the input and each
 	// question's instructions.
 	Prompt string
-	// Hints come from X-OOA-* request headers (lowercased name without the
-	// prefix) and the body's "metadata" object. Headers win on conflicts.
+	// Hints come from X-OAKAI-* request headers (or legacy X-OOA-* ones;
+	// lowercased name without the prefix) and the body's "metadata" object.
+	// Headers win on conflicts.
 	Hints map[string]string
 	// Raw is the parsed request body. Treat it as read-only.
 	Raw map[string]json.RawMessage

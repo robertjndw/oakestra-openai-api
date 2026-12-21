@@ -7,7 +7,7 @@
 // Wire facts, checked against the driver sources (pkg/config, pkg/status,
 // pkg/service, pkg/server):
 //   - Every key the driver reads or writes is prefixed with its name (its
-//     service_name, OOA_MODEL_CSI_DRIVER here): "<driver>/reference",
+//     service_name, OAKAI_MODEL_CSI_DRIVER here): "<driver>/reference",
 //     "<driver>/async-mount", "<driver>/status/state" and
 //     "<driver>/status/progress" (AsyncMountKey, StateKey, ProgressKey).
 //   - "<driver>/async-mount" in a volume's VolumeContext (strconv.ParseBool)

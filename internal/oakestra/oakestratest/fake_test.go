@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra/oakestratest"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra/oakestratest"
 )
 
 func driverNames(n oakestra.NodeResource) []string {
@@ -232,8 +232,8 @@ func TestNodeIPMayBeAHostname(t *testing.T) {
 	if svc.InstanceList[0].PublicIP != "127.0.0.1" {
 		t.Fatalf("default public ip = %q", svc.InstanceList[0].PublicIP)
 	}
-	n, err := fake.AddNode("edge", oakestratest.NodeSpec{Name: "dockerized", IP: "ooa-fakeoak"})
-	if err != nil || n.IP != "ooa-fakeoak" {
+	n, err := fake.AddNode("edge", oakestratest.NodeSpec{Name: "dockerized", IP: "oakai-fakeoak"})
+	if err != nil || n.IP != "oakai-fakeoak" {
 		t.Fatalf("node = %+v, %v", n, err)
 	}
 }

@@ -17,8 +17,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/modelpack"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/modelpack"
 )
 
 // Use cases a catalog entry can list.
@@ -345,7 +345,7 @@ func (c *Catalog) get(ctx context.Context, u string, limit int64) ([]byte, error
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	// GitHub rejects requests without a User-Agent.
-	req.Header.Set("User-Agent", "oakestra-openai-api")
+	req.Header.Set("User-Agent", "oakestra-oakai")
 	resp, err := c.opts.HTTP.Do(req)
 	if err != nil {
 		return nil, err

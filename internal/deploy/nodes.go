@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
 )
 
 // nodeCacheTTL keeps the nodes page from hitting every cluster's

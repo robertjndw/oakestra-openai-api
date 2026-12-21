@@ -57,8 +57,8 @@ function Fact({
   children: React.ReactNode;
 }) {
   return (
-    <span className="oai:inline-flex oai:items-center oai:gap-1 oai:whitespace-nowrap" title={title}>
-      <Icon aria-hidden className="oai:size-4 oai:text-muted-foreground" />
+    <span className="oakai:inline-flex oakai:items-center oakai:gap-1 oakai:whitespace-nowrap" title={title}>
+      <Icon aria-hidden className="oakai:size-4 oakai:text-muted-foreground" />
       {children}
     </span>
   );
@@ -76,11 +76,11 @@ function CatalogCard({
 }) {
   const added = addedAs !== undefined;
   return (
-    <Item asChild variant="outline" className="oai:flex-nowrap oai:items-start oai:rounded-lg oai:bg-card">
+    <Item asChild variant="outline" className="oakai:flex-nowrap oakai:items-start oakai:rounded-lg oakai:bg-card">
       <li>
-        <ItemContent className="oai:gap-2">
-          <ItemTitle className="oai:block oai:truncate">{entry.title}</ItemTitle>
-          <div className="oai:flex oai:flex-wrap oai:items-center oai:gap-x-3 oai:gap-y-1.5 oai:text-sm oai:tabular-nums">
+        <ItemContent className="oakai:gap-2">
+          <ItemTitle className="oakai:block oakai:truncate">{entry.title}</ItemTitle>
+          <div className="oakai:flex oakai:flex-wrap oakai:items-center oakai:gap-x-3 oakai:gap-y-1.5 oakai:text-sm oakai:tabular-nums">
             {entry.use_cases.map((useCase) => (
               <Badge key={useCase} variant="secondary">
                 {USE_CASE_LABELS[useCase] ?? useCase}
@@ -112,7 +112,7 @@ function CatalogCard({
               </Fact>
             ) : null}
           </div>
-          <ItemDescription className="oai:line-clamp-none">{entry.summary}</ItemDescription>
+          <ItemDescription className="oakai:line-clamp-none">{entry.summary}</ItemDescription>
           <MetaList size="xs">
             {entry.license ? <span>{LICENSES[entry.license.toLowerCase()] ?? entry.license}</span> : null}
             {entry.source_url ? (
@@ -121,22 +121,22 @@ function CatalogCard({
                 target="_blank"
                 rel="noreferrer"
                 className={cn(
-                  'oai:inline-flex oai:items-center oai:gap-1 oai:rounded-sm oai:underline-offset-2 oai:hover:underline',
+                  'oakai:inline-flex oakai:items-center oakai:gap-1 oakai:rounded-sm oakai:underline-offset-2 oakai:hover:underline',
                   focusRingClassName,
                 )}
               >
-                Source <ExternalLinkIcon aria-hidden className="oai:size-3" />
+                Source <ExternalLinkIcon aria-hidden className="oakai:size-3" />
               </a>
             ) : null}
           </MetaList>
         </ItemContent>
-        <ItemActions className="oai:shrink-0">
+        <ItemActions className="oakai:shrink-0">
           {added ? (
             <span
-              className="oai:inline-flex oai:items-center oai:gap-1 oai:py-1.5 oai:text-sm oai:text-muted-foreground"
+              className="oakai:inline-flex oakai:items-center oakai:gap-1 oakai:py-1.5 oakai:text-sm oakai:text-muted-foreground"
               title={`Used by ${addedAs}`}
             >
-              <CheckIcon aria-hidden className="oai:size-4" /> Added
+              <CheckIcon aria-hidden className="oakai:size-4" /> Added
             </span>
           ) : (
             <Button onClick={onAdd} aria-label={`Add ${entry.title}`}>
@@ -175,12 +175,12 @@ export function CatalogDialog({
         </DialogHeader>
         <DialogBody>
           <Stack>
-            <Item variant="outline" className="oai:flex-nowrap oai:rounded-lg oai:border-dashed">
+            <Item variant="outline" className="oakai:flex-nowrap oakai:rounded-lg oakai:border-dashed">
               <ItemContent>
                 <ItemTitle>Add your own</ItemTitle>
                 <ItemDescription>Any ModelPack artifact from an OCI registry.</ItemDescription>
               </ItemContent>
-              <ItemActions className="oai:shrink-0">
+              <ItemActions className="oakai:shrink-0">
                 <Button variant="outline" onClick={() => onPick()}>
                   <PlusIcon aria-hidden /> Add your own
                 </Button>
@@ -195,11 +195,11 @@ export function CatalogDialog({
               />
             ) : catalog.isPending ? (
               <Stack gap="sm" aria-busy>
-                <Skeleton className="oai:h-24 oai:w-full" />
-                <Skeleton className="oai:h-24 oai:w-full" />
+                <Skeleton className="oakai:h-24 oakai:w-full" />
+                <Skeleton className="oakai:h-24 oakai:w-full" />
               </Stack>
             ) : (
-              <ul className="oai:flex oai:flex-col oai:gap-3">
+              <ul className="oakai:flex oakai:flex-col oakai:gap-3">
                 {catalog.data.map((entry) => (
                   <CatalogCard
                     key={entry.reference}

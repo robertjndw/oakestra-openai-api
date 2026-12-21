@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/scheduler"
+	"github.com/robertjndw/oakestra-oakai/internal/scheduler"
 )
 
-const clientKey = "sk-ooa-client"
+const clientKey = "sk-oakai-client"
 
 type keyAuth map[string]bool
 
@@ -123,7 +123,7 @@ func TestExplicitModelRoutingAndRewrite(t *testing.T) {
 	g := newGateway(t, Options{})
 	g.SetEndpoints([]Endpoint{endpointFor("d1", "llama", a), endpointFor("d2", "other", b)})
 
-	rec := do(t, g, "POST", "/v1/chat/completions?foo=bar", chatBody, "X-Custom", "yes", "X-OOA-Tier", "gold")
+	rec := do(t, g, "POST", "/v1/chat/completions?foo=bar", chatBody, "X-Custom", "yes", "X-OAKAI-Tier", "gold")
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"hi"`) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
@@ -143,7 +143,7 @@ func TestExplicitModelRoutingAndRewrite(t *testing.T) {
 				t.Fatalf("client key leaked in %s", k)
 			}
 		}
-		if strings.HasPrefix(k, "X-Ooa-") {
+		if strings.HasPrefix(k, "X-Oakai-") {
 			t.Fatalf("hint header %s reached the engine", k)
 		}
 	}
@@ -151,7 +151,7 @@ func TestExplicitModelRoutingAndRewrite(t *testing.T) {
 		t.Fatal("end-to-end header dropped")
 	}
 	for k := range rec.Header() {
-		if strings.HasPrefix(strings.ToLower(k), "x-ooa-") {
+		if strings.HasPrefix(strings.ToLower(k), "x-oakai-") {
 			t.Fatalf("response header %s leaked", k)
 		}
 	}
@@ -174,7 +174,7 @@ func TestDebugHeaders(t *testing.T) {
 	g := newGateway(t, Options{DebugHeaders: true})
 	g.SetEndpoints([]Endpoint{endpointFor("d1", "llama", a)})
 	rec := do(t, g, "POST", "/v1/chat/completions", chatBody)
-	if rec.Header().Get("X-OOA-Deployment") != "d1" || rec.Header().Get("X-OOA-Node") != "node-d1" || rec.Header().Get("X-OOA-Model") != "llama" {
+	if rec.Header().Get("X-OAKAI-Deployment") != "d1" || rec.Header().Get("X-OAKAI-Node") != "node-d1" || rec.Header().Get("X-OAKAI-Model") != "llama" {
 		t.Fatalf("headers %v", rec.Header())
 	}
 }
@@ -205,7 +205,7 @@ func TestAutoUsesStrategyAndFallsBack(t *testing.T) {
 	rec := do(t, g, "POST", "/v1/chat/completions",
 		`{"model":"auto","stream":false,"max_completion_tokens":5,"tools":[{"type":"function"}],"metadata":{"tier":"gold"},`+
 			`"messages":[{"role":"user","content":[{"type":"text","text":"abcd"},{"type":"image_url","image_url":{}}]}]}`,
-		"X-OOA-Role", "coder")
+		"X-OAKAI-Role", "coder")
 	if rec.Code != 200 || b.hits.Load() != 1 || a.hits.Load() != 0 {
 		t.Fatalf("code=%d a=%d b=%d", rec.Code, a.hits.Load(), b.hits.Load())
 	}
@@ -612,13 +612,25 @@ func TestEmbeddingsAndCompletionsRequest(t *testing.T) {
 	r := buildRequest("completions", map[string]json.RawMessage{
 		"prompt": json.RawMessage(`["abcd","efgh"]`), "max_tokens": json.RawMessage(`7`),
 		"tools": json.RawMessage(`[]`), "metadata": json.RawMessage(`{"n":3,"s":"x"}`),
-	}, http.Header{"X-Ooa-Tier": {"a"}})
+	}, http.Header{"X-Oakai-Tier": {"a"}})
 	if r.Prompt != "abcd\nefgh" || r.MaxTokens != 7 || r.Tools || r.Hints["n"] != "3" || r.Hints["s"] != "x" || r.Hints["tier"] != "a" {
 		t.Fatalf("%+v", r)
 	}
 	e := buildRequest("embeddings", map[string]json.RawMessage{"input": json.RawMessage(`"hello world"`)}, nil)
 	if e.Prompt != "hello world" || e.ApproxTokens != 3 {
 		t.Fatalf("%+v", e)
+	}
+}
+
+func TestLegacyHintHeaders(t *testing.T) {
+	r := buildRequest("chat.completions", nil, http.Header{"X-Ooa-Tier": {"old"}, "X-Ooa-Role": {"coder"}, "X-Oakai-Tier": {"new"}})
+	if r.Hints["tier"] != "new" || r.Hints["role"] != "coder" {
+		t.Fatalf("hints = %v", r.Hints)
+	}
+	dst := http.Header{}
+	copyRequestHeaders(dst, http.Header{"X-Ooa-Tier": {"old"}, "X-Oakai-Tier": {"new"}, "X-Custom": {"yes"}})
+	if len(dst) != 1 || dst.Get("X-Custom") != "yes" {
+		t.Fatalf("hint headers reached the engine: %v", dst)
 	}
 }
 
@@ -654,7 +666,7 @@ func TestServePlaygroundSkipsKeyAndScrubsHeaders(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/admin/v1/playground/chat/completions?x=1", strings.NewReader(chatBody))
 	r.Header.Set("Authorization", "Bearer dashboard-token")
 	r.Header.Set("Cookie", "session=secret")
-	r.Header.Set("X-OOA-Tier", "gold")
+	r.Header.Set("X-OAKAI-Tier", "gold")
 	rec := httptest.NewRecorder()
 	g.ServePlayground(APIChat)(rec, r)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"hi"`) {
@@ -664,7 +676,7 @@ func TestServePlaygroundSkipsKeyAndScrubsHeaders(t *testing.T) {
 	if uri != "/v1/chat/completions" {
 		t.Fatalf("uri = %s", uri)
 	}
-	if hdr.Get("Authorization") != "Bearer engine-d1" || hdr.Get("Cookie") != "" || hdr.Get("X-Ooa-Tier") != "" {
+	if hdr.Get("Authorization") != "Bearer engine-d1" || hdr.Get("Cookie") != "" || hdr.Get("X-Oakai-Tier") != "" {
 		t.Fatalf("engine headers %v", hdr)
 	}
 }

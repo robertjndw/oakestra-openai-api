@@ -2,7 +2,7 @@
 
 1. Create a dedicated Oakestra user for the addon. The deploy loop runs
    without a logged-in user and dashboard tokens expire after 10 minutes, so the addon logs in with
-   its own credentials (`OOA_OAKESTRA_USER`, `OOA_OAKESTRA_PASSWORD`, `OOA_OAKESTRA_ORG`).
+   its own credentials (`OAKAI_OAKESTRA_USER`, `OAKAI_OAKESTRA_PASSWORD`, `OAKAI_OAKESTRA_ORG`).
 2. Edit the placeholders in `oakestra-addon.json` (`CHANGE_ME`), then
    submit it to the marketplace and install it:
 
@@ -12,9 +12,9 @@
    ```
 
    The script uses only the Python standard library, is safe to run again and waits for the addon
-   to become active. It publishes the `ooa` service (public `/v1` on host port 8095, data volume
-   `ooa_data`) and the `ooa_ui` service. Images are published to
-   `ghcr.io/robertjndw/oakestra-openai-api` (server), `...-addon-ui` and `...-fakeoak`.
+   to become active. It publishes the `oakai` service (public `/v1` on host port 8095, data volume
+   `ooa_data`) and the `oakai_ui` service. Images are published to
+   `ghcr.io/robertjndw/oakestra-oakai` (server), `...-addon-ui` and `...-fakeoak`.
 3. Prepare each worker node that should run models:
    - Run the upstream CNCF modelpack CSI driver (`model.csi.modelpack.org`) on the worker, with
      `rshared` mount propagation for `/var/lib/oakestra/csi` so the mounts reach the engine
@@ -27,17 +27,33 @@
      containerd-style hosts directory); the addon sends nothing for them.
    - Optional, for download progress in the UI: enable the driver's second gRPC listener with
      `external_csi_endpoint: tcp://0.0.0.0:<port>` in its `config.yaml`, and set
-     `OOA_MODEL_CSI_STATUS_PORT` to that port. The addon must reach that port on each node's IP.
+     `OAKAI_MODEL_CSI_STATUS_PORT` to that port. The addon must reach that port on each node's IP.
      `external_csi_authorization: <token>` makes the driver require a token; give the same value to
-     `OOA_MODEL_CSI_STATUS_TOKEN`. The listener is plaintext, so the token travels in the clear like
+     `OAKAI_MODEL_CSI_STATUS_TOKEN`. The listener is plaintext, so the token travels in the clear like
      the engine keys do: firewall the port from everyone but the addon. A node without the listener
      shows no progress.
    - GPU nodes need the NVIDIA container toolkit.
-   - Engines are published on host ports `18000-18999` (`OOA_ENGINE_PORT_RANGE`). Make them reachable
+   - Engines are published on host ports `18000-18999` (`OAKAI_ENGINE_PORT_RANGE`). Make them reachable
      from the root host and firewalled from everyone else.
-4. In the placement page, only nodes that advertise the modelpack driver can be chosen.
+4. On the Deployments page, only nodes that advertise the modelpack driver can be chosen.
 
 For a p2p (clusterless) network, see [p2p.md](p2p.md).
+
+## Upgrading from openai-api
+
+The addon used to be called `openai-api`, with images `oakestra-openai-api*` and `OOA_` variables.
+Upgrading keeps your data, and existing clients keep working:
+
+- `OOA_` variables still work; the server logs which ones to rename to `OAKAI_`.
+- An existing `ooa.db` in the data directory is used as is; only new installs create `oakai.db`.
+  The data volume in `oakestra-addon.json` is still called `ooa_data` for the same reason.
+- The Oakestra application keeps its default name `openaiapi` in namespace `ooa`, so running
+  engines are adopted instead of started again.
+- API keys starting with `sk-ooa-` and scheduler hint headers `X-OOA-*` are still accepted.
+
+These do change: the addon name (the dashboard shows it as OakAI under `/addon-assets/oakai/`), the
+image names (`ghcr.io/robertjndw/oakestra-oakai*`), the backend container (`root_oakai`) and the
+debug response headers (`X-OAKAI-Deployment`, `X-OAKAI-Node`, `X-OAKAI-Model`).
 
 ## Known limitations
 
@@ -51,7 +67,7 @@ For a p2p (clusterless) network, see [p2p.md](p2p.md).
   deployed.
 - Removing a deployment that failed this way does not cancel the background download: the node
   engine never unpublishes a volume whose publish failed, so the driver finishes it regardless.
-- `OOA_SCHEDULE_TIMEOUT` (15 minutes) has to cover the model download as well. Raise it for large
+- `OAKAI_SCHEDULE_TIMEOUT` (15 minutes) has to cover the model download as well. Raise it for large
   models or slow links. Without async mount a deployment that failed on it starts the download
   again on Retry. A deployment that failed on this timeout keeps its service and recovers on its
   own if the engine starts later, without a Retry or a second download.

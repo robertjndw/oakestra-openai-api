@@ -32,7 +32,7 @@ CREATE TABLE models (
 -- DELETE CASCADE on purpose: a model can only be deleted once its
 -- deployments have been undeployed from Oakestra and removed.
 -- UNIQUE(node_ip, host_port) is the port allocator: the owner picks the
--- lowest free port of OOA_ENGINE_PORT_RANGE for the node IP and inserts in
+-- lowest free port of OAKAI_ENGINE_PORT_RANGE for the node IP and inserts in
 -- the same transaction, so two deployments can never share a host port
 -- (nodes may share an IP, as with the fake).
 -- Owner: deploy.

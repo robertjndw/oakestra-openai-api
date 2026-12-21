@@ -1,4 +1,4 @@
-// Command ooa-server is the addon backend: the OpenAI-compatible gateway on
+// Command oakai-server is the addon backend: the OpenAI-compatible gateway on
 // the public listener, the admin API for the addon UI on a second listener,
 // and the loop that drives deployments through Oakestra.
 package main
@@ -13,18 +13,18 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/api"
-	"github.com/robertjndw/oakestra-openai-api/internal/auth"
-	"github.com/robertjndw/oakestra-openai-api/internal/catalog"
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
-	"github.com/robertjndw/oakestra-openai-api/internal/deploy"
-	"github.com/robertjndw/oakestra-openai-api/internal/gateway"
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/modelcsi"
-	"github.com/robertjndw/oakestra-openai-api/internal/modelpack"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/scheduler"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/api"
+	"github.com/robertjndw/oakestra-oakai/internal/auth"
+	"github.com/robertjndw/oakestra-oakai/internal/catalog"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/deploy"
+	"github.com/robertjndw/oakestra-oakai/internal/gateway"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/modelcsi"
+	"github.com/robertjndw/oakestra-oakai/internal/modelpack"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/scheduler"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -32,7 +32,7 @@ var version = "dev"
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("ooa-server failed", "err", err)
+		slog.Error("oakai-server failed", "err", err)
 		os.Exit(1)
 	}
 }
@@ -51,10 +51,10 @@ func oakestraClient(cfg config.Config, logger *slog.Logger) (oakestra.Client, er
 }
 
 // pullStatus returns the client for the CSI drivers' progress endpoint, or
-// nil when OOA_MODEL_CSI_STATUS_PORT leaves polling off.
+// nil when OAKAI_MODEL_CSI_STATUS_PORT leaves polling off.
 func pullStatus(cfg config.Config, logger *slog.Logger) (*modelcsi.Client, error) {
 	if cfg.ModelCSIStatusPort == 0 {
-		logger.Info("model pull progress: off (OOA_MODEL_CSI_STATUS_PORT is 0)")
+		logger.Info("model pull progress: off (OAKAI_MODEL_CSI_STATUS_PORT is 0)")
 		return nil, nil
 	}
 	logger.Info("model pull progress: polling the CSI driver on each node", "port", cfg.ModelCSIStatusPort,
@@ -69,7 +69,7 @@ func run() error {
 	}
 	logger := httpx.NewLogger(cfg.LogLevel)
 	slog.SetDefault(logger)
-	logger.Info("starting ooa-server", "version", version, "listen", cfg.Listen,
+	logger.Info("starting oakai-server", "version", version, "listen", cfg.Listen,
 		"admin_listen", cfg.AdminListen, "plane", cfg.Plane, "admin_auth", cfg.AdminAuth)
 	for _, w := range cfg.Warnings() {
 		logger.Warn(w)
@@ -191,7 +191,7 @@ func run() error {
 		}
 		cancel()
 	}
-	logger.Info("ooa-server stopped")
+	logger.Info("oakai-server stopped")
 	return errors.Join(all...)
 }
 

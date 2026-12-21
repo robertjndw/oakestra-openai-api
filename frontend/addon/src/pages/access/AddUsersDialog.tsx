@@ -154,7 +154,7 @@ export function AddUsersDialog({
       {directoryPending ? (
         <Field>
           <FieldLabel>Users</FieldLabel>
-          <Skeleton className="oai:h-56 oai:w-full" />
+          <Skeleton className="oakai:h-56 oakai:w-full" />
         </Field>
       ) : picker ? (
         <UserPicker
@@ -207,21 +207,21 @@ function UserPicker({
 
   return (
     <Field data-invalid={fieldState.invalid || undefined}>
-      <div className="oai:flex oai:items-baseline oai:justify-between oai:gap-2">
+      <div className="oakai:flex oakai:items-baseline oakai:justify-between oakai:gap-2">
         <FieldLabel id={`${id}-users`}>Users</FieldLabel>
-        <span aria-live="polite" className="oai:text-xs oai:tabular-nums oai:text-muted-foreground">
+        <span aria-live="polite" className="oakai:text-xs oakai:tabular-nums oakai:text-muted-foreground">
           {selected.length > 0 ? `${selected.length} selected` : null}
         </span>
       </div>
       <Command
         aria-labelledby={`${id}-users`}
         className={cn(
-          'oai:rounded-md oai:border oai:bg-transparent',
-          fieldState.invalid && 'oai:border-destructive',
+          'oakai:rounded-md oakai:border oakai:bg-transparent',
+          fieldState.invalid && 'oakai:border-destructive',
         )}
       >
         <CommandInput placeholder="Search by name or role" />
-        <CommandList className="oai:max-h-60" aria-multiselectable="true">
+        <CommandList className="oakai:max-h-60" aria-multiselectable="true">
           <CommandEmpty>No dashboard user matches.</CommandEmpty>
           {[...users]
             .sort((a, b) => a.name.localeCompare(b.name))
@@ -236,27 +236,27 @@ function UserPicker({
                   disabled={reason !== null}
                   aria-checked={reason === null ? checked : undefined}
                   onSelect={() => toggle(u.name)}
-                  className="oai:mx-1 oai:my-0.5 oai:gap-3 oai:py-2 oai:first:mt-1 oai:last:mb-1"
+                  className="oakai:mx-1 oakai:my-0.5 oakai:gap-3 oakai:py-2 oakai:first:mt-1 oakai:last:mb-1"
                 >
                   <span
                     aria-hidden
                     className={cn(
-                      'oai:flex oai:size-4 oai:shrink-0 oai:items-center oai:justify-center oai:rounded-sm oai:border oai:border-input',
-                      checked && 'oai:border-primary oai:bg-primary oai:text-primary-foreground',
+                      'oakai:flex oakai:size-4 oakai:shrink-0 oakai:items-center oakai:justify-center oakai:rounded-sm oakai:border oakai:border-input',
+                      checked && 'oakai:border-primary oakai:bg-primary oakai:text-primary-foreground',
                     )}
                   >
-                    {checked ? <CheckIcon className="oai:size-3.5 oai:text-current" /> : null}
+                    {checked ? <CheckIcon className="oakai:size-3.5 oakai:text-current" /> : null}
                   </span>
-                  <span className="oai:min-w-0 oai:flex-1">
-                    <span className="oai:block oai:truncate">{u.name}</span>
+                  <span className="oakai:min-w-0 oakai:flex-1">
+                    <span className="oakai:block oakai:truncate">{u.name}</span>
                     {u.roles.length > 0 ? (
-                      <span className="oai:block oai:truncate oai:text-xs oai:text-muted-foreground">
+                      <span className="oakai:block oakai:truncate oakai:text-xs oakai:text-muted-foreground">
                         {u.roles.join(', ')}
                       </span>
                     ) : null}
                   </span>
                   {reason || admins.has(u.name) ? (
-                    <span className="oai:shrink-0 oai:text-xs oai:text-muted-foreground">
+                    <span className="oakai:shrink-0 oakai:text-xs oakai:text-muted-foreground">
                       {reason ?? 'Administrator'}
                     </span>
                   ) : null}

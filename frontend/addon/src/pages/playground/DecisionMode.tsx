@@ -224,14 +224,14 @@ export function DecisionMode({
     }));
 
   return (
-    <div className="oai:grid oai:items-start oai:gap-6 oai:lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="oakai:grid oakai:items-start oakai:gap-6 oakai:lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       {/* The keydown listener catches the run shortcut from the fields inside; the form itself
           never takes focus. */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <form
         aria-label="Decision request"
         noValidate
-        className="oai:flex oai:flex-col oai:overflow-hidden oai:rounded-lg oai:border oai:bg-card"
+        className="oakai:flex oakai:flex-col oakai:overflow-hidden oakai:rounded-lg oakai:border oakai:bg-card"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
@@ -244,7 +244,7 @@ export function DecisionMode({
           }
         }}
       >
-        <div className="oai:flex oai:flex-col oai:gap-5 oai:p-4 oai:sm:p-5">
+        <div className="oakai:flex oakai:flex-col oakai:gap-5 oakai:p-4 oakai:sm:p-5">
           <Field data-invalid={!!errors?.state}>
             <FieldLabel htmlFor={fieldIds.state}>State</FieldLabel>
             <Textarea
@@ -255,8 +255,8 @@ export function DecisionMode({
               onChange={(e) => setDraft((d) => ({ ...d, state: e.target.value }))}
               placeholder={'{\n  "subject": "Cannot sign in",\n  "customer_tier": "enterprise"\n}'}
               className={cn(
-                'oai:max-h-80 oai:min-h-32',
-                /^\s*[[{]/.test(draft.state) && 'oai:font-mono oai:text-sm',
+                'oakai:max-h-80 oakai:min-h-32',
+                /^\s*[[{]/.test(draft.state) && 'oakai:font-mono oakai:text-sm',
               )}
               aria-invalid={!!errors?.state}
               aria-describedby="dec-state-hint"
@@ -270,7 +270,7 @@ export function DecisionMode({
 
           <Field>
             <FieldLabel htmlFor="dec-instructions">
-              Instructions <span className="oai:font-normal oai:text-muted-foreground">(optional)</span>
+              Instructions <span className="oakai:font-normal oakai:text-muted-foreground">(optional)</span>
             </FieldLabel>
             <Textarea
               id="dec-instructions"
@@ -278,7 +278,7 @@ export function DecisionMode({
               value={draft.instructions}
               onChange={(e) => setDraft((d) => ({ ...d, instructions: e.target.value }))}
               placeholder="You triage incoming support tickets."
-              className="oai:max-h-40 oai:min-h-16"
+              className="oakai:max-h-40 oakai:min-h-16"
               aria-describedby="dec-instructions-hint"
             />
             <FieldDescription id="dec-instructions-hint">
@@ -287,10 +287,10 @@ export function DecisionMode({
             </FieldDescription>
           </Field>
 
-          <fieldset className="oai:flex oai:flex-col oai:gap-3">
-            <legend className="oai:mb-3 oai:flex oai:w-full oai:items-baseline oai:justify-between oai:text-sm oai:font-medium">
+          <fieldset className="oakai:flex oakai:flex-col oakai:gap-3">
+            <legend className="oakai:mb-3 oakai:flex oakai:w-full oakai:items-baseline oakai:justify-between oakai:text-sm oakai:font-medium">
               Questions
-              <span className="oai:text-xs oai:font-normal oai:text-muted-foreground">
+              <span className="oakai:text-xs oakai:font-normal oakai:text-muted-foreground">
                 {plural(draft.questions.length, 'question')}, answered in one request
               </span>
             </legend>
@@ -314,7 +314,7 @@ export function DecisionMode({
               type="button"
               variant="outline"
               size="sm"
-              className="oai:self-start"
+              className="oakai:self-start"
               onClick={() =>
                 setDraft((d) => ({
                   ...d,
@@ -329,29 +329,29 @@ export function DecisionMode({
           <RequestPreview request={session.preview} publicUrl={publicUrl} />
         </div>
 
-        <div className="oai:flex oai:flex-wrap oai:items-center oai:gap-2 oai:border-t oai:bg-muted/30 oai:px-4 oai:py-3 oai:sm:px-5">
+        <div className="oakai:flex oakai:flex-wrap oakai:items-center oakai:gap-2 oakai:border-t oakai:bg-muted/30 oakai:px-4 oakai:py-3 oakai:sm:px-5">
           <ModelPicker
             variant="outline"
             choices={session.models.choices}
             model={model}
             onChange={(m) => setDraft((d) => ({ ...d, model: m }))}
           />
-          <span className="oai:hidden oai:text-xs oai:text-muted-foreground oai:sm:inline">
+          <span className="oakai:hidden oakai:text-xs oakai:text-muted-foreground oakai:sm:inline">
             <Kbd>{RUN_MODIFIER}</Kbd> + <Kbd>Enter</Kbd> to run
           </span>
           {busy ? (
-            <Button type="button" variant="outline" className="oai:ml-auto" onClick={session.stop}>
-              <SquareIcon aria-hidden className="oai:fill-current" /> Stop
+            <Button type="button" variant="outline" className="oakai:ml-auto" onClick={session.stop}>
+              <SquareIcon aria-hidden className="oakai:fill-current" /> Stop
             </Button>
           ) : (
-            <Button type="submit" className="oai:ml-auto" disabled={!model}>
+            <Button type="submit" className="oakai:ml-auto" disabled={!model}>
               <PlayIcon aria-hidden /> Run
             </Button>
           )}
         </div>
       </form>
 
-      <section aria-label="Decision result" aria-busy={busy} className="oai:flex oai:min-w-0 oai:flex-col oai:gap-3">
+      <section aria-label="Decision result" aria-busy={busy} className="oakai:flex oakai:min-w-0 oakai:flex-col oakai:gap-3">
         <DecisionResult session={session} />
       </section>
     </div>
@@ -384,11 +384,11 @@ function QuestionRow({
   const typeId = `dec-q${question.id}-type`;
   const keyId = fieldIds.key(question.id);
   return (
-    <fieldset className="oai:flex oai:flex-col oai:gap-3 oai:rounded-md oai:border oai:bg-background/60 oai:p-3">
-      <legend className="oai:sr-only">Question {number}</legend>
-      <div className="oai:flex oai:items-end oai:gap-2">
-        <Field className="oai:w-36 oai:min-w-0 oai:shrink oai:gap-1.5" data-invalid={!!keyError}>
-          <FieldLabel htmlFor={keyId} className="oai:text-xs">
+    <fieldset className="oakai:flex oakai:flex-col oakai:gap-3 oakai:rounded-md oakai:border oakai:bg-background/60 oakai:p-3">
+      <legend className="oakai:sr-only">Question {number}</legend>
+      <div className="oakai:flex oakai:items-end oakai:gap-2">
+        <Field className="oakai:w-36 oakai:min-w-0 oakai:shrink oakai:gap-1.5" data-invalid={!!keyError}>
+          <FieldLabel htmlFor={keyId} className="oakai:text-xs">
             ID
           </FieldLabel>
           <Input
@@ -397,19 +397,19 @@ function QuestionRow({
             onChange={(e) => onChange({ key: e.target.value })}
             spellCheck={false}
             autoComplete="off"
-            className="oai:h-8 oai:font-mono oai:text-sm"
+            className="oakai:h-8 oakai:font-mono oakai:text-sm"
             aria-invalid={!!keyError}
           />
         </Field>
-        <Field className="oai:w-40 oai:min-w-0 oai:shrink oai:gap-1.5">
-          <FieldLabel htmlFor={typeId} className="oai:text-xs">
+        <Field className="oakai:w-40 oakai:min-w-0 oakai:shrink oakai:gap-1.5">
+          <FieldLabel htmlFor={typeId} className="oakai:text-xs">
             Type
           </FieldLabel>
           <Select
             value={question.type}
             onValueChange={(type) => onChange({ type: type as DecisionQuestionType })}
           >
-            <SelectTrigger id={typeId} size="sm" className="oai:w-full">
+            <SelectTrigger id={typeId} size="sm" className="oakai:w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -426,7 +426,7 @@ function QuestionRow({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="oai:ml-auto oai:text-muted-foreground"
+            className="oakai:ml-auto oakai:text-muted-foreground"
             aria-label={`Remove question ${question.key.trim() || number}`}
             onClick={onRemove}
           >
@@ -434,8 +434,8 @@ function QuestionRow({
           </Button>
         ) : null}
       </div>
-      {keyError ? <FieldError className="oai:-mt-1">{keyError}</FieldError> : null}
-      <p className="oai:-mt-1 oai:text-xs oai:text-muted-foreground">
+      {keyError ? <FieldError className="oakai:-mt-1">{keyError}</FieldError> : null}
+      <p className="oakai:-mt-1 oakai:text-xs oakai:text-muted-foreground">
         {QUESTION_TYPES[question.type].description}
       </p>
       <Field data-invalid={!!instructionsError}>
@@ -452,10 +452,10 @@ function QuestionRow({
       {question.type === 'choice' ? (
         <ChoiceOptions question={question} error={criteriaError} onChange={onChange} />
       ) : question.type === 'noul' ? (
-        <div className="oai:grid oai:gap-3 oai:sm:grid-cols-2">
+        <div className="oakai:grid oakai:gap-3 oakai:sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor={`dec-q${question.id}-yes`}>
-              Yes when <span className="oai:font-normal oai:text-muted-foreground">(optional)</span>
+              Yes when <span className="oakai:font-normal oakai:text-muted-foreground">(optional)</span>
             </FieldLabel>
             <Input
               id={`dec-q${question.id}-yes`}
@@ -466,7 +466,7 @@ function QuestionRow({
           </Field>
           <Field>
             <FieldLabel htmlFor={`dec-q${question.id}-no`}>
-              No when <span className="oai:font-normal oai:text-muted-foreground">(optional)</span>
+              No when <span className="oakai:font-normal oakai:text-muted-foreground">(optional)</span>
             </FieldLabel>
             <Input
               id={`dec-q${question.id}-no`}
@@ -485,11 +485,11 @@ function QuestionRow({
             value={question.levels}
             onChange={(e) => onChange({ levels: e.target.value })}
             placeholder={'low\nmedium\nhigh\ncritical'}
-            className="oai:max-h-48 oai:min-h-20"
+            className="oakai:max-h-48 oakai:min-h-20"
             aria-invalid={!!criteriaError}
             aria-describedby={`dec-q${question.id}-levels-hint`}
           />
-          <FieldDescription id={`dec-q${question.id}-levels-hint`} className="oai:text-xs">
+          <FieldDescription id={`dec-q${question.id}-levels-hint`} className="oakai:text-xs">
             One per line. The answer is the expected level, counted from 0.
           </FieldDescription>
           <FieldError>{criteriaError}</FieldError>
@@ -517,12 +517,12 @@ function ChoiceOptions({
   const setOption = (id: number, change: Partial<OptionDraft>) =>
     onChange({ options: question.options.map((o) => (o.id === id ? { ...o, ...change } : o)) });
   return (
-    <fieldset className="oai:flex oai:flex-col oai:gap-2" data-invalid={!!error}>
-      <legend className="oai:mb-2 oai:text-sm oai:font-medium">Options</legend>
+    <fieldset className="oakai:flex oakai:flex-col oakai:gap-2" data-invalid={!!error}>
+      <legend className="oakai:mb-2 oakai:text-sm oakai:font-medium">Options</legend>
       {question.options.map((option, i) => (
         <div
           key={option.id}
-          className="oai:grid oai:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] oai:items-center oai:gap-2"
+          className="oakai:grid oakai:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] oakai:items-center oakai:gap-2"
         >
           <Input
             id={fieldIds.optionName(option.id)}
@@ -531,7 +531,7 @@ function ChoiceOptions({
             onChange={(e) => setOption(option.id, { name: e.target.value })}
             placeholder={i === 0 ? 'billing' : 'Name'}
             spellCheck={false}
-            className="oai:h-8"
+            className="oakai:h-8"
             aria-invalid={!!error}
           />
           <Input
@@ -539,13 +539,13 @@ function ChoiceOptions({
             value={option.description}
             onChange={(e) => setOption(option.id, { description: e.target.value })}
             placeholder={i === 0 ? 'Invoices and payments (optional)' : 'Description (optional)'}
-            className="oai:h-8"
+            className="oakai:h-8"
           />
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="oai:text-muted-foreground"
+            className="oakai:text-muted-foreground"
             aria-label={`Remove option ${i + 1}`}
             disabled={question.options.length === 1}
             onClick={() => onChange({ options: question.options.filter((o) => o.id !== option.id) })}
@@ -558,7 +558,7 @@ function ChoiceOptions({
         type="button"
         variant="ghost"
         size="sm"
-        className="oai:self-start oai:text-muted-foreground"
+        className="oakai:self-start oakai:text-muted-foreground"
         onClick={() => onChange({ options: [...question.options, emptyOption()] })}
       >
         <PlusIcon aria-hidden /> Add option
@@ -577,10 +577,10 @@ function RequestPreview({
 }) {
   const code = publicUrl ? decisionCurl(publicUrl, request) : JSON.stringify(request, null, 2);
   return (
-    <Collapsible className="oai:rounded-md oai:border">
+    <Collapsible className="oakai:rounded-md oakai:border">
       <CollapsibleTrigger
         className={cn(
-          'oai:group oai:flex oai:w-full oai:cursor-pointer oai:items-center oai:justify-between oai:gap-3 oai:rounded-md oai:px-3 oai:py-2 oai:text-left oai:text-sm oai:font-medium oai:data-[state=open]:rounded-b-none oai:data-[state=open]:border-b',
+          'oakai:group oakai:flex oakai:w-full oakai:cursor-pointer oakai:items-center oakai:justify-between oakai:gap-3 oakai:rounded-md oakai:px-3 oakai:py-2 oakai:text-left oakai:text-sm oakai:font-medium oakai:data-[state=open]:rounded-b-none oakai:data-[state=open]:border-b',
           rowHoverClassName,
           focusRingInsetClassName,
         )}
@@ -588,17 +588,17 @@ function RequestPreview({
         {publicUrl ? 'Request as curl' : 'Request body'}
         <ChevronDownIcon
           aria-hidden
-          className="oai:size-4 oai:shrink-0 oai:text-muted-foreground oai:transition-transform oai:duration-200 oai:group-data-[state=open]:rotate-180"
+          className="oakai:size-4 oakai:shrink-0 oakai:text-muted-foreground oakai:transition-transform oakai:duration-200 oakai:group-data-[state=open]:rotate-180"
         />
       </CollapsibleTrigger>
-      <CollapsibleContent className="oai:relative">
-        <pre className="oai:max-h-72 oai:overflow-auto oai:bg-muted/50 oai:p-3 oai:pr-12 oai:font-mono oai:text-xs">
+      <CollapsibleContent className="oakai:relative">
+        <pre className="oakai:max-h-72 oakai:overflow-auto oakai:bg-muted/50 oakai:p-3 oakai:pr-12 oakai:font-mono oakai:text-xs">
           {code}
         </pre>
         <CopyButton
           value={code}
           label="Copy request"
-          className="oai:absolute oai:top-1.5 oai:right-1.5"
+          className="oakai:absolute oakai:top-1.5 oakai:right-1.5"
         />
       </CollapsibleContent>
     </Collapsible>
@@ -611,11 +611,11 @@ function DecisionResult({ session }: { session: DecisionSession }) {
   if (busy) {
     return (
       <>
-        <p className="oai:text-sm oai:text-muted-foreground" role="status">
-          <span className="oai:motion-safe:animate-pulse">Deciding</span>
+        <p className="oakai:text-sm oakai:text-muted-foreground" role="status">
+          <span className="oakai:motion-safe:animate-pulse">Deciding</span>
         </p>
         {Object.keys(run.request.questions).map((key) => (
-          <Skeleton key={key} className="oai:h-40 oai:w-full oai:rounded-lg" />
+          <Skeleton key={key} className="oakai:h-40 oakai:w-full oakai:rounded-lg" />
         ))}
       </>
     );
@@ -647,7 +647,7 @@ function DecisionResult({ session }: { session: DecisionSession }) {
         ))
       )}
       {diagnostics.length > 0 ? <Diagnostics rows={diagnostics} label="Diagnostics" /> : null}
-      <div className="oai:flex oai:flex-wrap oai:items-center oai:gap-2 oai:px-1 oai:text-xs oai:text-muted-foreground">
+      <div className="oakai:flex oakai:flex-wrap oakai:items-center oakai:gap-2 oakai:px-1 oakai:text-xs oakai:text-muted-foreground">
         <Badge variant="outline">{response.model ?? run.request.model}</Badge>
         <span data-testid="decision-stats">{formatStats(run.ms ?? 0, response.usage)}</span>
         <CopyButton
@@ -694,39 +694,39 @@ function AnswerCard({
     <article
       aria-labelledby={titleId}
       data-testid="decision-answer-card"
-      className="oai:flex oai:flex-col oai:gap-4 oai:rounded-lg oai:border oai:bg-card oai:p-4"
+      className="oakai:flex oakai:flex-col oakai:gap-4 oakai:rounded-lg oakai:border oakai:bg-card oakai:p-4"
     >
-      <header className="oai:flex oai:items-start oai:justify-between oai:gap-4">
-        <div className="oai:min-w-0 oai:space-y-1">
-          <h3 id={titleId} className="oai:flex oai:items-center oai:gap-2 oai:text-sm oai:font-medium">
-            <span className="oai:truncate oai:font-mono">{id}</span>
-            <Badge variant="secondary" className="oai:font-normal">
+      <header className="oakai:flex oakai:items-start oakai:justify-between oakai:gap-4">
+        <div className="oakai:min-w-0 oakai:space-y-1">
+          <h3 id={titleId} className="oakai:flex oakai:items-center oakai:gap-2 oakai:text-sm oakai:font-medium">
+            <span className="oakai:truncate oakai:font-mono">{id}</span>
+            <Badge variant="secondary" className="oakai:font-normal">
               {TYPE_LABELS[view.type]}
             </Badge>
           </h3>
           {question?.instructions ? (
-            <p className="oai:text-sm oai:text-pretty oai:text-muted-foreground">
+            <p className="oakai:text-sm oakai:text-pretty oakai:text-muted-foreground">
               {question.instructions}
             </p>
           ) : null}
         </div>
         {view.confidence !== undefined ? (
-          <div className="oai:shrink-0 oai:text-right">
-            <p className="oai:text-lg oai:leading-6 oai:font-semibold oai:tabular-nums">
+          <div className="oakai:shrink-0 oakai:text-right">
+            <p className="oakai:text-lg oakai:leading-6 oakai:font-semibold oakai:tabular-nums">
               {formatPercent(view.confidence)}
             </p>
-            <p className="oai:text-xs oai:text-muted-foreground">confidence</p>
+            <p className="oakai:text-xs oakai:text-muted-foreground">confidence</p>
           </div>
         ) : null}
       </header>
 
-      <div className="oai:flex oai:flex-wrap oai:items-center oai:gap-2">
-        <span className="oai:text-xs oai:text-muted-foreground">Answer</span>
-        <Badge data-testid="decision-answer" className="oai:px-2.5 oai:py-1 oai:text-sm oai:tabular-nums">
+      <div className="oakai:flex oakai:flex-wrap oakai:items-center oakai:gap-2">
+        <span className="oakai:text-xs oakai:text-muted-foreground">Answer</span>
+        <Badge data-testid="decision-answer" className="oakai:px-2.5 oakai:py-1 oakai:text-sm oakai:tabular-nums">
           {view.badge}
         </Badge>
         {view.detail ? (
-          <span data-testid="decision-detail" className="oai:text-sm oai:text-muted-foreground">
+          <span data-testid="decision-detail" className="oakai:text-sm oakai:text-muted-foreground">
             {view.detail}
           </span>
         ) : null}
@@ -743,7 +743,7 @@ function ProbabilityBars({ bars, ordinal }: { bars: Bar[]; ordinal: boolean }) {
   return (
     <ul
       aria-label={ordinal ? 'Probabilities by level, lowest first' : 'Probabilities'}
-      className="oai:flex oai:flex-col oai:gap-2"
+      className="oakai:flex oakai:flex-col oakai:gap-2"
     >
       {bars.map((bar, i) => {
         const percent = Math.min(100, Math.max(0, bar.p * 100));
@@ -751,22 +751,22 @@ function ProbabilityBars({ bars, ordinal }: { bars: Bar[]; ordinal: boolean }) {
           <li
             key={`${bar.label}-${i}`}
             data-winner={bar.winner || undefined}
-            className="oai:grid oai:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3.75rem] oai:items-center oai:gap-3 oai:text-sm"
+            className="oakai:grid oakai:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3.75rem] oakai:items-center oakai:gap-3 oakai:text-sm"
           >
             <span
               className={cn(
-                'oai:truncate',
-                bar.winner ? 'oai:font-medium oai:text-foreground' : 'oai:text-muted-foreground',
+                'oakai:truncate',
+                bar.winner ? 'oakai:font-medium oakai:text-foreground' : 'oakai:text-muted-foreground',
               )}
               title={bar.label}
             >
               {bar.label}
             </span>
-            <span aria-hidden className="oai:h-2 oai:overflow-hidden oai:rounded-full oai:bg-muted">
+            <span aria-hidden className="oakai:h-2 oakai:overflow-hidden oakai:rounded-full oakai:bg-muted">
               <span
                 className={cn(
-                  'oai:block oai:h-full oai:rounded-full oai:transition-[width] oai:duration-500',
-                  bar.winner ? 'oai:bg-primary' : 'oai:bg-muted-foreground/35',
+                  'oakai:block oakai:h-full oakai:rounded-full oakai:transition-[width] oakai:duration-500',
+                  bar.winner ? 'oakai:bg-primary' : 'oakai:bg-muted-foreground/35',
                 )}
                 // A sliver for tiny shares, so a listed option never looks like a missing bar.
                 style={{ width: `${bar.p > 0 ? Math.max(percent, 1) : 0}%` }}
@@ -774,8 +774,8 @@ function ProbabilityBars({ bars, ordinal }: { bars: Bar[]; ordinal: boolean }) {
             </span>
             <span
               className={cn(
-                'oai:text-right oai:text-xs oai:tabular-nums',
-                bar.winner ? 'oai:font-medium oai:text-foreground' : 'oai:text-muted-foreground',
+                'oakai:text-right oakai:text-xs oakai:tabular-nums',
+                bar.winner ? 'oakai:font-medium oakai:text-foreground' : 'oakai:text-muted-foreground',
               )}
             >
               {formatPercent(bar.p)}
@@ -792,22 +792,22 @@ function Diagnostics({ rows, label }: { rows: { key: string; text: string }[]; l
     <Collapsible>
       <CollapsibleTrigger
         className={cn(
-          'oai:group oai:flex oai:cursor-pointer oai:items-center oai:gap-1 oai:rounded-sm oai:text-xs oai:font-medium oai:text-muted-foreground oai:transition-colors oai:hover:text-foreground',
+          'oakai:group oakai:flex oakai:cursor-pointer oakai:items-center oakai:gap-1 oakai:rounded-sm oakai:text-xs oakai:font-medium oakai:text-muted-foreground oakai:transition-colors oakai:hover:text-foreground',
           focusRingClassName,
         )}
       >
         <ChevronDownIcon
           aria-hidden
-          className="oai:size-3 oai:-rotate-90 oai:transition-transform oai:duration-200 oai:group-data-[state=open]:rotate-0"
+          className="oakai:size-3 oakai:-rotate-90 oakai:transition-transform oakai:duration-200 oakai:group-data-[state=open]:rotate-0"
         />
         {label}
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <dl className="oai:mt-2 oai:grid oai:grid-cols-[auto_minmax(0,1fr)] oai:gap-x-3 oai:gap-y-1 oai:rounded-md oai:bg-muted/50 oai:p-2.5 oai:font-mono oai:text-xs">
+        <dl className="oakai:mt-2 oakai:grid oakai:grid-cols-[auto_minmax(0,1fr)] oakai:gap-x-3 oakai:gap-y-1 oakai:rounded-md oakai:bg-muted/50 oakai:p-2.5 oakai:font-mono oakai:text-xs">
           {rows.map((row) => (
-            <div key={row.key} className="oai:contents">
-              <dt className="oai:text-muted-foreground">{row.key}</dt>
-              <dd className="oai:break-all">{row.text}</dd>
+            <div key={row.key} className="oakai:contents">
+              <dt className="oakai:text-muted-foreground">{row.key}</dt>
+              <dd className="oakai:break-all">{row.text}</dd>
             </div>
           ))}
         </dl>
@@ -823,16 +823,16 @@ function DecisionWelcome({ onPick }: { onPick: (preset: DecisionPreset) => void 
       icon={<ListChecksIcon />}
       title="Ask for a decision"
       description="Describe a state, ask questions with fixed answers, and see how likely each answer is."
-      className="oai:min-h-80"
+      className="oakai:min-h-80"
       actions={
-        <div className="oai:flex oai:max-w-xl oai:flex-wrap oai:justify-center oai:gap-2">
+        <div className="oakai:flex oakai:max-w-xl oakai:flex-wrap oakai:justify-center oakai:gap-2">
           {PRESETS.map((preset) => (
             <Button
               key={preset.title}
               type="button"
               variant="outline"
               size="sm"
-              className="oai:rounded-full"
+              className="oakai:rounded-full"
               title={preset.description}
               onClick={() => onPick(preset)}
             >

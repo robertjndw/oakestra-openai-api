@@ -9,7 +9,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
 )
 
 const (

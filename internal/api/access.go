@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/auth"
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/auth"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
 )
 
 type meQuota struct {

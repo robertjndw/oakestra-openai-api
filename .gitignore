@@ -20,6 +20,6 @@ coverage.*
 
 # OS / editor noise
 .DS_Store
-/ooa-*
+/oakai-*
 
 __pycache__/

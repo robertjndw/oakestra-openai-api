@@ -83,11 +83,11 @@ function modelColor(modelId: string): string {
 }
 
 /** The model's color as a small square; a deployment whose model was deleted gets a grey one. */
-export function Swatch({ modelId, className = 'oai:size-2.5' }: { modelId?: string; className?: string }) {
+export function Swatch({ modelId, className = 'oakai:size-2.5' }: { modelId?: string; className?: string }) {
   return (
     <span
       aria-hidden
-      className={`oai:shrink-0 oai:rounded-sm ${modelId ? '' : 'oai:bg-muted-foreground/40'} ${className}`}
+      className={`oakai:shrink-0 oakai:rounded-sm ${modelId ? '' : 'oakai:bg-muted-foreground/40'} ${className}`}
       style={modelId ? { backgroundColor: modelColor(modelId) } : undefined}
     />
   );
@@ -156,17 +156,17 @@ const DRAIN_HEIGHT = 40;
 const cardHeight = (slots: number, drains = 0) =>
   CARD_BASE_HEIGHT + Math.max(slots, 1) * SLOT_HEIGHT + drains * DRAIN_HEIGHT;
 
-export const GRAB = 'oai:cursor-grab oai:active:cursor-grabbing';
+export const GRAB = 'oakai:cursor-grab oakai:active:cursor-grabbing';
 
 const slotKey = (slot: Slot) => (slot.kind === 'added' ? `new-${slot.model.id}` : slot.deployment.id);
 
 /** No bar without `used`. The GPU meter leaves it out since models share the GPU. */
 function Meter({ label, value, used }: { label: string; value: string; used?: number }) {
   return (
-    <div className="oai:flex oai:min-w-0 oai:flex-col oai:gap-1.5">
-      <div className="oai:flex oai:items-baseline oai:justify-between oai:gap-2 oai:text-xs oai:leading-4">
-        <span className="oai:text-muted-foreground">{label}</span>
-        <span className="oai:truncate oai:font-medium oai:tabular-nums">{value}</span>
+    <div className="oakai:flex oakai:min-w-0 oakai:flex-col oakai:gap-1.5">
+      <div className="oakai:flex oakai:items-baseline oakai:justify-between oakai:gap-2 oakai:text-xs oakai:leading-4">
+        <span className="oakai:text-muted-foreground">{label}</span>
+        <span className="oakai:truncate oakai:font-medium oakai:tabular-nums">{value}</span>
       </div>
       {used === undefined ? null : (
         <Progress value={Math.min(Math.max(used, 0), 1) * 100} aria-label={`${label} in use`} />
@@ -188,11 +188,11 @@ export function DiffBadge({
   const Icon = added ? PlusIcon : MinusIcon;
   return (
     <span
-      className={`oai:inline-flex oai:items-center oai:gap-0.5 oai:px-1.5 oai:text-xs ${
-        added ? 'oai:bg-success/12 oai:text-success' : 'oai:bg-destructive/10 oai:text-destructive'
+      className={`oakai:inline-flex oakai:items-center oakai:gap-0.5 oakai:px-1.5 oakai:text-xs ${
+        added ? 'oakai:bg-success/12 oakai:text-success' : 'oakai:bg-destructive/10 oakai:text-destructive'
       } ${className}`}
     >
-      <Icon aria-hidden className="oai:size-3" />
+      <Icon aria-hidden className="oakai:size-3" />
       {children}
     </span>
   );
@@ -205,7 +205,7 @@ export function DiffBadge({
  */
 function DeployedBadge({ deployment }: { deployment: Deployment }) {
   const badge = (
-    <span className="oai:flex oai:min-w-0 oai:overflow-hidden">
+    <span className="oakai:flex oakai:min-w-0 oakai:overflow-hidden">
       <DeploymentBadge deployment={deployment} short />
     </span>
   );
@@ -225,7 +225,7 @@ function DeployedBadge({ deployment }: { deployment: Deployment }) {
     <Hint label={hint}>
       <button
         type="button"
-        className={cn('oai:flex oai:min-w-0 oai:cursor-help oai:rounded-sm', focusRingClassName)}
+        className={cn('oakai:flex oakai:min-w-0 oakai:cursor-help oakai:rounded-sm', focusRingClassName)}
       >
         {badge}
       </button>
@@ -252,22 +252,22 @@ function SlotChip({ node, slot }: { node: Node; slot: Slot }) {
 
   const surface =
     slot.kind === 'added'
-      ? 'oai:border-dashed oai:border-success/50 oai:bg-success/5'
+      ? 'oakai:border-dashed oakai:border-success/50 oakai:bg-success/5'
       : removing
-        ? 'oai:border-dashed oai:border-destructive/40 oai:bg-destructive/5'
-        : 'oai:bg-background';
+        ? 'oakai:border-dashed oakai:border-destructive/40 oakai:bg-destructive/5'
+        : 'oakai:bg-background';
   return (
     <li
-      className={`oai:flex oai:h-9 oai:items-center oai:gap-2 oai:rounded-md oai:border oai:pr-1 oai:pl-2.5 oai:transition-opacity ${surface} ${
-        lifted ? 'oai:opacity-40' : ''
+      className={`oakai:flex oakai:h-9 oakai:items-center oakai:gap-2 oakai:rounded-md oakai:border oakai:pr-1 oakai:pl-2.5 oakai:transition-opacity ${surface} ${
+        lifted ? 'oakai:opacity-40' : ''
       } ${movable ? GRAB : ''}`}
       {...dragProps(movable, name, () => board.onDragSlot(node, slot), board.onDragEnd)}
     >
-      <Swatch modelId={slot.model?.id} className={`oai:size-2.5 ${removing ? 'oai:opacity-50' : ''}`} />
+      <Swatch modelId={slot.model?.id} className={`oakai:size-2.5 ${removing ? 'oakai:opacity-50' : ''}`} />
       {/* min-w-16 keeps the name readable when a badge is long; the badge gives way instead. */}
       <span
-        className={`oai:min-w-16 oai:flex-1 oai:truncate oai:text-sm oai:font-medium ${
-          removing ? 'oai:text-muted-foreground oai:line-through' : ''
+        className={`oakai:min-w-16 oakai:flex-1 oakai:truncate oakai:text-sm oakai:font-medium ${
+          removing ? 'oakai:text-muted-foreground oakai:line-through' : ''
         }`}
       >
         {name}
@@ -276,7 +276,7 @@ function SlotChip({ node, slot }: { node: Node; slot: Slot }) {
         // How a staged slot differs from what runs today.
         <DiffBadge
           added={slot.kind === 'added'}
-          className="oai:shrink-0 oai:rounded-sm oai:leading-5 oai:font-medium"
+          className="oakai:shrink-0 oakai:rounded-sm oakai:leading-5 oakai:font-medium"
         >
           {slot.kind === 'added' ? 'New' : 'To remove'}
         </DiffBadge>
@@ -284,7 +284,7 @@ function SlotChip({ node, slot }: { node: Node; slot: Slot }) {
         <DeployedBadge deployment={deployed} />
       ) : null}
       {board.admin && !stopping ? (
-        <span className="oai:flex oai:shrink-0 oai:items-center">
+        <span className="oakai:flex oakai:shrink-0 oakai:items-center">
           {deployed?.state === 'failed' ? (
             <Hint label="Retry">
               <Button
@@ -338,13 +338,13 @@ function AddModelMenu({
     <DropdownMenu>
       <Hint label="Add a model">
         <DropdownMenuTrigger asChild>
-          <Button size="icon-sm" variant="ghost" aria-label={`Add a model to ${node.name}`} className="oai:-mr-1.5">
+          <Button size="icon-sm" variant="ghost" aria-label={`Add a model to ${node.name}`} className="oakai:-mr-1.5">
             <PlusIcon aria-hidden />
           </Button>
         </DropdownMenuTrigger>
       </Hint>
-      <DropdownMenuContent align="end" className="oai:w-64">
-        <DropdownMenuLabel className="oai:truncate">Place on {node.name}</DropdownMenuLabel>
+      <DropdownMenuContent align="end" className="oakai:w-64">
+        <DropdownMenuLabel className="oakai:truncate">Place on {node.name}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {board.models.length === 0 ? (
           <DropdownMenuItem disabled>No models yet</DropdownMenuItem>
@@ -356,12 +356,12 @@ function AddModelMenu({
                 key={model.id}
                 disabled={refusal !== null}
                 onSelect={() => board.onPlace(node, model)}
-                className="oai:items-start"
+                className="oakai:items-start"
               >
-                <Swatch modelId={model.id} className="oai:mt-1.5 oai:size-2.5" />
-                <span className="oai:min-w-0">
-                  <span className="oai:block oai:truncate">{model.name}</span>
-                  <span className="oai:block oai:text-xs oai:text-muted-foreground">
+                <Swatch modelId={model.id} className="oakai:mt-1.5 oakai:size-2.5" />
+                <span className="oakai:min-w-0">
+                  <span className="oakai:block oakai:truncate">{model.name}</span>
+                  <span className="oakai:block oakai:text-xs oakai:text-muted-foreground">
                     {refusal ?? formatResources(model)}
                   </span>
                 </span>
@@ -378,9 +378,9 @@ function AddModelMenu({
 function BlockedNotice({ node, reason }: { node: Node; reason: string }) {
   const Icon = node.active ? TriangleAlertIcon : PowerOffIcon;
   return (
-    <p className="oai:flex oai:h-7 oai:items-center oai:gap-2 oai:rounded-md oai:bg-muted oai:px-2.5 oai:text-xs oai:leading-3.5 oai:text-muted-foreground">
-      <Icon aria-hidden className={`oai:size-4 oai:shrink-0 ${node.active ? 'oai:text-warning' : 'oai:text-muted-foreground'}`} />
-      <span className="oai:line-clamp-2">{reason}</span>
+    <p className="oakai:flex oakai:h-7 oakai:items-center oakai:gap-2 oakai:rounded-md oakai:bg-muted oakai:px-2.5 oakai:text-xs oakai:leading-3.5 oakai:text-muted-foreground">
+      <Icon aria-hidden className={`oakai:size-4 oakai:shrink-0 ${node.active ? 'oakai:text-warning' : 'oakai:text-muted-foreground'}`} />
+      <span className="oakai:line-clamp-2">{reason}</span>
     </p>
   );
 }
@@ -394,9 +394,9 @@ function DrainNotice({ drain }: { drain: Drain }) {
   const board = useBoard();
   const clear = useClearDrain();
   return (
-    <p className="oai:flex oai:h-7 oai:items-center oai:gap-2 oai:rounded-md oai:bg-warning/10 oai:pr-1 oai:pl-2.5 oai:text-xs oai:leading-3.5 oai:text-muted-foreground">
-      <LoaderCircleIcon aria-hidden className="oai:size-4 oai:shrink-0 oai:animate-spin oai:text-warning" />
-      <span className="oai:line-clamp-2 oai:flex-1">
+    <p className="oakai:flex oakai:h-7 oakai:items-center oakai:gap-2 oakai:rounded-md oakai:bg-warning/10 oakai:pr-1 oakai:pl-2.5 oakai:text-xs oakai:leading-3.5 oakai:text-muted-foreground">
+      <LoaderCircleIcon aria-hidden className="oakai:size-4 oakai:shrink-0 oakai:animate-spin oakai:text-warning" />
+      <span className="oakai:line-clamp-2 oakai:flex-1">
         {drain.model_name} may still be downloading here until {formatClock(drain.until)}
       </span>
       {board.admin ? (
@@ -404,7 +404,7 @@ function DrainNotice({ drain }: { drain: Drain }) {
           <Button
             size="xs"
             variant="ghost"
-            className="oai:shrink-0"
+            className="oakai:shrink-0"
             aria-label={`Clear the ${drain.model_name} download on this node`}
             disabled={clear.isPending}
             onClick={() => clear.mutate(drain)}
@@ -432,24 +432,24 @@ export function WorkerCard({ node }: { node: Node }) {
   const target = useDropTarget(accepts, () => board.onDrop(node));
 
   const frame = blocked
-    ? `oai:bg-muted/40 ${dragging ? 'oai:opacity-60' : ''}`
+    ? `oakai:bg-muted/40 ${dragging ? 'oakai:opacity-60' : ''}`
     : accepts
       ? target.over
-        ? 'oai:border-primary oai:bg-card oai:shadow-xs oai:ring-2 oai:ring-primary/30'
-        : 'oai:border-primary/50 oai:bg-card oai:shadow-xs'
-      : 'oai:bg-card oai:shadow-xs';
+        ? 'oakai:border-primary oakai:bg-card oakai:shadow-xs oakai:ring-2 oakai:ring-primary/30'
+        : 'oakai:border-primary/50 oakai:bg-card oakai:shadow-xs'
+      : 'oakai:bg-card oakai:shadow-xs';
 
   return (
     <div
       data-testid={`node-${node.name}`}
-      className={`oai:relative oai:flex oai:h-full oai:flex-col oai:gap-3 oai:rounded-lg oai:border oai:p-3 oai:transition-[box-shadow,border-color,opacity] ${frame}`}
+      className={`oakai:relative oakai:flex oakai:h-full oakai:flex-col oakai:gap-3 oakai:rounded-lg oakai:border oakai:p-3 oakai:transition-[box-shadow,border-color,opacity] ${frame}`}
       {...target.handlers}
     >
-      <div className="oai:flex oai:h-9 oai:items-center oai:gap-2.5">
+      <div className="oakai:flex oakai:h-9 oakai:items-center oakai:gap-2.5">
         <StatusDot tone={!node.active ? 'neutral' : blocked ? 'warning' : 'success'} />
-        <div className="oai:min-w-0 oai:flex-1">
-          <h3 className="oai:truncate oai:text-sm oai:leading-5 oai:font-semibold">{node.name}</h3>
-          <p className="oai:truncate oai:text-xs oai:leading-4 oai:text-muted-foreground oai:tabular-nums">
+        <div className="oakai:min-w-0 oakai:flex-1">
+          <h3 className="oakai:truncate oakai:text-sm oakai:leading-5 oakai:font-semibold">{node.name}</h3>
+          <p className="oakai:truncate oakai:text-xs oakai:leading-4 oakai:text-muted-foreground oakai:tabular-nums">
             {node.vcpus} vCPU · {node.architecture} · {node.ip}
           </p>
         </div>
@@ -464,7 +464,7 @@ export function WorkerCard({ node }: { node: Node }) {
       {blocked ? (
         <BlockedNotice node={node} reason={blocked} />
       ) : (
-        <div className="oai:grid oai:h-7 oai:grid-cols-2 oai:gap-x-4">
+        <div className="oakai:grid oakai:h-7 oakai:grid-cols-2 oakai:gap-x-4">
           <Meter
             label="Memory"
             value={`${formatMb(left.memoryFree)} free`}
@@ -474,13 +474,13 @@ export function WorkerCard({ node }: { node: Node }) {
         </div>
       )}
       {slots.length > 0 ? (
-        <ul className="oai:space-y-1.5">
+        <ul className="oakai:space-y-1.5">
           {slots.map((slot) => (
             <SlotChip key={slotKey(slot)} node={node} slot={slot} />
           ))}
         </ul>
       ) : (
-        <p className="oai:flex oai:h-9 oai:items-center oai:justify-center oai:rounded-md oai:bg-muted/50 oai:text-xs oai:text-muted-foreground">
+        <p className="oakai:flex oakai:h-9 oakai:items-center oakai:justify-center oakai:rounded-md oakai:bg-muted/50 oakai:text-xs oakai:text-muted-foreground">
           No models on this node
         </p>
       )}
@@ -492,25 +492,25 @@ export function WorkerCard({ node }: { node: Node }) {
         // the h-9 header), so the node stays identifiable and the card keeps its height. A
         // blocked node already says why in its notice and gets no second copy here.
         <div
-          className={`oai:pointer-events-none oai:absolute oai:inset-x-1.5 oai:top-[54px] oai:bottom-1.5 oai:flex oai:items-center oai:justify-center oai:gap-2 oai:rounded-lg oai:px-4 oai:text-center oai:backdrop-blur-[1px] oai:transition-colors ${
+          className={`oakai:pointer-events-none oakai:absolute oakai:inset-x-1.5 oakai:top-[54px] oakai:bottom-1.5 oakai:flex oakai:items-center oakai:justify-center oakai:gap-2 oakai:rounded-lg oakai:px-4 oakai:text-center oakai:backdrop-blur-[1px] oakai:transition-colors ${
             accepts
               ? target.over
-                ? 'oai:border-2 oai:border-primary oai:bg-card/90 oai:text-primary'
-                : 'oai:border-2 oai:border-dashed oai:border-primary/50 oai:bg-card/85 oai:text-primary'
-              : 'oai:border oai:border-dashed oai:bg-muted/90 oai:text-muted-foreground'
+                ? 'oakai:border-2 oakai:border-primary oakai:bg-card/90 oakai:text-primary'
+                : 'oakai:border-2 oakai:border-dashed oakai:border-primary/50 oakai:bg-card/85 oakai:text-primary'
+              : 'oakai:border oakai:border-dashed oakai:bg-muted/90 oakai:text-muted-foreground'
           }`}
         >
           {accepts ? (
             <>
-              <CirclePlusIcon aria-hidden className="oai:size-4 oai:shrink-0" />
-              <span className="oai:min-w-0 oai:truncate oai:text-sm oai:font-medium">
+              <CirclePlusIcon aria-hidden className="oakai:size-4 oakai:shrink-0" />
+              <span className="oakai:min-w-0 oakai:truncate oakai:text-sm oakai:font-medium">
                 Drop to place {drag.model.name}
               </span>
             </>
           ) : (
             <>
-              <BanIcon aria-hidden className="oai:size-4 oai:shrink-0" />
-              <span className="oai:line-clamp-3 oai:text-xs oai:leading-4">{refusal}</span>
+              <BanIcon aria-hidden className="oakai:size-4 oakai:shrink-0" />
+              <span className="oakai:line-clamp-3 oakai:text-xs oakai:leading-4">{refusal}</span>
             </>
           )}
         </div>
@@ -525,19 +525,19 @@ export function ClusterFrame({ name, workers }: { name: string; workers: number 
       aria-label={`Cluster ${name}`}
       // Empty space inside a frame pans the canvas like the background does.
       data-canvas-surface
-      className="oai:h-full oai:rounded-lg oai:border oai:bg-background/70 oai:px-5 oai:pt-4"
+      className="oakai:h-full oakai:rounded-lg oakai:border oakai:bg-background/70 oakai:px-5 oakai:pt-4"
     >
       {/* Click-through, so grabbing the title pans like the rest of the frame. */}
-      <header className="oai:pointer-events-none oai:flex oai:h-6 oai:items-center oai:justify-between oai:gap-2">
+      <header className="oakai:pointer-events-none oakai:flex oakai:h-6 oakai:items-center oakai:justify-between oakai:gap-2">
         {/* Routes pass through the header into the first row, so the name stops before the
             first card's center and the count goes on the right. */}
-        <span className="oai:flex oai:min-w-0 oai:items-center oai:gap-2" style={{ maxWidth: CARD_WIDTH / 2 - 12 }}>
-          <BoxesIcon aria-hidden className="oai:size-4 oai:shrink-0 oai:text-muted-foreground" />
-          <h2 className="oai:truncate oai:text-sm oai:font-semibold" title={name}>
+        <span className="oakai:flex oakai:min-w-0 oakai:items-center oakai:gap-2" style={{ maxWidth: CARD_WIDTH / 2 - 12 }}>
+          <BoxesIcon aria-hidden className="oakai:size-4 oakai:shrink-0 oakai:text-muted-foreground" />
+          <h2 className="oakai:truncate oakai:text-sm oakai:font-semibold" title={name}>
             {name}
           </h2>
         </span>
-        <span className="oai:shrink-0 oai:rounded-full oai:bg-muted oai:px-2 oai:text-xs oai:leading-5 oai:text-muted-foreground oai:tabular-nums">
+        <span className="oakai:shrink-0 oakai:rounded-full oakai:bg-muted oakai:px-2 oakai:text-xs oakai:leading-5 oakai:text-muted-foreground oakai:tabular-nums">
           {plural(workers, 'node')}
         </span>
       </header>
@@ -709,7 +709,7 @@ export function RouteLines({
       data-testid="routes"
       width={width}
       height={height}
-      className="oai:pointer-events-none oai:absolute oai:top-0 oai:left-0 oai:overflow-visible"
+      className="oakai:pointer-events-none oakai:absolute oakai:top-0 oakai:left-0 oakai:overflow-visible"
       fill="none"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -717,21 +717,21 @@ export function RouteLines({
       {planned.length > 0 ? (
         <path
           d={path(planned)}
-          className="oai:stroke-muted-foreground/45"
+          className="oakai:stroke-muted-foreground/45"
           strokeWidth={1.5}
           strokeDasharray="5 5"
         />
       ) : null}
       {live.length > 0 ? (
         // Same green as the ready badge.
-        <g className="oai:text-success">
+        <g className="oakai:text-success">
           <path d={path(live)} stroke="currentColor" strokeOpacity={0.5} strokeWidth={2} />
           <path
             d={path(live)}
             stroke="currentColor"
             strokeWidth={3}
             strokeDasharray="1 23"
-            className="oai:route-flow"
+            className="oakai:route-flow"
           />
         </g>
       ) : null}
@@ -744,7 +744,7 @@ export function RouteLines({
             cy={cy}
             r={4}
             strokeWidth={2}
-            className={`oai:fill-card ${route === 'live' ? 'oai:stroke-success' : 'oai:stroke-muted-foreground/60'}`}
+            className={`oakai:fill-card ${route === 'live' ? 'oakai:stroke-success' : 'oakai:stroke-muted-foreground/60'}`}
           />
         );
       })}
@@ -753,7 +753,7 @@ export function RouteLines({
         cy={origin[1]}
         r={4.5}
         strokeWidth={2}
-        className={`oai:fill-card ${live.length > 0 ? 'oai:stroke-success' : 'oai:stroke-muted-foreground/60'}`}
+        className={`oakai:fill-card ${live.length > 0 ? 'oakai:stroke-success' : 'oakai:stroke-muted-foreground/60'}`}
       />
     </svg>
   );
@@ -762,7 +762,7 @@ export function RouteLines({
 /** A sample of each kind of line, for the gateway's legend. */
 function LineSample({ live }: { live: boolean }) {
   return (
-    <svg aria-hidden width="18" height="6" className="oai:shrink-0 oai:overflow-visible">
+    <svg aria-hidden width="18" height="6" className="oakai:shrink-0 oakai:overflow-visible">
       <line
         x1="1"
         y1="3"
@@ -771,7 +771,7 @@ function LineSample({ live }: { live: boolean }) {
         strokeLinecap="round"
         strokeWidth={live ? 2 : 1.5}
         strokeDasharray={live ? undefined : '3 3'}
-        className={live ? 'oai:stroke-success' : 'oai:stroke-muted-foreground/60'}
+        className={live ? 'oakai:stroke-success' : 'oakai:stroke-muted-foreground/60'}
       />
     </svg>
   );
@@ -783,18 +783,18 @@ export function GatewayCard({ endpoint, live, planned }: { endpoint: string; liv
     <section
       aria-label="API gateway"
       data-testid="gateway"
-      className="oai:flex oai:h-full oai:flex-col oai:overflow-hidden oai:rounded-lg oai:border oai:bg-card oai:shadow-xs"
+      className="oakai:flex oakai:h-full oakai:flex-col oakai:overflow-hidden oakai:rounded-lg oakai:border oakai:bg-card oakai:shadow-xs"
     >
-      <div className="oai:flex oai:flex-1 oai:items-center oai:gap-3 oai:px-3">
+      <div className="oakai:flex oakai:flex-1 oakai:items-center oakai:gap-3 oakai:px-3">
         <span
           aria-hidden
-          className="oai:flex oai:size-9 oai:shrink-0 oai:items-center oai:justify-center oai:rounded-lg oai:border oai:text-muted-foreground"
+          className="oakai:flex oakai:size-9 oakai:shrink-0 oakai:items-center oakai:justify-center oakai:rounded-lg oakai:border oakai:text-muted-foreground"
         >
-          <NetworkIcon className="oai:size-4" />
+          <NetworkIcon className="oakai:size-4" />
         </span>
-        <div className="oai:min-w-0 oai:flex-1">
-          <h2 className="oai:truncate oai:text-sm oai:leading-5 oai:font-semibold">OpenAI API</h2>
-          <p className="oai:truncate oai:font-mono oai:text-xs oai:text-muted-foreground" title={endpoint}>
+        <div className="oakai:min-w-0 oakai:flex-1">
+          <h2 className="oakai:truncate oakai:text-sm oakai:leading-5 oakai:font-semibold">OakAI</h2>
+          <p className="oakai:truncate oakai:font-mono oakai:text-xs oakai:text-muted-foreground" title={endpoint}>
             {endpoint}
           </p>
         </div>
@@ -802,12 +802,12 @@ export function GatewayCard({ endpoint, live, planned }: { endpoint: string; liv
           {live === 0 ? 'No routes' : plural(live, 'route')}
         </StatusBadge>
       </div>
-      <div className="oai:flex oai:h-8 oai:items-center oai:justify-center oai:gap-4 oai:border-t oai:bg-muted/40 oai:px-3 oai:text-xs oai:text-muted-foreground">
-        <span className="oai:flex oai:items-center oai:gap-1.5">
+      <div className="oakai:flex oakai:h-8 oakai:items-center oakai:justify-center oakai:gap-4 oakai:border-t oakai:bg-muted/40 oakai:px-3 oakai:text-xs oakai:text-muted-foreground">
+        <span className="oakai:flex oakai:items-center oakai:gap-1.5">
           <LineSample live />
           Serving
         </span>
-        <span className="oai:flex oai:items-center oai:gap-1.5">
+        <span className="oakai:flex oakai:items-center oakai:gap-1.5">
           <LineSample live={false} />
           Starting or staged
         </span>

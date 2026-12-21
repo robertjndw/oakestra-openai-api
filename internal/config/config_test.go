@@ -10,8 +10,8 @@ import (
 
 func base() map[string]string {
 	return map[string]string{
-		"OOA_OAKESTRA_USER":     "ooa",
-		"OOA_OAKESTRA_PASSWORD": "secret",
+		"OAKAI_OAKESTRA_USER":     "ooa",
+		"OAKAI_OAKESTRA_PASSWORD": "secret",
 	}
 }
 
@@ -72,16 +72,16 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadParsesEverything(t *testing.T) {
 	c, err := LoadFrom(with(base(),
-		"OOA_LOG_LEVEL", "debug",
-		"OOA_PUBLIC_URL", "https://llm.example.org",
-		"OOA_ENGINE_PORT_RANGE", "20000-20009",
-		"OOA_CLUSTER_ABSTRACTOR_OVERRIDES", "c1=http://10.0.0.1:11012,c2=https://ra.example/base/",
-		"OOA_POLL_INTERVAL", "1s",
-		"OOA_MAX_BODY_BYTES", "1048576",
-		"OOA_DEBUG_HEADERS", "true",
-		"OOA_ADMIN_AUTH", "none",
-		"OOA_MODEL_CSI_ASYNC_MOUNT", "false",
-		"OOA_MODEL_CSI_STATUS_TOKEN", "tok",
+		"OAKAI_LOG_LEVEL", "debug",
+		"OAKAI_PUBLIC_URL", "https://llm.example.org",
+		"OAKAI_ENGINE_PORT_RANGE", "20000-20009",
+		"OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES", "c1=http://10.0.0.1:11012,c2=https://ra.example/base/",
+		"OAKAI_POLL_INTERVAL", "1s",
+		"OAKAI_MAX_BODY_BYTES", "1048576",
+		"OAKAI_DEBUG_HEADERS", "true",
+		"OAKAI_ADMIN_AUTH", "none",
+		"OAKAI_MODEL_CSI_ASYNC_MOUNT", "false",
+		"OAKAI_MODEL_CSI_STATUS_TOKEN", "tok",
 	))
 	if err != nil {
 		t.Fatalf("LoadFrom: %v", err)
@@ -111,7 +111,7 @@ func TestLoadParsesEverything(t *testing.T) {
 		t.Errorf("ipv6 = %q", got)
 	}
 	joined := strings.Join(c.Warnings(), "\n")
-	for _, want := range []string{"OOA_ADMIN_AUTH=none", "OOA_DEBUG_HEADERS", "OOA_MODEL_CSI_STATUS_TOKEN"} {
+	for _, want := range []string{"OAKAI_ADMIN_AUTH=none", "OAKAI_DEBUG_HEADERS", "OAKAI_MODEL_CSI_STATUS_TOKEN"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("warnings %q lack %q", joined, want)
 		}
@@ -139,24 +139,24 @@ func TestValidateErrors(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{"public url bad scheme", with(base(), "OOA_PUBLIC_URL", "ftp://x"), "OOA_PUBLIC_URL"},
-		{"no user", with(base(), "OOA_OAKESTRA_USER", ""), "OOA_OAKESTRA_USER"},
-		{"same listeners", with(base(), "OOA_ADMIN_LISTEN", ":8080"), "must differ"},
-		{"bad admin auth", with(base(), "OOA_ADMIN_AUTH", "jwt"), "OOA_ADMIN_AUTH"},
-		{"bad auth url", with(base(), "OOA_AUTH_URL", "system_manager"), "OOA_AUTH_URL"},
-		{"bad app name", with(base(), "OOA_APP_NAME", "openai-api"), "OOA_APP_NAME"},
-		{"bad override", with(base(), "OOA_CLUSTER_ABSTRACTOR_OVERRIDES", "c1=10.0.0.1"), "OOA_CLUSTER_ABSTRACTOR_OVERRIDES"},
-		{"relative mount", with(base(), "OOA_MODEL_MOUNT_PATH", "model"), "OOA_MODEL_MOUNT_PATH"},
-		{"tiny interval", with(base(), "OOA_POLL_INTERVAL", "10ms"), "OOA_POLL_INTERVAL"},
-		{"no attempts", with(base(), "OOA_MAX_ATTEMPTS", "0"), "OOA_MAX_ATTEMPTS"},
-		{"inverted ports", with(base(), "OOA_ENGINE_PORT_RANGE", "19000-18000"), "port range"},
-		{"ports not a range", with(base(), "OOA_ENGINE_PORT_RANGE", "18000"), "port range"},
-		{"bad duration", with(base(), "OOA_SCHEDULE_TIMEOUT", "soon"), "OOA_SCHEDULE_TIMEOUT"},
-		{"bad size", with(base(), "OOA_MAX_BODY_BYTES", "big"), "OOA_MAX_BODY_BYTES"},
-		{"status port too high", with(base(), "OOA_MODEL_CSI_STATUS_PORT", "70000"), "OOA_MODEL_CSI_STATUS_PORT"},
-		{"status port negative", with(base(), "OOA_MODEL_CSI_STATUS_PORT", "-1"), "OOA_MODEL_CSI_STATUS_PORT"},
-		{"status port not a number", with(base(), "OOA_MODEL_CSI_STATUS_PORT", "grpc"), "OOA_MODEL_CSI_STATUS_PORT"},
-		{"bad async mount", with(base(), "OOA_MODEL_CSI_ASYNC_MOUNT", "maybe"), "OOA_MODEL_CSI_ASYNC_MOUNT"},
+		{"public url bad scheme", with(base(), "OAKAI_PUBLIC_URL", "ftp://x"), "OAKAI_PUBLIC_URL"},
+		{"no user", with(base(), "OAKAI_OAKESTRA_USER", ""), "OAKAI_OAKESTRA_USER"},
+		{"same listeners", with(base(), "OAKAI_ADMIN_LISTEN", ":8080"), "must differ"},
+		{"bad admin auth", with(base(), "OAKAI_ADMIN_AUTH", "jwt"), "OAKAI_ADMIN_AUTH"},
+		{"bad auth url", with(base(), "OAKAI_AUTH_URL", "system_manager"), "OAKAI_AUTH_URL"},
+		{"bad app name", with(base(), "OAKAI_APP_NAME", "oak-ai"), "OAKAI_APP_NAME"},
+		{"bad override", with(base(), "OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES", "c1=10.0.0.1"), "OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES"},
+		{"relative mount", with(base(), "OAKAI_MODEL_MOUNT_PATH", "model"), "OAKAI_MODEL_MOUNT_PATH"},
+		{"tiny interval", with(base(), "OAKAI_POLL_INTERVAL", "10ms"), "OAKAI_POLL_INTERVAL"},
+		{"no attempts", with(base(), "OAKAI_MAX_ATTEMPTS", "0"), "OAKAI_MAX_ATTEMPTS"},
+		{"inverted ports", with(base(), "OAKAI_ENGINE_PORT_RANGE", "19000-18000"), "port range"},
+		{"ports not a range", with(base(), "OAKAI_ENGINE_PORT_RANGE", "18000"), "port range"},
+		{"bad duration", with(base(), "OAKAI_SCHEDULE_TIMEOUT", "soon"), "OAKAI_SCHEDULE_TIMEOUT"},
+		{"bad size", with(base(), "OAKAI_MAX_BODY_BYTES", "big"), "OAKAI_MAX_BODY_BYTES"},
+		{"status port too high", with(base(), "OAKAI_MODEL_CSI_STATUS_PORT", "70000"), "OAKAI_MODEL_CSI_STATUS_PORT"},
+		{"status port negative", with(base(), "OAKAI_MODEL_CSI_STATUS_PORT", "-1"), "OAKAI_MODEL_CSI_STATUS_PORT"},
+		{"status port not a number", with(base(), "OAKAI_MODEL_CSI_STATUS_PORT", "grpc"), "OAKAI_MODEL_CSI_STATUS_PORT"},
+		{"bad async mount", with(base(), "OAKAI_MODEL_CSI_ASYNC_MOUNT", "maybe"), "OAKAI_MODEL_CSI_ASYNC_MOUNT"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -175,14 +175,14 @@ func TestValidateErrors(t *testing.T) {
 // service account and system manager URL are neither needed nor checked.
 func TestP2PPlane(t *testing.T) {
 	p2p := map[string]string{"ORCHESTRATION_PLANE": "p2p", "OAKESTRA_API_SOCKET": "/run/oakestra/api.sock"}
-	c, err := LoadFrom(with(p2p, "OOA_OAKESTRA_API", "not a url", "OOA_AUTH_URL", "neither"))
+	c, err := LoadFrom(with(p2p, "OAKAI_OAKESTRA_API", "not a url", "OAKAI_AUTH_URL", "neither"))
 	if err != nil {
 		t.Fatalf("LoadFrom: %v", err)
 	}
 	if !c.P2P() || c.APISocket != "/run/oakestra/api.sock" || c.AdminAuth != AdminAuthHeaders {
 		t.Fatalf("config = plane %q socket %q auth %q", c.Plane, c.APISocket, c.AdminAuth)
 	}
-	if c, err := LoadFrom(with(p2p, "OOA_ADMIN_AUTH", "none")); err != nil || c.AdminAuth != AdminAuthNone {
+	if c, err := LoadFrom(with(p2p, "OAKAI_ADMIN_AUTH", "none")); err != nil || c.AdminAuth != AdminAuthNone {
 		t.Fatalf("explicit none: %q, %v", c.AdminAuth, err)
 	}
 	for name, plane := range map[string]string{"root": "root", "cluster": "cluster", "unset": ""} {
@@ -198,10 +198,10 @@ func TestP2PPlane(t *testing.T) {
 	}{
 		{"no socket", map[string]string{"ORCHESTRATION_PLANE": "p2p"}, "OAKESTRA_API_SOCKET"},
 		{"relative socket", with(p2p, "OAKESTRA_API_SOCKET", "api.sock"), "OAKESTRA_API_SOCKET"},
-		{"introspect without a system manager", with(p2p, "OOA_ADMIN_AUTH", "introspect"), "OOA_ADMIN_AUTH=introspect"},
-		{"headers outside p2p", with(base(), "OOA_ADMIN_AUTH", "headers"), "OOA_ADMIN_AUTH=headers"},
-		{"headers on a root", with(base(), "OOA_ADMIN_AUTH", "headers", "ORCHESTRATION_PLANE", "root"), "OOA_ADMIN_AUTH=headers"},
-		{"no service account on a root", map[string]string{"ORCHESTRATION_PLANE": "root"}, "OOA_OAKESTRA_USER"},
+		{"introspect without a system manager", with(p2p, "OAKAI_ADMIN_AUTH", "introspect"), "OAKAI_ADMIN_AUTH=introspect"},
+		{"headers outside p2p", with(base(), "OAKAI_ADMIN_AUTH", "headers"), "OAKAI_ADMIN_AUTH=headers"},
+		{"headers on a root", with(base(), "OAKAI_ADMIN_AUTH", "headers", "ORCHESTRATION_PLANE", "root"), "OAKAI_ADMIN_AUTH=headers"},
+		{"no service account on a root", map[string]string{"ORCHESTRATION_PLANE": "root"}, "OAKAI_OAKESTRA_USER"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := LoadFrom(tt.env)
@@ -214,15 +214,48 @@ func TestP2PPlane(t *testing.T) {
 
 func TestValidateReportsAllProblems(t *testing.T) {
 	_, err := LoadFrom(map[string]string{
-		"OOA_APP_NS":          "a.b",
-		"OOA_STARTUP_TIMEOUT": "0s",
+		"OAKAI_APP_NS":          "a.b",
+		"OAKAI_STARTUP_TIMEOUT": "0s",
 	})
 	if err == nil {
 		t.Fatal("LoadFrom succeeded")
 	}
-	for _, want := range []string{"OOA_OAKESTRA_USER", "OOA_OAKESTRA_PASSWORD", "OOA_APP_NS", "OOA_STARTUP_TIMEOUT"} {
+	for _, want := range []string{"OAKAI_OAKESTRA_USER", "OAKAI_OAKESTRA_PASSWORD", "OAKAI_APP_NS", "OAKAI_STARTUP_TIMEOUT"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not mention %s", err, want)
 		}
+	}
+}
+
+func TestLegacyEnv(t *testing.T) {
+	c, err := LoadFrom(map[string]string{
+		"OOA_OAKESTRA_USER":     "old",
+		"OOA_OAKESTRA_PASSWORD": "secret",
+		"OOA_POLL_INTERVAL":     "9s",
+		"OAKAI_POLL_INTERVAL":   "7s",
+	})
+	if err != nil {
+		t.Fatalf("LoadFrom: %v", err)
+	}
+	if c.Oakestra.User != "old" || c.Oakestra.Password != "secret" {
+		t.Errorf("legacy values not read: %+v", c.Oakestra)
+	}
+	if c.PollInterval != 7*time.Second {
+		t.Errorf("PollInterval = %v, the OAKAI_ name must win", c.PollInterval)
+	}
+	want := "OOA_OAKESTRA_PASSWORD, OOA_OAKESTRA_USER, OOA_POLL_INTERVAL"
+	var legacy []string
+	for _, w := range c.Warnings() {
+		if strings.Contains(w, "deprecated") {
+			legacy = append(legacy, w)
+		}
+	}
+	if len(legacy) != 1 || !strings.HasSuffix(legacy[0], want) {
+		t.Errorf("want one warning naming %s, got %q", want, legacy)
+	}
+
+	_, err = LoadFrom(with(base(), "OOA_POLL_INTERVAL", "soon"))
+	if err == nil || !strings.Contains(err.Error(), "OAKAI_POLL_INTERVAL") || !strings.Contains(err.Error(), "OOA_ variables are read") {
+		t.Errorf("parse error does not explain the legacy name: %v", err)
 	}
 }

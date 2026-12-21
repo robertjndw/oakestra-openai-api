@@ -89,11 +89,19 @@ function PlaygroundContent() {
       meta={<QuotaSummary />}
       actions={actions}
       fill={mode === 'chat'}
+      // From md up, `fill` takes its height from the shell's page column, which has no min-h-0
+      // and grows with the transcript, so the page scrolled instead of the messages and the
+      // composer ended up out of view. Cap it at the panel height minus header and gutters.
+      className={
+        mode === 'chat'
+          ? 'oakai:md:max-h-[calc(100svh-1rem-var(--oak-header-height)-2*var(--oak-gutter-y))]'
+          : undefined
+      }
     >
       <Tabs
         value={mode}
         onValueChange={(value) => setModeParam(parseMode(value))}
-        className="oai:flex oai:min-h-0 oai:flex-col oai:gap-4"
+        className="oakai:flex oakai:min-h-0 oakai:flex-col oakai:gap-4"
       >
         <TabsList variant="segmented" aria-label="Playground mode">
           <TabsTrigger value="chat">
@@ -103,7 +111,7 @@ function PlaygroundContent() {
             <ListChecksIcon aria-hidden /> Decision
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="chat" className="oai:flex oai:min-h-0 oai:flex-1 oai:flex-col">
+        <TabsContent value="chat" className="oakai:flex oakai:min-h-0 oakai:flex-1 oakai:flex-col">
           <ModelsGate mode="chat" models={chat.models}>
             <ChatMode session={chat} />
           </ModelsGate>
@@ -135,17 +143,17 @@ function ModelsGate({
       <QueryErrorAlert title="Could not load the models" error={models.error} onRetry={models.refetch} />
     );
   }
-  if (models.pending) return <Skeleton className="oai:h-96 oai:w-full" />;
+  if (models.pending) return <Skeleton className="oakai:h-96 oakai:w-full" />;
   if (models.choices.length > 0) return <>{children}</>;
   if (mode === 'chat') {
     return (
       <EmptyState
         icon={<MessagesSquareIcon />}
         title="No model is ready"
-        description="Deploy a model on the Placement page. Once it is ready you can chat with it here."
+        description="Deploy a model on the Deployments page. Once it is ready you can chat with it here."
         actions={
           <Button asChild>
-            <Link to={path('placement')}>Go to Placement</Link>
+            <Link to={path('deployments')}>Go to Deployments</Link>
           </Button>
         }
       />
@@ -157,7 +165,7 @@ function ModelsGate({
       title="No decision model is ready"
       description={
         admin
-          ? 'Tick Decisions under Serves when you add or edit a model, then deploy it on the Placement page.'
+          ? 'Tick Decisions under Serves when you add or edit a model, then deploy it on the Deployments page.'
           : 'No ready model serves decisions yet. Ask an administrator to deploy one.'
       }
       actions={

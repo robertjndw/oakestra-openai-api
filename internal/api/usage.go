@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/auth"
-	"github.com/robertjndw/oakestra-openai-api/internal/gateway"
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/auth"
+	"github.com/robertjndw/oakestra-oakai/internal/gateway"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // UsageReader sums recorded gateway usage.

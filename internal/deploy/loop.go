@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/modelcsi"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/modelcsi"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // unhealthyAfter is how many probes in a row must fail before a ready
@@ -483,7 +483,7 @@ func (m *Manager) application(ctx context.Context) (string, error) {
 	if id, err := m.knownApplication(ctx); err != nil || id != "" {
 		return id, err
 	}
-	app, err := oakestra.NewApplication(m.cfg.AppName, m.cfg.AppNS, "LLM engines of the openai-api addon")
+	app, err := oakestra.NewApplication(m.cfg.AppName, m.cfg.AppNS, "LLM engines of the oakai addon")
 	if err != nil {
 		return "", err
 	}

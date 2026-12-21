@@ -9,12 +9,28 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/scheduler"
+	"github.com/robertjndw/oakestra-oakai/internal/scheduler"
 )
 
 // hintHeaderPrefix marks request headers that are hints for the scheduler.
-// They are canonicalised by net/http, hence the odd casing.
-const hintHeaderPrefix = "X-Ooa-"
+// They are canonicalised by net/http, hence the odd casing. Older clients
+// still send legacyHintHeaderPrefix.
+const (
+	hintHeaderPrefix       = "X-Oakai-"
+	legacyHintHeaderPrefix = "X-Ooa-"
+)
+
+// hintName returns the hint a header carries, lowercased, and whether it
+// uses the legacy prefix.
+func hintName(header string) (name string, legacy, ok bool) {
+	if rest, ok := strings.CutPrefix(header, hintHeaderPrefix); ok {
+		return strings.ToLower(rest), false, true
+	}
+	if rest, ok := strings.CutPrefix(header, legacyHintHeaderPrefix); ok {
+		return strings.ToLower(rest), true, true
+	}
+	return "", false, false
+}
 
 // buildRequest extracts what a strategy may want to look at. Anything the
 // body does not say stays at its zero value; the engine validates the rest.
@@ -69,9 +85,16 @@ func buildRequest(api string, fields map[string]json.RawMessage, h http.Header) 
 		}
 	}
 	for k, vs := range h {
-		if strings.HasPrefix(k, hintHeaderPrefix) && len(vs) > 0 {
-			r.Hints[strings.ToLower(strings.TrimPrefix(k, hintHeaderPrefix))] = vs[0]
+		name, legacy, ok := hintName(k)
+		if !ok || len(vs) == 0 {
+			continue
 		}
+		// Map order is random, so the legacy header must not overwrite the
+		// new one when a client sends both.
+		if _, set := h[hintHeaderPrefix+k[len(legacyHintHeaderPrefix):]]; legacy && set {
+			continue
+		}
+		r.Hints[name] = vs[0]
 	}
 	return r
 }

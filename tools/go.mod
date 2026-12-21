@@ -1,4 +1,4 @@
-module github.com/robertjndw/oakestra-openai-api/tools
+module github.com/robertjndw/oakestra-oakai/tools
 
 go 1.26.12
 

@@ -71,7 +71,7 @@ const PALETTE_INSET = 288;
 
 // Floats over the canvas, so the hairline and the card surface have to set it apart: the
 // dashboard keeps shadows at xs.
-const FLOATING = 'oai:rounded-lg oai:border oai:bg-card oai:shadow-xs';
+const FLOATING = 'oakai:rounded-lg oakai:border oakai:bg-card oakai:shadow-xs';
 
 /** The floating box with every model; its cards are what gets dragged onto the canvas. */
 function ModelPalette({
@@ -97,28 +97,28 @@ function ModelPalette({
   return (
     <aside
       aria-label="Models"
-      className={`${FLOATING} oai:flex oai:max-h-[min(28rem,60vh)] oai:w-64 oai:flex-col oai:transition-[border-color,box-shadow] ${
-        target.over ? 'oai:border-primary oai:ring-2 oai:ring-primary/30' : returning ? 'oai:border-primary/50' : ''
+      className={`${FLOATING} oakai:flex oakai:max-h-[min(28rem,60vh)] oakai:w-64 oakai:flex-col oakai:transition-[border-color,box-shadow] ${
+        target.over ? 'oakai:border-primary oakai:ring-2 oakai:ring-primary/30' : returning ? 'oakai:border-primary/50' : ''
       }`}
       {...target.handlers}
     >
-      <header className="oai:border-b oai:px-4 oai:py-3">
-        <div className="oai:flex oai:items-center oai:gap-2">
+      <header className="oakai:border-b oakai:px-4 oakai:py-3">
+        <div className="oakai:flex oakai:items-center oakai:gap-2">
           <h2 className={sectionTitleClassName}>Models</h2>
-          <Badge variant="secondary" className="oai:tabular-nums">
+          <Badge variant="secondary" className="oakai:tabular-nums">
             {models.length}
           </Badge>
         </div>
-        <p className="oai:mt-0.5 oai:text-xs oai:text-muted-foreground">
+        <p className="oakai:mt-0.5 oakai:text-xs oakai:text-muted-foreground">
           {admin ? 'Drag a model onto a node, or use + on a node.' : 'Models that can be placed.'}
         </p>
       </header>
       {models.length === 0 ? (
-        <p className="oai:p-4 oai:text-sm oai:text-muted-foreground">No models yet. Add one on the Models page.</p>
+        <p className="oakai:p-4 oakai:text-sm oakai:text-muted-foreground">No models yet. Add one on the Models page.</p>
       ) : (
-        <div className="oai:relative oai:flex oai:min-h-0 oai:flex-col">
+        <div className="oakai:relative oakai:flex oakai:min-h-0 oakai:flex-col">
           {/* Marked so the canvas leaves the wheel to this list instead of panning underneath. */}
-          <ul data-canvas-scroll className="oai:min-h-0 oai:space-y-1.5 oai:overflow-y-auto oai:p-2">
+          <ul data-canvas-scroll className="oakai:min-h-0 oakai:space-y-1.5 oakai:overflow-y-auto oakai:p-2">
             {models.map((model) => {
               const count = placed(model);
               const lifted = drag !== null && drag.from === undefined && drag.model.id === model.id;
@@ -126,29 +126,29 @@ function ModelPalette({
                 <li
                   key={model.id}
                   data-testid={`model-${model.name}`}
-                  className={`oai:flex oai:items-center oai:gap-2.5 oai:rounded-md oai:border oai:bg-background oai:py-2 oai:pr-2.5 oai:transition-[border-color,opacity] ${
-                    admin ? `oai:pl-2 ${GRAB} oai:hover:border-foreground/20` : 'oai:pl-3'
-                  } ${lifted ? 'oai:opacity-40' : ''}`}
+                  className={`oakai:flex oakai:items-center oakai:gap-2.5 oakai:rounded-md oakai:border oakai:bg-background oakai:py-2 oakai:pr-2.5 oakai:transition-[border-color,opacity] ${
+                    admin ? `oakai:pl-2 ${GRAB} oakai:hover:border-foreground/20` : 'oakai:pl-3'
+                  } ${lifted ? 'oakai:opacity-40' : ''}`}
                   {...dragProps(admin, model.name, () => onDragModel(model), onDragEnd)}
                 >
                   {admin ? (
-                    <GripVerticalIcon aria-hidden className="oai:-mx-0.5 oai:size-4 oai:shrink-0 oai:text-muted-foreground" />
+                    <GripVerticalIcon aria-hidden className="oakai:-mx-0.5 oakai:size-4 oakai:shrink-0 oakai:text-muted-foreground" />
                   ) : null}
-                  <Swatch modelId={model.id} className="oai:size-3" />
-                  <div className="oai:min-w-0 oai:flex-1">
-                    <div className="oai:truncate oai:text-sm oai:leading-5 oai:font-medium">{model.name}</div>
-                    <div className="oai:truncate oai:font-mono oai:text-xs oai:text-muted-foreground">
+                  <Swatch modelId={model.id} className="oakai:size-3" />
+                  <div className="oakai:min-w-0 oakai:flex-1">
+                    <div className="oakai:truncate oakai:text-sm oakai:leading-5 oakai:font-medium">{model.name}</div>
+                    <div className="oakai:truncate oakai:font-mono oakai:text-xs oakai:text-muted-foreground">
                       {formatResources(model)}
                     </div>
                   </div>
                   <Badge
                     variant={count > 0 ? 'secondary' : 'outline'}
-                    className={`oai:gap-1 oai:tabular-nums ${count > 0 ? '' : 'oai:text-muted-foreground'}`}
+                    className={`oakai:gap-1 oakai:tabular-nums ${count > 0 ? '' : 'oakai:text-muted-foreground'}`}
                     title={`On ${plural(count, 'node')}`}
                   >
                     <ServerIcon aria-hidden />
                     {count}
-                    <span className="oai:sr-only">{count === 1 ? ' node' : ' nodes'}</span>
+                    <span className="oakai:sr-only">{count === 1 ? ' node' : ' nodes'}</span>
                   </Badge>
                 </li>
               );
@@ -156,12 +156,12 @@ function ModelPalette({
           </ul>
           {returning ? (
             <div
-              className={`oai:pointer-events-none oai:absolute oai:inset-2 oai:flex oai:items-center oai:justify-center oai:gap-2 oai:rounded-lg oai:border-2 oai:px-3 oai:text-center oai:text-sm oai:font-medium oai:text-primary oai:backdrop-blur-[1px] oai:transition-colors ${
-                target.over ? 'oai:border-primary oai:bg-card/95' : 'oai:border-dashed oai:border-primary/50 oai:bg-card/90'
+              className={`oakai:pointer-events-none oakai:absolute oakai:inset-2 oakai:flex oakai:items-center oakai:justify-center oakai:gap-2 oakai:rounded-lg oakai:border-2 oakai:px-3 oakai:text-center oakai:text-sm oakai:font-medium oakai:text-primary oakai:backdrop-blur-[1px] oakai:transition-colors ${
+                target.over ? 'oakai:border-primary oakai:bg-card/95' : 'oakai:border-dashed oakai:border-primary/50 oakai:bg-card/90'
               }`}
             >
-              <ArrowDownToLineIcon aria-hidden className="oai:size-4 oai:shrink-0" />
-              <span className="oai:line-clamp-2">Drop to take {drag.model.name} off its node</span>
+              <ArrowDownToLineIcon aria-hidden className="oakai:size-4 oakai:shrink-0" />
+              <span className="oakai:line-clamp-2">Drop to take {drag.model.name} off its node</span>
             </div>
           ) : null}
         </div>
@@ -176,17 +176,17 @@ function DiffCount({ count, kind }: { count: number; kind: 'added' | 'removed' }
   return (
     <DiffBadge
       added={added}
-      className="oai:rounded-md oai:leading-6 oai:font-semibold oai:tabular-nums"
+      className="oakai:rounded-md oakai:leading-6 oakai:font-semibold oakai:tabular-nums"
     >
       {count}
-      <span className="oai:sr-only">{added ? ' to deploy' : ' to remove'}</span>
+      <span className="oakai:sr-only">{added ? ' to deploy' : ' to remove'}</span>
     </DiffBadge>
   );
 }
 
 function BoardBox({ box, children }: { box: Box; children: React.ReactNode }) {
   return (
-    <div className="oai:absolute" style={{ left: box.x, top: box.y, width: box.width, height: box.height }}>
+    <div className="oakai:absolute" style={{ left: box.x, top: box.y, width: box.width, height: box.height }}>
       {children}
     </div>
   );
@@ -221,25 +221,25 @@ function ApplyBar({
   return (
     <>
       {/* Outside the bar, which goes inert when hidden, so the change is still announced. */}
-      <p role="status" className="oai:sr-only">
+      <p role="status" className="oakai:sr-only">
         {summary}
       </p>
       {/* At the top because the canvas keeps the wheel for panning, so the page cannot be
           scrolled to reach a bar at the bottom of a board taller than the window. */}
       <div
         inert={!visible}
-        className={`oai:absolute oai:top-4 oai:left-1/2 oai:-translate-x-1/2 oai:transition-[opacity,translate] oai:duration-200 ${
-          visible ? 'oai:pointer-events-auto' : 'oai:pointer-events-none oai:-translate-y-3 oai:opacity-0'
+        className={`oakai:absolute oakai:top-4 oakai:left-1/2 oakai:-translate-x-1/2 oakai:transition-[opacity,translate] oakai:duration-200 ${
+          visible ? 'oakai:pointer-events-auto' : 'oakai:pointer-events-none oakai:-translate-y-3 oakai:opacity-0'
         }`}
       >
-        <div className={`${FLOATING} oai:flex oai:items-center oai:gap-3 oai:py-1.5 oai:pr-1.5 oai:pl-4`}>
-          <span className="oai:text-sm oai:font-medium oai:whitespace-nowrap">Staged changes</span>
-          <span className="oai:flex oai:items-center oai:gap-1">
+        <div className={`${FLOATING} oakai:flex oakai:items-center oakai:gap-3 oakai:py-1.5 oakai:pr-1.5 oakai:pl-4`}>
+          <span className="oakai:text-sm oakai:font-medium oakai:whitespace-nowrap">Staged changes</span>
+          <span className="oakai:flex oakai:items-center oakai:gap-1">
             <DiffCount kind="added" count={plan.added.length} />
             <DiffCount kind="removed" count={plan.removed.length} />
           </span>
-          <div aria-hidden className="oai:h-5 oai:w-px oai:bg-border" />
-          <span className="oai:flex oai:items-center oai:gap-1">
+          <div aria-hidden className="oakai:h-5 oakai:w-px oakai:bg-border" />
+          <span className="oakai:flex oakai:items-center oakai:gap-1">
             <Button size="sm" variant="ghost" disabled={!pending || applying} onClick={onDiscard}>
               Discard
             </Button>
@@ -252,9 +252,9 @@ function ApplyBar({
         {lingering.length > 0 ? (
           <p
             role="alert"
-            className={`${FLOATING} oai:mt-2 oai:flex oai:max-w-md oai:items-start oai:gap-2 oai:px-3 oai:py-2 oai:text-xs oai:text-muted-foreground`}
+            className={`${FLOATING} oakai:mt-2 oakai:flex oakai:max-w-md oakai:items-start oakai:gap-2 oakai:px-3 oakai:py-2 oakai:text-xs oakai:text-muted-foreground`}
           >
-            <TriangleAlertIcon aria-hidden className="oai:mt-0.5 oai:size-4 oai:shrink-0 oai:text-warning" />
+            <TriangleAlertIcon aria-hidden className="oakai:mt-0.5 oakai:size-4 oakai:shrink-0 oakai:text-warning" />
             <span>
               {lingering.map((d) => d.model_name).join(', ')}{' '}
               {lingering.length === 1 ? 'is' : 'are'} still downloading. The node keeps downloading
@@ -268,7 +268,7 @@ function ApplyBar({
   );
 }
 
-export function PlacementPage() {
+export function DeploymentsPage() {
   const nodesQuery = useNodes();
   const modelsQuery = useModels();
   const deploymentsQuery = useDeployments();
@@ -380,7 +380,7 @@ export function PlacementPage() {
     // and tips would flicker on every pass of the pointer.
     <TooltipProvider delayDuration={300}>
       <Page
-        title="Placement"
+        title="Deployments"
         description="Which model runs on which worker node. Changes are planned on the canvas and take effect when you apply them."
         width="full"
         fill
@@ -393,7 +393,7 @@ export function PlacementPage() {
               {warnings.length === 1 ? (
                 <p>{warnings[0]}</p>
               ) : (
-                <ul className="oai:list-disc oai:space-y-0.5 oai:pl-4">
+                <ul className="oakai:list-disc oakai:space-y-0.5 oakai:pl-4">
                   {warnings.map((warning) => (
                     <li key={warning}>{warning}</li>
                   ))}
@@ -409,20 +409,20 @@ export function PlacementPage() {
             onRetry={() => void nodesQuery.refetch()}
           />
         ) : nodesQuery.isPending ? (
-          <Skeleton className="oai:h-96 oai:w-full oai:rounded-lg" />
+          <Skeleton className="oakai:h-96 oakai:w-full oakai:rounded-lg" />
         ) : nodes.length === 0 ? (
           <EmptyState icon={<ServerIcon />} title="No worker nodes" description="Oakestra reported no nodes." />
         ) : (
-          <div className="oai:h-full oai:min-h-96 oai:overflow-hidden oai:rounded-lg oai:border oai:bg-muted/30">
+          <div className="oakai:h-full oakai:min-h-96 oakai:overflow-hidden oakai:rounded-lg oakai:border oakai:bg-muted/30">
             <BoardContext value={board}>
               <Canvas
-                label="Placement canvas"
+                label="Deployment canvas"
                 contentWidth={layout.width}
                 contentHeight={layout.height}
                 insetLeft={PALETTE_INSET}
                 overlay={
                   <>
-                    <div className="oai:pointer-events-auto oai:absolute oai:top-4 oai:left-4">
+                    <div className="oakai:pointer-events-auto oakai:absolute oakai:top-4 oakai:left-4">
                       <ModelPalette
                         models={models}
                         placed={placed}

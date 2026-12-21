@@ -45,7 +45,7 @@ export function QuotaSummary() {
   return (
     <span
       data-testid="quota-summary"
-      className={exhausted ? 'oai:text-destructive' : 'oai:text-muted-foreground'}
+      className={exhausted ? 'oakai:text-destructive' : 'oakai:text-muted-foreground'}
     >
       Quota: {quotaText(quota)}
     </span>

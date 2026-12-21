@@ -1,8 +1,8 @@
 # AGENTS.md
 
-Oakestra OpenAI API addon: define LLM models, place them on nodes by hand, serve them behind one
-OpenAI-compatible endpoint. Go 1.26 module `github.com/robertjndw/oakestra-openai-api`,
-`CGO_ENABLED=0`, env prefix `OOA_`, addon name `openai-api`, Tailwind prefix `oai`.
+OakAI, an Oakestra addon: define LLM models, place them on nodes by hand, serve them behind one
+OpenAI-compatible endpoint. Go 1.26 module `github.com/robertjndw/oakestra-oakai`,
+`CGO_ENABLED=0`, env prefix `OAKAI_`, addon name `oakai`, Tailwind prefix `oakai`.
 README.md is the landing page and `docs/` the user documentation; keep `docs/configuration.md`
 in sync with `internal/config/config.go`.
 
@@ -39,7 +39,7 @@ collections `DataList`, settings one routed sub-page per topic (`pages/settings/
 `SettingsFrame`), each a `SettingsForm` with "Save changes", dialogs `FormDialog`,
 data through `useAddonClient`/`useAddonMutation` in `src/api.ts` (no raw `fetch`), tests with
 `renderInHost` and `createFakeBackend` from `@oakestra/dashboard-sdk/testing`. Every class starts
-with the `oai:` prefix, variants after it (`oai:md:flex`).
+with the `oakai:` prefix, variants after it (`oakai:md:flex`).
 
 Tools (golangci-lint, govulncheck) are pinned in `tools/go.mod` and run via
 `go tool -modfile=tools/go.mod`; never add them to the root `go.mod`.
@@ -52,8 +52,8 @@ Demo: in `../dashboard-v2` run `docker compose -f compose.dev.yml up -d --build`
 ## Layout and ownership
 
 ```
-cmd/ooa-server        wiring only
-cmd/ooa-fakeoak       fake Oakestra with simulated nodes and fake engines
+cmd/oakai-server        wiring only
+cmd/oakai-fakeoak       fake Oakestra with simulated nodes and fake engines
 internal/config       env parsing and validation
 internal/store        SQLite, migrations, settings (keys listed in settings.go)
 internal/httpx        JSON helpers, error envelope, middleware, Serve
@@ -119,9 +119,13 @@ Unix socket instead; its wire facts are in the same `doc.go`. The rest of the co
   never leaks a service.
 - `volume_id` is unique per deployment and never starts with `pvc-`.
 - Nothing from `/admin` is served on the public listener, and the two listeners must differ.
-- `/v1` responses carry no node or deployment details unless `OOA_DEBUG_HEADERS` is set.
+- `/v1` responses carry no node or deployment details unless `OAKAI_DEBUG_HEADERS` is set.
 - Engine host ports are unique per node IP (`UNIQUE(node_ip, host_port)` is the allocator).
 - A failed deployment is never retried automatically; Retry is the user's decision. That holds when
   the node keeps downloading in the background too. A schedule timeout only stops waiting: the
   service stays, and the row resumes if the engine comes up late.
 - Model pull progress lives in memory only and never appears on `/v1`.
+- The old names keep working, so upgraded installs keep their data and clients:
+  `OOA_*` variables (one startup warning lists them; `OAKAI_*` wins), `sk-ooa-` keys, `X-OOA-*`
+  hint headers, an existing `ooa.db`, the app defaults `openaiapi`/`ooa` and the `ooa_data`
+  volume in `oakestra-addon.json`. Do not drop them without a migration.

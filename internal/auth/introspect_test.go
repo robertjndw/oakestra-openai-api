@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
 )
 
 func jwt(sub string) string {

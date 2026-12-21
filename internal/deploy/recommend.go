@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/modelpack"
+	"github.com/robertjndw/oakestra-oakai/internal/modelpack"
 )
 
 // Recommendation is how the model dialog prefills a new model.

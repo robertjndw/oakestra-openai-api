@@ -143,7 +143,7 @@ func (c *Client) Volumes(ctx context.Context, host string) (map[string]Pull, err
 	defer cancel()
 	// The driver refuses a call without metadata even when it checks no
 	// token, so there is always at least the client pair.
-	md := metadata.Pairs("x-client", "oakestra-openai-api")
+	md := metadata.Pairs("x-client", "oakestra-oakai")
 	if c.opts.Token != "" {
 		md.Set("authorization", c.opts.Token)
 	}

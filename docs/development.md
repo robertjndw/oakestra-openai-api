@@ -2,11 +2,11 @@
 
 ## Demo stack
 
-The demo in the [README](../README.md#quick-start) runs against a fake Oakestra (`ooa-fakeoak`) with
+The demo in the [README](../README.md#quick-start) runs against a fake Oakestra (`oakai-fakeoak`) with
 three simulated nodes, one of them without the modelpack CSI driver, and fake engines that echo
 canned text. Besides the public API on port 8095 it publishes the admin API on `127.0.0.1:8096` and
-the fake Oakestra on `127.0.0.1:10020` (`OOA_PORT`, `OOA_ADMIN_PORT` and `OOA_FAKEOAK_PORT` change
-them). The fake's own flags are in `cmd/ooa-fakeoak/doc.go`. The dashboard mock also knows the users
+the fake Oakestra on `127.0.0.1:10020` (`OAKAI_PORT`, `OAKAI_ADMIN_PORT` and `OAKAI_FAKEOAK_PORT` change
+them). The fake's own flags are in `cmd/oakai-fakeoak/doc.go`. The dashboard mock also knows the users
 `alice`, `bob`, `carol` and `dave`, password equal to the user name (see `docs/demo.md` in
 dashboard-v2).
 
@@ -35,9 +35,9 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm build
 pnpm dev        # Vite dev server on port 5182
 ```
 
-The dev server proxies `/api` to `OPENAI_API_DEV_API`, which defaults to `http://127.0.0.1:8080`.
+The dev server proxies `/api` to `OAKAI_DEV_API`, which defaults to `http://127.0.0.1:8080`.
 Point it at the backend's admin listener; with the demo stack running that is
-`OPENAI_API_DEV_API=http://127.0.0.1:8096 pnpm dev`.
+`OAKAI_DEV_API=http://127.0.0.1:8096 pnpm dev`.
 
 To build against unreleased dashboard changes, run `pnpm pack:local` in dashboard-v2, then
 `pnpm deps:local` here. It installs the packed tarballs without touching `pnpm-workspace.yaml` or

@@ -6,23 +6,23 @@ function BubbleGroup({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="bubble-group"
-      className={cn('oai:flex oai:min-w-0 oai:flex-col oai:gap-2', className)}
+      className={cn('oakai:flex oakai:min-w-0 oakai:flex-col oakai:gap-2', className)}
       {...props}
     />
   );
 }
 
 const bubbleVariants = cva(
-  'oai:group/bubble oai:relative oai:flex oai:w-fit oai:max-w-[80%] oai:min-w-0 oai:flex-col oai:gap-1 oai:group-data-[align=end]/message:self-end oai:data-[align=end]:self-end oai:data-[variant=ghost]:max-w-full',
+  'oakai:group/bubble oakai:relative oakai:flex oakai:w-fit oakai:max-w-[80%] oakai:min-w-0 oakai:flex-col oakai:gap-1 oakai:group-data-[align=end]/message:self-end oakai:data-[align=end]:self-end oakai:data-[variant=ghost]:max-w-full',
   {
     variants: {
       variant: {
         // The person's own messages: a neutral surface, because primary is kept for controls.
-        muted: 'oai:*:data-[slot=bubble-content]:bg-muted oai:*:data-[slot=bubble-content]:text-foreground',
+        muted: 'oakai:*:data-[slot=bubble-content]:bg-muted oakai:*:data-[slot=bubble-content]:text-foreground',
         ghost:
-          'oai:border-none oai:*:data-[slot=bubble-content]:rounded-none oai:*:data-[slot=bubble-content]:bg-transparent oai:*:data-[slot=bubble-content]:p-0',
+          'oakai:border-none oakai:*:data-[slot=bubble-content]:rounded-none oakai:*:data-[slot=bubble-content]:bg-transparent oakai:*:data-[slot=bubble-content]:p-0',
         destructive:
-          'oai:*:data-[slot=bubble-content]:bg-destructive/10 oai:*:data-[slot=bubble-content]:text-destructive oai:dark:*:data-[slot=bubble-content]:bg-destructive/20',
+          'oakai:*:data-[slot=bubble-content]:bg-destructive/10 oakai:*:data-[slot=bubble-content]:text-destructive oakai:dark:*:data-[slot=bubble-content]:bg-destructive/20',
       },
     },
     defaultVariants: {
@@ -56,7 +56,7 @@ function BubbleContent({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="bubble-content"
       className={cn(
-        'oai:w-fit oai:max-w-full oai:min-w-0 oai:overflow-hidden oai:rounded-lg oai:border oai:border-transparent oai:px-3 oai:py-2 oai:text-sm oai:leading-relaxed oai:wrap-break-word oai:group-data-[align=end]/bubble:self-end oai:[button]:text-left oai:[button,a]:transition-colors oai:[button,a]:outline-none oai:[button,a]:focus-visible:border-ring oai:[button,a]:focus-visible:ring-2 oai:[button,a]:focus-visible:ring-ring/50',
+        'oakai:w-fit oakai:max-w-full oakai:min-w-0 oakai:overflow-hidden oakai:rounded-lg oakai:border oakai:border-transparent oakai:px-3 oakai:py-2 oakai:text-sm oakai:leading-relaxed oakai:wrap-break-word oakai:group-data-[align=end]/bubble:self-end oakai:[button]:text-left oakai:[button,a]:transition-colors oakai:[button,a]:outline-none oakai:[button,a]:focus-visible:border-ring oakai:[button,a]:focus-visible:ring-2 oakai:[button,a]:focus-visible:ring-ring/50',
         className,
       )}
       {...props}
@@ -65,16 +65,16 @@ function BubbleContent({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 const bubbleReactionsVariants = cva(
-  'oai:absolute oai:z-10 oai:flex oai:w-fit oai:shrink-0 oai:items-center oai:justify-center oai:gap-1 oai:rounded-full oai:bg-muted oai:px-1.5 oai:py-0.5 oai:text-sm oai:ring-3 oai:ring-card oai:has-[button]:p-0',
+  'oakai:absolute oakai:z-10 oakai:flex oakai:w-fit oakai:shrink-0 oakai:items-center oakai:justify-center oakai:gap-1 oakai:rounded-full oakai:bg-muted oakai:px-1.5 oakai:py-0.5 oakai:text-sm oakai:ring-3 oakai:ring-card oakai:has-[button]:p-0',
   {
     variants: {
       side: {
-        top: 'oai:top-0 oai:-translate-y-3/4',
-        bottom: 'oai:bottom-0 oai:translate-y-3/4',
+        top: 'oakai:top-0 oakai:-translate-y-3/4',
+        bottom: 'oakai:bottom-0 oakai:translate-y-3/4',
       },
       align: {
-        start: 'oai:left-3',
-        end: 'oai:right-3',
+        start: 'oakai:left-3',
+        end: 'oakai:right-3',
       },
     },
     defaultVariants: {

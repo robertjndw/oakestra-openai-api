@@ -12,7 +12,7 @@ import (
 
 // MaxBodyBytes bounds admin JSON request bodies. Model definitions are the
 // largest and stay far below this. The /v1 gateway has its own limit
-// (OOA_MAX_BODY_BYTES) because prompts can be large.
+// (OAKAI_MAX_BODY_BYTES) because prompts can be large.
 const MaxBodyBytes = 1 << 20
 
 // WriteJSON writes v as JSON with the given status. Encoding errors after

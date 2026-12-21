@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
 )
 
 func TestParseReference(t *testing.T) {

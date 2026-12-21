@@ -8,14 +8,14 @@ function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
       data-slot="input-group"
       role="group"
       className={cn(
-        'oai:group/input-group oai:relative oai:flex oai:w-full oai:items-center oai:rounded-md oai:border oai:border-input oai:shadow-xs oai:transition-[color,box-shadow] oai:outline-none oai:dark:bg-input/30',
-        'oai:h-9 oai:min-w-0 oai:has-[>textarea]:h-auto',
-        'oai:has-[>[data-align=inline-start]]:[&>input]:pl-2',
-        'oai:has-[>[data-align=inline-end]]:[&>input]:pr-2',
-        'oai:has-[>[data-align=block-start]]:h-auto oai:has-[>[data-align=block-start]]:flex-col oai:has-[>[data-align=block-start]]:[&>input]:pb-3',
-        'oai:has-[>[data-align=block-end]]:h-auto oai:has-[>[data-align=block-end]]:flex-col oai:has-[>[data-align=block-end]]:[&>input]:pt-3',
-        'oai:has-[[data-slot=input-group-control]:focus-visible]:border-ring oai:has-[[data-slot=input-group-control]:focus-visible]:ring-2 oai:has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30',
-        'oai:has-[[data-slot][aria-invalid=true]]:border-destructive oai:has-[[data-slot][aria-invalid=true]]:ring-destructive/20 oai:dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40',
+        'oakai:group/input-group oakai:relative oakai:flex oakai:w-full oakai:items-center oakai:rounded-md oakai:border oakai:border-input oakai:shadow-xs oakai:transition-[color,box-shadow] oakai:outline-none oakai:dark:bg-input/30',
+        'oakai:h-9 oakai:min-w-0 oakai:has-[>textarea]:h-auto',
+        'oakai:has-[>[data-align=inline-start]]:[&>input]:pl-2',
+        'oakai:has-[>[data-align=inline-end]]:[&>input]:pr-2',
+        'oakai:has-[>[data-align=block-start]]:h-auto oakai:has-[>[data-align=block-start]]:flex-col oakai:has-[>[data-align=block-start]]:[&>input]:pb-3',
+        'oakai:has-[>[data-align=block-end]]:h-auto oakai:has-[>[data-align=block-end]]:flex-col oakai:has-[>[data-align=block-end]]:[&>input]:pt-3',
+        'oakai:has-[[data-slot=input-group-control]:focus-visible]:border-ring oakai:has-[[data-slot=input-group-control]:focus-visible]:ring-2 oakai:has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30',
+        'oakai:has-[[data-slot][aria-invalid=true]]:border-destructive oakai:has-[[data-slot][aria-invalid=true]]:ring-destructive/20 oakai:dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40',
         className,
       )}
       {...props}
@@ -24,18 +24,18 @@ function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 const inputGroupAddonVariants = cva(
-  'oai:flex oai:h-auto oai:cursor-text oai:items-center oai:justify-center oai:gap-2 oai:py-1.5 oai:text-sm oai:font-medium oai:text-muted-foreground oai:select-none oai:group-data-[disabled=true]/input-group:opacity-50 oai:[&>kbd]:rounded-[calc(var(--radius)-5px)] oai:[&>svg:not([class*=size-])]:size-4',
+  'oakai:flex oakai:h-auto oakai:cursor-text oakai:items-center oakai:justify-center oakai:gap-2 oakai:py-1.5 oakai:text-sm oakai:font-medium oakai:text-muted-foreground oakai:select-none oakai:group-data-[disabled=true]/input-group:opacity-50 oakai:[&>kbd]:rounded-[calc(var(--radius)-5px)] oakai:[&>svg:not([class*=size-])]:size-4',
   {
     variants: {
       align: {
         'inline-start':
-          'oai:order-first oai:pl-3 oai:has-[>button]:ml-[-0.45rem] oai:has-[>kbd]:ml-[-0.35rem]',
+          'oakai:order-first oakai:pl-3 oakai:has-[>button]:ml-[-0.45rem] oakai:has-[>kbd]:ml-[-0.35rem]',
         'inline-end':
-          'oai:order-last oai:pr-3 oai:has-[>button]:mr-[-0.45rem] oai:has-[>kbd]:mr-[-0.35rem]',
+          'oakai:order-last oakai:pr-3 oakai:has-[>button]:mr-[-0.45rem] oakai:has-[>kbd]:mr-[-0.35rem]',
         'block-start':
-          'oai:order-first oai:w-full oai:justify-start oai:px-3 oai:pt-3 oai:group-has-[>input]/input-group:pt-2.5 oai:[.border-b]:pb-3',
+          'oakai:order-first oakai:w-full oakai:justify-start oakai:px-3 oakai:pt-3 oakai:group-has-[>input]/input-group:pt-2.5 oakai:[.border-b]:pb-3',
         'block-end':
-          'oai:order-last oai:w-full oai:justify-start oai:px-3 oai:pb-3 oai:group-has-[>input]/input-group:pb-2.5 oai:[.border-t]:pt-3',
+          'oakai:order-last oakai:w-full oakai:justify-start oakai:px-3 oakai:pb-3 oakai:group-has-[>input]/input-group:pb-2.5 oakai:[.border-t]:pt-3',
       },
     },
     defaultVariants: {
@@ -70,14 +70,14 @@ function InputGroupAddon({
 }
 
 const inputGroupButtonVariants = cva(
-  'oai:flex oai:items-center oai:gap-2 oai:text-sm oai:shadow-none',
+  'oakai:flex oakai:items-center oakai:gap-2 oakai:text-sm oakai:shadow-none',
   {
     variants: {
       size: {
-        xs: 'oai:h-6 oai:gap-1 oai:rounded-[calc(var(--radius)-5px)] oai:px-2 oai:has-[>svg]:px-2 oai:[&>svg:not([class*=size-])]:size-3.5',
-        sm: 'oai:h-8 oai:gap-1.5 oai:rounded-md oai:px-2.5 oai:has-[>svg]:px-2.5',
-        'icon-xs': 'oai:size-6 oai:rounded-[calc(var(--radius)-5px)] oai:p-0 oai:has-[>svg]:p-0',
-        'icon-sm': 'oai:size-8 oai:p-0 oai:has-[>svg]:p-0',
+        xs: 'oakai:h-6 oakai:gap-1 oakai:rounded-[calc(var(--radius)-5px)] oakai:px-2 oakai:has-[>svg]:px-2 oakai:[&>svg:not([class*=size-])]:size-3.5',
+        sm: 'oakai:h-8 oakai:gap-1.5 oakai:rounded-md oakai:px-2.5 oakai:has-[>svg]:px-2.5',
+        'icon-xs': 'oakai:size-6 oakai:rounded-[calc(var(--radius)-5px)] oakai:p-0 oakai:has-[>svg]:p-0',
+        'icon-sm': 'oakai:size-8 oakai:p-0 oakai:has-[>svg]:p-0',
       },
     },
     defaultVariants: {
@@ -109,7 +109,7 @@ function InputGroupText({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
       className={cn(
-        'oai:flex oai:items-center oai:gap-2 oai:text-sm oai:text-muted-foreground oai:[&_svg]:pointer-events-none oai:[&_svg:not([class*=size-])]:size-4',
+        'oakai:flex oakai:items-center oakai:gap-2 oakai:text-sm oakai:text-muted-foreground oakai:[&_svg]:pointer-events-none oakai:[&_svg:not([class*=size-])]:size-4',
         className,
       )}
       {...props}
@@ -122,7 +122,7 @@ function InputGroupInput({ className, ...props }: React.ComponentProps<'input'>)
     <Input
       data-slot="input-group-control"
       className={cn(
-        'oai:flex-1 oai:rounded-none oai:border-0 oai:bg-transparent oai:shadow-none oai:focus-visible:ring-0 oai:dark:bg-transparent',
+        'oakai:flex-1 oakai:rounded-none oakai:border-0 oakai:bg-transparent oakai:shadow-none oakai:focus-visible:ring-0 oakai:dark:bg-transparent',
         className,
       )}
       {...props}
@@ -135,7 +135,7 @@ function InputGroupTextarea({ className, ...props }: React.ComponentProps<'texta
     <Textarea
       data-slot="input-group-control"
       className={cn(
-        'oai:flex-1 oai:resize-none oai:rounded-none oai:border-0 oai:bg-transparent oai:py-3 oai:shadow-none oai:focus-visible:ring-0 oai:dark:bg-transparent',
+        'oakai:flex-1 oakai:resize-none oakai:rounded-none oakai:border-0 oakai:bg-transparent oakai:py-3 oakai:shadow-none oakai:focus-visible:ring-0 oakai:dark:bg-transparent',
         className,
       )}
       {...props}

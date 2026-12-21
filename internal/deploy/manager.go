@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/config"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
-	"github.com/robertjndw/oakestra-openai-api/internal/store"
+	"github.com/robertjndw/oakestra-oakai/internal/config"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
 // probeTimeout bounds one engine probe request, so a black-holed node
@@ -39,7 +39,7 @@ type Options struct {
 	// its reference changes. Nil skips the check.
 	References ReferenceChecker
 	// Pulls reads model download progress from the nodes' CSI drivers. Nil,
-	// or a Config without OOA_MODEL_CSI_STATUS_PORT, turns polling off.
+	// or a Config without OAKAI_MODEL_CSI_STATUS_PORT, turns polling off.
 	Pulls PullStatus
 }
 

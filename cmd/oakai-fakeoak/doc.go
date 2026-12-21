@@ -1,21 +1,21 @@
-// Command ooa-fakeoak is a fake Oakestra (system manager plus one resource
+// Command oakai-fakeoak is a fake Oakestra (system manager plus one resource
 // abstractor per cluster) with N simulated nodes, so the addon can be
 // developed and demonstrated on a laptop. It serves
 // internal/oakestra/oakestratest on one listener.
 //
-// Wiring the server to it: set OOA_OAKESTRA_API and
-// OOA_CLUSTER_ABSTRACTOR_OVERRIDES to the values logged at start (pass
+// Wiring the server to it: set OAKAI_OAKESTRA_API and
+// OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES to the values logged at start (pass
 // -public-url when the server reaches the fake under another address, as in
 // compose). The overrides point every cluster's abstractor at this listener
 // under /cluster/<name>, for example
 //
-//	OOA_CLUSTER_ABSTRACTOR_OVERRIDES=cluster1=http://ooa-fakeoak:10000/cluster/cluster1
+//	OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES=cluster1=http://oakai-fakeoak:10000/cluster/cluster1
 //
 // Clusters report -cluster-ip, 127.0.0.254 by default, which nothing
 // listens on; that is why the overrides are needed. Nodes report -node-ip,
 // 127.0.0.1 by default, so engine host ports are reachable locally. In
 // compose -node-ip is the fake's service name and -engine-bind 0.0.0.0, so
-// the server reaches engines at http://ooa-fakeoak:<host port>. All nodes
+// the server reaches engines at http://oakai-fakeoak:<host port>. All nodes
 // share that address, so host ports must be unique across nodes, which the
 // server's port allocator guarantees per node IP.
 //
@@ -56,14 +56,14 @@
 // and the volume of every RUNNING instance as MOUNTED; volumes of other
 // instances are not listed, as the driver drops a failed pull. The listener
 // answers for every node, which is right as long as all nodes report the
-// address it is reached at (compose: -node-ip ooa-fakeoak). Point the
-// server's OOA_MODEL_CSI_STATUS_PORT at its port. The gRPC part lives here
+// address it is reached at (compose: -node-ip oakai-fakeoak). Point the
+// server's OAKAI_MODEL_CSI_STATUS_PORT at its port. The gRPC part lives here
 // so oakestratest stays free of it; it reads the fake's instances through
 // Services, and an instance's last_modified_timestamp is when its current
 // status began.
 //
-// Every flag can also be set through the environment as OOA_FAKEOAK_<FLAG>
-// with dashes turned into underscores (OOA_FAKEOAK_NODE_IP); flags win.
+// Every flag can also be set through the environment as OAKAI_FAKEOAK_<FLAG>
+// with dashes turned into underscores (OAKAI_FAKEOAK_NODE_IP); flags win.
 //
 // The admin API under /__fake simulates the cluster changing:
 //

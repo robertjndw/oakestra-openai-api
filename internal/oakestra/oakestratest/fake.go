@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/robertjndw/oakestra-openai-api/internal/httpx"
-	"github.com/robertjndw/oakestra-openai-api/internal/oakestra"
+	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/oakestra"
 )
 
 // Options configures a Fake. The zero value works.
@@ -31,7 +31,7 @@ type Options struct {
 	Now func() time.Time
 	// OnDeploy runs for every instance the fake places, after the instance
 	// is recorded and before the deploy request returns. An error marks
-	// the instance FAILED with the error as status_detail. cmd/ooa-fakeoak
+	// the instance FAILED with the error as status_detail. cmd/oakai-fakeoak
 	// uses it to start a fake engine on the requested host port.
 	OnDeploy func(ctx context.Context, d Deployment) error
 	// OnUndeploy runs for every instance that goes away: undeployed,
@@ -202,7 +202,7 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // AbstractorPath is the path prefix under which the fake serves the
 // resource abstractor of the named cluster. Append it to the fake's base
-// URL to get the value for OOA_CLUSTER_ABSTRACTOR_OVERRIDES.
+// URL to get the value for OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES.
 func AbstractorPath(clusterName string) string {
 	return "/cluster/" + clusterName
 }
