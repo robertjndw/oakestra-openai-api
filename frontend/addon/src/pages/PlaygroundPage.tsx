@@ -89,6 +89,14 @@ function PlaygroundContent() {
       meta={<QuotaSummary />}
       actions={actions}
       fill={mode === 'chat'}
+      // From md up, `fill` takes its height from the shell's page column, which has no min-h-0
+      // and grows with the transcript, so the page scrolled instead of the messages and the
+      // composer ended up out of view. Cap it at the panel height minus header and gutters.
+      className={
+        mode === 'chat'
+          ? 'oai:md:max-h-[calc(100svh-1rem-var(--oak-header-height)-2*var(--oak-gutter-y))]'
+          : undefined
+      }
     >
       <Tabs
         value={mode}
@@ -142,10 +150,10 @@ function ModelsGate({
       <EmptyState
         icon={<MessagesSquareIcon />}
         title="No model is ready"
-        description="Deploy a model on the Placement page. Once it is ready you can chat with it here."
+        description="Deploy a model on the Deployments page. Once it is ready you can chat with it here."
         actions={
           <Button asChild>
-            <Link to={path('placement')}>Go to Placement</Link>
+            <Link to={path('deployments')}>Go to Deployments</Link>
           </Button>
         }
       />
@@ -157,7 +165,7 @@ function ModelsGate({
       title="No decision model is ready"
       description={
         admin
-          ? 'Tick Decisions under Serves when you add or edit a model, then deploy it on the Placement page.'
+          ? 'Tick Decisions under Serves when you add or edit a model, then deploy it on the Deployments page.'
           : 'No ready model serves decisions yet. Ask an administrator to deploy one.'
       }
       actions={
