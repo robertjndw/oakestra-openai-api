@@ -16,6 +16,8 @@ type Reference struct {
 	Ref string
 }
 
+func (r Reference) String() string { return r.Host + "/" + r.Repository + ":" + r.Ref }
+
 // ParseReference splits an OCI reference such as
 // ghcr.io/org/model:v1 or registry:5000/model@sha256:... into its parts.
 // A missing tag means latest.

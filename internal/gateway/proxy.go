@@ -35,14 +35,16 @@ type route struct {
 	// engine itself rejects a model that cannot embed. "auto" ignores it,
 	// since guessing there would route to the wrong kind of model.
 	legacy string
+	// streamUsage marks APIs whose streams report usage only when asked to.
+	streamUsage bool
 }
 
 var routes = map[string]route{
-	APIChat:        {"/v1/chat/completions", CapabilityChat, ""},
-	APICompletions: {"/v1/completions", CapabilityChat, ""},
-	APIEmbeddings:  {"/v1/embeddings", CapabilityEmbeddings, CapabilityChat},
-	APISystemOne:   {"/v1/systemone", CapabilityDecisions, ""},
-	APIDecisions:   {"/v1/decisions", CapabilityDecisions, ""},
+	APIChat:        {path: "/v1/chat/completions", capability: CapabilityChat, streamUsage: true},
+	APICompletions: {path: "/v1/completions", capability: CapabilityChat, streamUsage: true},
+	APIEmbeddings:  {path: "/v1/embeddings", capability: CapabilityEmbeddings, legacy: CapabilityChat},
+	APISystemOne:   {path: "/v1/systemone", capability: CapabilityDecisions},
+	APIDecisions:   {path: "/v1/decisions", capability: CapabilityDecisions},
 }
 
 // Handler serves the /v1 routes behind the API key check. Health endpoints
@@ -216,9 +218,9 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 
 	var stream bool
 	_ = json.Unmarshal(fields["stream"], &stream)
-	// Streams only report usage when asked to. The gateway asks on the
-	// client's behalf and keeps the extra chunk from a client that did not.
-	wantUsage := stream && (api == APIChat || api == APICompletions)
+	// The gateway asks for usage on the client's behalf and keeps the extra
+	// chunk from a client that did not.
+	wantUsage := stream && rt.streamUsage
 	bodies, err := newBodyCache(body, model, fields, wantUsage)
 	if err != nil {
 		g.encodeFailed(w, r, err)

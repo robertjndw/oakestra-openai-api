@@ -73,39 +73,42 @@ func (a *API) settings() settings {
 	return settings{Scheduler: a.currentScheduler(), Strategies: scheduler.Names()}
 }
 
-func (a *API) getSettings(w http.ResponseWriter, _ *http.Request) {
+func (a *API) getSettings(w http.ResponseWriter, _ *http.Request) error {
 	httpx.WriteJSON(w, http.StatusOK, a.settings())
+	return nil
 }
 
-// putSettings builds the strategy before persisting it, so an unknown name
-// or a config its factory rejects leaves both the database and the gateway
-// on the previous strategy.
-func (a *API) putSettings(w http.ResponseWriter, r *http.Request) {
+func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Scheduler SchedulerSetting `json:"scheduler"`
 	}
 	if err := httpx.ReadJSON(r, &in); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	next := normalize(in.Scheduler)
 
+	if err := a.applyScheduler(r.Context(), next); err != nil {
+		return err
+	}
+	a.log.Info("api: scheduler strategy changed", "strategy", next.Strategy)
+	httpx.WriteJSON(w, http.StatusOK, a.settings())
+	return nil
+}
+
+// applyScheduler builds the strategy before persisting it, so an unknown name
+// or a config its factory rejects leaves both the database and the gateway
+// on the previous strategy.
+func (a *API) applyScheduler(ctx context.Context, next SchedulerSetting) error {
 	a.schedMu.Lock()
+	defer a.schedMu.Unlock()
 	s, err := scheduler.New(next.Strategy, next.Config, a.opts.SchedulerDeps)
 	if err != nil {
-		a.schedMu.Unlock()
-		httpx.WriteError(w, r, httpx.Unprocessable("invalid scheduler: %v", err))
-		return
+		return httpx.Unprocessable("invalid scheduler: %v", err)
 	}
-	if err := store.PutSetting(r.Context(), a.opts.DB, store.SettingScheduler, next); err != nil {
-		a.schedMu.Unlock()
-		httpx.WriteError(w, r, err)
-		return
+	if err := store.PutSetting(ctx, a.opts.DB, store.SettingScheduler, next); err != nil {
+		return err
 	}
 	a.opts.Gateway.SetStrategy(s)
 	a.sched = next
-	a.schedMu.Unlock()
-
-	a.log.Info("api: scheduler strategy changed", "strategy", next.Strategy)
-	httpx.WriteJSON(w, http.StatusOK, a.settings())
+	return nil
 }

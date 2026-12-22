@@ -10,7 +10,6 @@ import {
   hasErrors,
   modelChoices,
   nextQuestionKey,
-  parseMode,
   parseState,
   readAnswers,
   readDiagnostics,
@@ -20,16 +19,6 @@ import {
   type DecisionDraft,
   type QuestionDraft,
 } from './decision';
-
-describe('parseMode', () => {
-  it('reads decision and falls back to chat for anything else', () => {
-    expect(parseMode('decision')).toBe('decision');
-    expect(parseMode('chat')).toBe('chat');
-    expect(parseMode('')).toBe('chat');
-    expect(parseMode(null)).toBe('chat');
-    expect(parseMode('Decision')).toBe('chat');
-  });
-});
 
 describe('modelChoices', () => {
   const ready = (name: string): Deployment => ({ ...deployment, model_name: name, state: 'ready', error: '' });

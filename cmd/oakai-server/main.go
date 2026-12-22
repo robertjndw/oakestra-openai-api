@@ -208,7 +208,7 @@ func publicHandler(gw *gateway.Gateway, db *store.DB, logger *slog.Logger) http.
 		}
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
-	mux.HandleFunc("/", notFound)
+	mux.HandleFunc("/", httpx.NoRoute)
 	return httpx.Chain(mux, httpx.RequestIDs, httpx.Logging(logger), httpx.Recover)
 }
 
@@ -216,12 +216,8 @@ func adminHandler(admin *api.API, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(api.Prefix+"/", admin.Handler())
 	mux.Handle("GET /healthz", httpx.Healthz(version))
-	mux.HandleFunc("/", notFound)
+	mux.HandleFunc("/", httpx.NoRoute)
 	return httpx.Chain(mux, httpx.RequestIDs, httpx.Logging(logger), httpx.Recover)
-}
-
-func notFound(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteError(w, r, httpx.NotFound("no route %s %s", r.Method, r.URL.Path))
 }
 
 // knownModel lets the gateway tell an unknown model (404) from one with no
@@ -240,21 +236,9 @@ func knownModel(ctx context.Context, mgr *deploy.Manager) func(string) bool {
 func toGateway(eps []deploy.Endpoint) []gateway.Endpoint {
 	out := make([]gateway.Endpoint, len(eps))
 	for i, e := range eps {
-		out[i] = gateway.Endpoint{
-			DeploymentID: e.DeploymentID,
-			ModelName:    e.ModelName,
-			Auto:         e.Auto,
-			Labels:       e.Labels,
-			Capabilities: e.Capabilities,
-			Cluster:      e.Cluster,
-			Node:         e.Node,
-			BaseURL:      e.BaseURL,
-			EngineKey:    e.EngineKey,
-
-			MaxModelLen:    e.MaxModelLen,
-			ModelCreatedAt: e.ModelCreatedAt,
-			Features:       e.Features,
-		}
+		// Converting means a field missing from one of the types breaks the
+		// build instead of getting lost here.
+		out[i] = gateway.Endpoint(e)
 	}
 	return out
 }

@@ -83,27 +83,20 @@ func untilText(until, now time.Time) string {
 
 // drains returns the drains that have not ended, soonest end first.
 func (m *Manager) drains(ctx context.Context) ([]Drain, error) {
-	rows, err := m.db.QueryContext(ctx,
+	ds, err := store.Collect(ctx, m.db, scanDrain,
 		`SELECT cluster_name, node_name, reference, model_name, until, node_ip, deployment_id
 		 FROM node_drains
 		 WHERE until > ? ORDER BY until, cluster_name, node_name, reference`, store.Millis(m.now()))
 	if err != nil {
 		return nil, fmt.Errorf("deploy: list drains: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	out := []Drain{}
-	for rows.Next() {
-		var d Drain
-		if err := rows.Scan(&d.Cluster, &d.Node, &d.Reference, &d.ModelName, &d.Until,
-			&d.nodeIP, &d.volumeID); err != nil {
-			return nil, fmt.Errorf("deploy: list drains: %w", err)
-		}
-		out = append(out, d)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("deploy: list drains: %w", err)
-	}
-	return out, nil
+	return ds, nil
+}
+
+func scanDrain(s store.Scanner) (Drain, error) {
+	var d Drain
+	err := s.Scan(&d.Cluster, &d.Node, &d.Reference, &d.ModelName, &d.Until, &d.nodeIP, &d.volumeID)
+	return d, err
 }
 
 // drainsToCheck returns the drains whose node can be asked whether it is
@@ -130,13 +123,7 @@ func (m *Manager) drainsToCheck(ctx context.Context) []Drain {
 // who knows the node is done with the model says so here, and placing that
 // model there is allowed again at once.
 func (m *Manager) ClearDrain(ctx context.Context, cluster, node, reference string) error {
-	res, err := m.db.ExecContext(ctx,
-		`DELETE FROM node_drains WHERE cluster_name = ? AND node_name = ? AND reference = ?`,
-		cluster, node, reference)
-	if err != nil {
-		return fmt.Errorf("deploy: clear drain: %w", err)
-	}
-	n, err := res.RowsAffected()
+	n, err := m.deleteDrain(ctx, cluster, node, reference)
 	if err != nil {
 		return fmt.Errorf("deploy: clear drain: %w", err)
 	}
@@ -149,15 +136,23 @@ func (m *Manager) ClearDrain(ctx context.Context, cluster, node, reference strin
 
 // endDrain removes a drain the loop found to be over.
 func (m *Manager) endDrain(ctx context.Context, d Drain) {
-	if _, err := m.db.ExecContext(ctx,
-		`DELETE FROM node_drains WHERE cluster_name = ? AND node_name = ? AND reference = ?`,
-		d.Cluster, d.Node, d.Reference); err != nil {
+	if _, err := m.deleteDrain(ctx, d.Cluster, d.Node, d.Reference); err != nil {
 		m.log.Error("deploy: end drain", "cluster", d.Cluster, "node", d.Node,
 			"reference", d.Reference, "err", err)
 		return
 	}
 	m.log.Info("deploy: the node is done with the model, drain ended early",
 		"cluster", d.Cluster, "node", d.Node, "reference", d.Reference)
+}
+
+func (m *Manager) deleteDrain(ctx context.Context, cluster, node, reference string) (int64, error) {
+	res, err := m.db.ExecContext(ctx,
+		`DELETE FROM node_drains WHERE cluster_name = ? AND node_name = ? AND reference = ?`,
+		cluster, node, reference)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // pruneDrains deletes the drains that have ended.

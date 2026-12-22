@@ -1,4 +1,4 @@
-import { useAddonPath, useSearchParam } from '@oakestra/dashboard-sdk';
+import { useAddonPath, useSearchParam, useTabParam } from '@oakestra/dashboard-sdk';
 import {
   Badge,
   Button,
@@ -11,13 +11,9 @@ import {
   ItemContent,
   ItemTitle,
   MetaList,
+  OptionSelect,
   Page,
   QueryState,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Stack,
   StatCard,
   StatGroup,
@@ -40,35 +36,24 @@ import { formatCount, formatMs, formatTps } from '../lib';
 import type { UsageGroup, UsageGroupBy, UsageRange, UsageReport } from '../types';
 
 const RANGES: readonly UsageRange[] = ['24h', '7d', '30d'];
-const GROUPS: readonly { value: UsageGroupBy; label: string }[] = [
-  { value: 'source', label: 'Source' },
-  { value: 'api_key', label: 'API key' },
-  { value: 'model', label: 'Model' },
-  { value: 'node', label: 'Node' },
-  { value: 'user', label: 'User' },
-  { value: 'type', label: 'Type' },
-];
+const GROUPS = Object.keys(GROUP_NAMES) as UsageGroupBy[];
 const METRICS: readonly { value: UsageMetric; label: string }[] = [
   { value: 'tokens', label: 'Tokens' },
   { value: 'requests', label: 'Requests' },
 ];
 
-const isRange = (v: string): v is UsageRange => (RANGES as readonly string[]).includes(v);
-const isGroupBy = (v: string): v is UsageGroupBy => GROUPS.some((g) => g.value === v);
-const isMetric = (v: string): v is UsageMetric => METRICS.some((m) => m.value === v);
+const METRIC_IDS = METRICS.map((m) => m.value);
 
 export function UsagePage() {
   const path = useAddonPath();
   const admin = useIsAdmin();
   const canUse = useCanUse();
-  const [rangeParam, setRange] = useSearchParam('range', '24h');
-  const [groupParam, setGroupBy] = useSearchParam('group_by', 'source');
-  const [metricParam, setMetric] = useSearchParam('metric', 'tokens');
-  const [apiKeyId, setApiKeyId] = useSearchParam('api_key_id');
-  const range = isRange(rangeParam) ? rangeParam : '24h';
   // Per-user grouping is an admin view; the backend scopes everyone else to their own rows.
-  const groupBy = isGroupBy(groupParam) && (admin || groupParam !== 'user') ? groupParam : 'source';
-  const metric = isMetric(metricParam) ? metricParam : 'tokens';
+  const groups = GROUPS.filter((group) => admin || group !== 'user');
+  const [range, setRange] = useTabParam(RANGES, { param: 'range' });
+  const [groupBy, setGroupBy] = useTabParam(groups, { param: 'group_by' });
+  const [metric, setMetric] = useTabParam(METRIC_IDS, { param: 'metric' });
+  const [apiKeyId, setApiKeyId] = useSearchParam('api_key_id');
 
   const usage = useUsage({ range, groupBy, apiKeyId });
   const keys = useKeys();
@@ -99,18 +84,13 @@ export function UsagePage() {
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <Select value={groupBy} onValueChange={setGroupBy}>
-              <SelectTrigger aria-label="Group by" className="oakai:w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {GROUPS.filter((group) => admin || group.value !== 'user').map((group) => (
-                  <SelectItem key={group.value} value={group.value}>
-                    Group by {GROUP_NAMES[group.value]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <OptionSelect
+              aria-label="Group by"
+              className="oakai:w-44"
+              value={groupBy}
+              onValueChange={setGroupBy}
+              options={groups.map((group) => ({ value: group, label: `Group by ${GROUP_NAMES[group]}` }))}
+            />
           </div>
         }
     >

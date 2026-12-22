@@ -1,18 +1,29 @@
 import {
+  BYTES_PER_MB,
   createToneMap,
+  formatBytes,
   formatCount as formatCompact,
-  formatMegabytes,
   humanizeState,
   StatusBadge,
 } from '@oakestra/ui';
 import { useEffect, useState } from 'react';
 
-import type { Deployment, DeploymentPhase, DeploymentState, PullProgress } from './types';
+import type {
+  Capability,
+  Deployment,
+  DeploymentPhase,
+  DeploymentState,
+  Model,
+  PullProgress,
+} from './types';
 
-/** One decimal below 10 GB, whole gigabytes above. */
-export function formatMb(mb: number): string {
-  return formatMegabytes(mb, mb >= 10 * 1024 ? 0 : 1);
+/** Whole gigabytes, or one decimal below ten (1.5 GB). */
+export function formatGb(bytes: number): string {
+  return formatBytes(bytes, bytes < 10 * 1024 ** 3 ? 1 : 0);
 }
+
+/** `formatGb` for the megabytes the backend counts memory in. */
+export const formatMb = (mb: number): string => formatGb(mb * BYTES_PER_MB);
 
 const deploymentTone = createToneMap<DeploymentState>({
   pending: 'info',
@@ -30,13 +41,11 @@ export function pullPercent(pull: PullProgress): number | null {
   return Math.min(Math.max(Math.floor((pull.downloaded_bytes / pull.total_bytes) * 100), 0), 100);
 }
 
-const MB = 1024 * 1024;
-
 /** "4.2 GB of 10 GB, 3 of 7 layers"; either half is left out while its total is unknown. */
 export function formatPull(pull: PullProgress): string {
   const parts: string[] = [];
   if (pull.total_bytes > 0) {
-    parts.push(`${formatMb(pull.downloaded_bytes / MB)} of ${formatMb(pull.total_bytes / MB)}`);
+    parts.push(`${formatGb(pull.downloaded_bytes)} of ${formatGb(pull.total_bytes)}`);
   }
   if (pull.layers_total > 0) parts.push(`${pull.layers_done} of ${pull.layers_total} layers`);
   return parts.join(', ');
@@ -68,8 +77,18 @@ export function pullHint(deployment: Deployment): string {
 /** True while a failed deployment's node keeps downloading, so the list should poll quickly. */
 export const isBackgroundPulling = (d: Deployment): boolean => d.state === 'failed' && d.pull?.state === 'pulling';
 
+const STARTING: ReadonlySet<DeploymentState> = new Set(['pending', 'scheduling', 'starting']);
+
+/** On its way to ready. */
+export const isStarting = (state: DeploymentState): boolean => STARTING.has(state);
+
 /** A state the lifecycle loop is still moving: the badge pulses and the list polls faster. */
-export const isTransient = (state: DeploymentState): boolean => deploymentTone(state) === 'info';
+export const isTransient = (state: DeploymentState): boolean =>
+  isStarting(state) || state === 'deleting';
+
+/** A backend from before capabilities existed sends none, and those models only serve chat. */
+export const capabilitiesOf = (model: Pick<Model, 'capabilities'> | undefined): Capability[] =>
+  model?.capabilities?.length ? model.capabilities : ['chat'];
 
 export const PHASE_LABELS: Record<Exclude<DeploymentPhase, ''>, string> = {
   creating: 'Creating service',
@@ -129,14 +148,12 @@ export function DeploymentStateBadge({
   state,
   phase = '',
   phaseSince = 0,
-  now,
   short = false,
   percent = null,
 }: {
   state: DeploymentState;
   phase?: DeploymentPhase;
   phaseSince?: number;
-  now?: number;
   /** One-word phase labels (SHORT_PHASE_LABELS). */
   short?: boolean;
   /** Download progress, shown in place of the elapsed time; null leaves the badge as it was. */
@@ -145,10 +162,9 @@ export function DeploymentStateBadge({
   const transient = isTransient(state);
   const label = phase ? (short ? SHORT_PHASE_LABELS : PHASE_LABELS)[phase] : humanizeState(state);
   const timed = transient && !!phase && phaseSince > 0;
-  const clock = useTicker(timed && now === undefined);
+  const now = useTicker(timed);
   // A canvas slot has no room for both numbers, and the percentage says more than the clock.
-  const detail =
-    percent !== null ? `${percent}%` : timed ? formatElapsed((now ?? clock) - phaseSince) : '';
+  const detail = percent !== null ? `${percent}%` : timed ? formatElapsed(now - phaseSince) : '';
   return (
     <StatusBadge tone={deploymentTone(state)} pulse={transient}>
       {detail ? `${label} · ${detail}` : label}

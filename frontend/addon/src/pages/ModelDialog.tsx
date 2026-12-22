@@ -31,18 +31,17 @@ import { useController, useFormContext, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
 import { errorDetails, useModelInspection, useNodes, useSaveModel } from '../api';
-import { formatMb, splitLines } from '../lib';
+import { capabilitiesOf, formatGb, formatMb, splitLines } from '../lib';
 import {
   fitNodes,
-  formatGb,
   formatTokens,
   imageOlderThan,
   inspectableReference,
   mergeArgs,
   suggestName,
 } from '../model-sizing';
+import { nodeKey } from '../placement-plan';
 import type { CatalogModel, Capability, Model, ModelInspection, ModelRecommendation } from '../types';
-import { capabilitiesOf } from './playground/decision';
 
 type MemoryUnit = 'GB' | 'MB';
 
@@ -688,7 +687,7 @@ function NodeFitSummary({ memoryMb, vgpus }: { memoryMb: number; vgpus: number }
         <AlertDescription>
           <ul className="oakai:flex oakai:flex-col oakai:gap-0.5">
             {fits.map((f) => (
-              <li key={`${f.node.cluster}/${f.node.name}`}>
+              <li key={nodeKey(f.node)}>
                 {f.node.name} {f.reason}.
               </li>
             ))}

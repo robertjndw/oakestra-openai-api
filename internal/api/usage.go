@@ -62,7 +62,7 @@ type usageReport struct {
 	Total   usageTotals   `json:"total"`
 }
 
-func (a *API) usage(w http.ResponseWriter, r *http.Request) {
+func (a *API) usage(w http.ResponseWriter, r *http.Request) error {
 	qv := r.URL.Query()
 	rangeName := qv.Get("range")
 	if rangeName == "" {
@@ -70,8 +70,7 @@ func (a *API) usage(w http.ResponseWriter, r *http.Request) {
 	}
 	rg, ok := usageRanges[rangeName]
 	if !ok {
-		httpx.WriteError(w, r, httpx.BadRequest("range must be 24h, 7d or 30d"))
-		return
+		return httpx.BadRequest("range must be 24h, 7d or 30d")
 	}
 	groupBy := qv.Get("group_by")
 	if groupBy == "" {
@@ -89,8 +88,7 @@ func (a *API) usage(w http.ResponseWriter, r *http.Request) {
 	}
 	rep, err := a.opts.Usage.Aggregate(r.Context(), q)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 
 	labels := a.usageLabels(r.Context(), groupBy, rep.Groups)
@@ -114,6 +112,7 @@ func (a *API) usage(w http.ResponseWriter, r *http.Request) {
 			Tokens: s.Tokens, Requests: s.Requests})
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
 
 func totalsOf(g gateway.UsageGroup) usageTotals {

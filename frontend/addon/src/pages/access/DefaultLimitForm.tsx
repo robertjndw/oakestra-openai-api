@@ -3,7 +3,7 @@ import { SelectField, SettingsForm, useSchemaForm } from '@oakestra/ui/form';
 import { useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
-import { useSaveSettings } from '../../api';
+import { useSaveAccess } from '../../api';
 import { tokensHint, windowName } from '../../tokens';
 import type { AccessSettings, QuotaWindow } from '../../types';
 import { TokenLimitField, tokenLimit } from './limit';
@@ -14,7 +14,7 @@ type Values = z.infer<typeof schema>;
 
 /** The limit of every user without their own, and the window all limits count in. */
 export function DefaultLimitForm({ access }: { access: AccessSettings }) {
-  const save = useSaveSettings();
+  const save = useSaveAccess();
   const saved = access.default_quota;
   const form = useSchemaForm({
     schema,
@@ -22,7 +22,7 @@ export function DefaultLimitForm({ access }: { access: AccessSettings }) {
     onSubmit: async (next) => {
       if (next.tokens === saved.tokens && next.window === saved.window) return;
       await save.mutateAsync({
-        access: { default_quota: { tokens: next.tokens, window: next.window as QuotaWindow } },
+        default_quota: { tokens: next.tokens, window: next.window as QuotaWindow },
       });
     },
   });

@@ -1,6 +1,6 @@
 // Package store owns the SQLite database: opening it with the right
 // pragmas, applying the embedded goose migrations, and a few generic helpers
-// (transactions, settings, ids, time conversion). The file is oakai.db, or
+// (transactions, row collection, settings, ids, time conversion). The file is oakai.db, or
 // ooa.db if an older install already created that.
 //
 // It deliberately has no per-table query code. The packages that own a

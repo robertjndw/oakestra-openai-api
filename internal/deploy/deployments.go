@@ -4,10 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -138,46 +138,27 @@ const rowSelect = `SELECT d.id, d.model_id, m.name, d.cluster_name, d.node_name,
 	m.created_at, m.command, m.engine_args
 	FROM deployments d JOIN models m ON m.id = d.model_id`
 
-func scanRow(s scanner) (row, error) {
+func scanRow(s store.Scanner) (row, error) {
 	var (
-		r            row
-		since        int64
-		auto         int
-		labels, caps string
-		engineArgs   string
-		command      sql.NullString
+		r     row
+		since int64
+		// The engine fields of a deployed model are locked, so the model's
+		// argv is the one the engine runs.
+		mod Model
 	)
 	err := s.Scan(&r.ID, &r.ModelID, &r.ModelName, &r.Cluster, &r.Node, &r.State, &r.Error,
 		&r.CreatedAt, &r.UpdatedAt, &r.nodeIP, &r.hostPort, &r.serviceName, &r.serviceID, &r.engineKey,
-		&since, &auto, &labels, &caps, &r.Phase, &r.PhaseSince, &r.MaxModelLen,
-		&r.modelCreatedAt, &command, &engineArgs)
+		&since, &r.auto, jsonColumn{&r.labels}, jsonColumn{&r.capabilities}, &r.Phase, &r.PhaseSince, &r.MaxModelLen,
+		&r.modelCreatedAt, jsonColumn{&mod.Command}, jsonColumn{&mod.EngineArgs})
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return row{}, err
 		}
-		return row{}, fmt.Errorf("deploy: read deployment: %w", err)
+		return row{}, fmt.Errorf("deploy: read deployment %q: %w", r.ID, err)
 	}
 	r.stateSince = store.FromMillis(since)
-	r.auto = auto != 0
-	if err := json.Unmarshal([]byte(labels), &r.labels); err != nil {
-		return row{}, fmt.Errorf("deploy: deployment %s labels: %w", r.ID, err)
-	}
 	if r.labels == nil {
 		r.labels = map[string]string{}
-	}
-	if err := json.Unmarshal([]byte(caps), &r.capabilities); err != nil {
-		return row{}, fmt.Errorf("deploy: deployment %s capabilities: %w", r.ID, err)
-	}
-	// The engine fields of a deployed model are locked, so the model's
-	// argv is the one the engine runs.
-	var mod Model
-	if err := json.Unmarshal([]byte(engineArgs), &mod.EngineArgs); err != nil {
-		return row{}, fmt.Errorf("deploy: deployment %s engine_args: %w", r.ID, err)
-	}
-	if command.Valid {
-		if err := json.Unmarshal([]byte(command.String), &mod.Command); err != nil {
-			return row{}, fmt.Errorf("deploy: deployment %s command: %w", r.ID, err)
-		}
 	}
 	r.features = Features(mod)
 	return r, nil
@@ -192,23 +173,11 @@ func (m *Manager) getRow(ctx context.Context, id string) (row, error) {
 }
 
 func (m *Manager) queryRows(ctx context.Context, where string, args ...any) ([]row, error) {
-	rows, err := m.db.QueryContext(ctx, rowSelect+" "+where+` ORDER BY d.created_at, d.id`, args...)
+	rows, err := store.Collect(ctx, m.db, scanRow, rowSelect+" "+where+` ORDER BY d.created_at, d.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("deploy: list deployments: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []row
-	for rows.Next() {
-		r, err := scanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("deploy: list deployments: %w", err)
-	}
-	return out, nil
+	return rows, nil
 }
 
 // ListDeployments returns every deployment, oldest first.
@@ -334,25 +303,15 @@ func (m *Manager) CreateDeployment(ctx context.Context, modelID, cluster, node s
 // share one address.
 func (m *Manager) freePort(ctx context.Context, tx *sql.Tx, ip string) (int, error) {
 	pr := m.cfg.EnginePortRange
-	rows, err := tx.QueryContext(ctx,
-		`SELECT host_port FROM deployments WHERE node_ip = ? AND host_port BETWEEN ? AND ?`, ip, pr.Lo, pr.Hi)
+	used, err := store.Collect(ctx, tx, func(s store.Scanner) (port int, err error) {
+		err = s.Scan(&port)
+		return port, err
+	}, `SELECT host_port FROM deployments WHERE node_ip = ? AND host_port BETWEEN ? AND ?`, ip, pr.Lo, pr.Hi)
 	if err != nil {
 		return 0, fmt.Errorf("deploy: used ports: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	used := map[int]bool{}
-	for rows.Next() {
-		var p int
-		if err := rows.Scan(&p); err != nil {
-			return 0, fmt.Errorf("deploy: used ports: %w", err)
-		}
-		used[p] = true
-	}
-	if err := rows.Err(); err != nil {
-		return 0, fmt.Errorf("deploy: used ports: %w", err)
-	}
 	for p := pr.Lo; p <= pr.Hi; p++ {
-		if !used[p] {
+		if !slices.Contains(used, p) {
 			return p, nil
 		}
 	}

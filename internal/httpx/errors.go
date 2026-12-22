@@ -160,3 +160,8 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		Details: he.Details,
 	}})
 }
+
+// NoRoute is the catch-all handler: a JSON 404 naming the request.
+func NoRoute(w http.ResponseWriter, r *http.Request) {
+	WriteError(w, r, NotFound("no route %s %s", r.Method, r.URL.Path))
+}

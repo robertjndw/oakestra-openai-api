@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { Button, Input, Textarea, cn } from '@oakestra/ui';
+import { Button, Textarea, cn } from '@oakestra/ui';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
@@ -105,31 +105,6 @@ function InputGroupButton({
   );
 }
 
-function InputGroupText({ className, ...props }: React.ComponentProps<'span'>) {
-  return (
-    <span
-      className={cn(
-        'oakai:flex oakai:items-center oakai:gap-2 oakai:text-sm oakai:text-muted-foreground oakai:[&_svg]:pointer-events-none oakai:[&_svg:not([class*=size-])]:size-4',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function InputGroupInput({ className, ...props }: React.ComponentProps<'input'>) {
-  return (
-    <Input
-      data-slot="input-group-control"
-      className={cn(
-        'oakai:flex-1 oakai:rounded-none oakai:border-0 oakai:bg-transparent oakai:shadow-none oakai:focus-visible:ring-0 oakai:dark:bg-transparent',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 function InputGroupTextarea({ className, ...props }: React.ComponentProps<'textarea'>) {
   return (
     <Textarea
@@ -147,7 +122,5 @@ export {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  InputGroupText,
-  InputGroupInput,
   InputGroupTextarea,
 };

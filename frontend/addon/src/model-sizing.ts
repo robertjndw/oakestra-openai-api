@@ -1,4 +1,4 @@
-import { formatBytes, plural } from '@oakestra/ui';
+import { plural } from '@oakestra/ui';
 
 import type { Node } from './types';
 
@@ -53,11 +53,6 @@ export function imageOlderThan(image: string, major: number, minor: number): boo
   const version = imageVersion(image);
   if (!version) return false;
   return version[0] < major || (version[0] === major && version[1] < minor);
-}
-
-/** Whole gigabytes, or one decimal below ten (1.5 GB). */
-export function formatGb(bytes: number): string {
-  return formatBytes(bytes, bytes < 10 * 1024 ** 3 ? 1 : 0);
 }
 
 /**

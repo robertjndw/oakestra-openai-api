@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -159,7 +158,7 @@ func New(o Options) *Gateway {
 	}
 	g := &Gateway{opts: o, transport: o.Transport, log: o.Logger, started: time.Now()}
 	if g.log == nil {
-		g.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+		g.log = slog.New(slog.DiscardHandler)
 	}
 	if g.transport == nil {
 		g.transport = &http.Transport{

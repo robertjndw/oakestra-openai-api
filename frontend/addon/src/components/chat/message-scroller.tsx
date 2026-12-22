@@ -1,11 +1,6 @@
 import type * as React from 'react';
 import { Button, cn } from '@oakestra/ui';
-import {
-  MessageScroller as MessageScrollerPrimitive,
-  useMessageScroller,
-  useMessageScrollerScrollable,
-  useMessageScrollerVisibility,
-} from '@shadcn/react/message-scroller';
+import { MessageScroller as MessageScrollerPrimitive } from '@shadcn/react/message-scroller';
 import { ArrowDownIcon } from 'lucide-react';
 
 function MessageScrollerProvider(
@@ -120,7 +115,4 @@ export {
   MessageScrollerContent,
   MessageScrollerItem,
   MessageScrollerButton,
-  useMessageScroller,
-  useMessageScrollerScrollable,
-  useMessageScrollerVisibility,
 };

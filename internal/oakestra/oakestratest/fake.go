@@ -400,11 +400,7 @@ func (f *Fake) RemoveNode(idOrName string) error {
 		}
 	}
 	f.mu.Unlock()
-	if f.opts.OnUndeploy != nil {
-		for _, d := range lost {
-			f.opts.OnUndeploy(d)
-		}
-	}
+	f.undeployed(lost)
 	return nil
 }
 

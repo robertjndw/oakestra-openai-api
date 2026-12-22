@@ -109,17 +109,25 @@ func New(o Options) *API {
 	return a
 }
 
+// handler is an http.Handler that returns its error; ServeHTTP writes it.
+type handler func(http.ResponseWriter, *http.Request) error
+
+func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if err := h(w, r); err != nil {
+		httpx.WriteError(w, r, err)
+	}
+}
+
 // Handler serves every route below Prefix.
 func (a *API) Handler() http.Handler {
 	mux := http.NewServeMux()
-	write := func(pattern string, h http.HandlerFunc) {
-		mux.Handle(pattern, auth.RequireAdmin(h))
-	}
+	read := func(pattern string, h handler) { mux.Handle(pattern, h) }
+	write := func(pattern string, h handler) { mux.Handle(pattern, auth.RequireAdmin(h)) }
 
-	mux.HandleFunc("GET "+Prefix+"/me", a.me)
-	mux.HandleFunc("GET "+Prefix+"/overview", a.overview)
+	read("GET "+Prefix+"/me", a.me)
+	read("GET "+Prefix+"/overview", a.overview)
 
-	mux.HandleFunc("GET "+Prefix+"/models", a.listModels)
+	read("GET "+Prefix+"/models", a.listModels)
 	write("POST "+Prefix+"/models", a.createModel)
 	// Admin only although it changes nothing: it makes the server fetch
 	// from a registry the caller names.
@@ -127,29 +135,29 @@ func (a *API) Handler() http.Handler {
 	// Admin only: only admins add models, and a cold catalog makes the
 	// server call GitHub and every listed model's registry.
 	write("GET "+Prefix+"/catalog", a.listCatalog)
-	mux.HandleFunc("GET "+Prefix+"/models/{id}", a.getModel)
+	read("GET "+Prefix+"/models/{id}", a.getModel)
 	write("PATCH "+Prefix+"/models/{id}", a.updateModel)
 	write("DELETE "+Prefix+"/models/{id}", a.deleteModel)
 
-	mux.HandleFunc("GET "+Prefix+"/nodes", a.nodes)
+	read("GET "+Prefix+"/nodes", a.nodes)
 	// Admin only: it lifts the guard against two copies of one model
 	// downloading on a node at once.
 	write("DELETE "+Prefix+"/drains", a.clearDrain)
 
-	mux.HandleFunc("GET "+Prefix+"/deployments", a.listDeployments)
+	read("GET "+Prefix+"/deployments", a.listDeployments)
 	write("POST "+Prefix+"/deployments", a.createDeployment)
 	write("DELETE "+Prefix+"/deployments/{id}", a.deleteDeployment)
 	write("POST "+Prefix+"/deployments/{id}/retry", a.retryDeployment)
 
 	// Keys are per user: the handlers scope them to the caller unless the
 	// caller is an admin.
-	mux.HandleFunc("GET "+Prefix+"/keys", a.listKeys)
-	mux.Handle("POST "+Prefix+"/keys", a.opts.Access.RequireAccess(http.HandlerFunc(a.createKey)))
-	mux.HandleFunc("DELETE "+Prefix+"/keys/{id}", a.deleteKey)
+	read("GET "+Prefix+"/keys", a.listKeys)
+	mux.Handle("POST "+Prefix+"/keys", a.opts.Access.RequireAccess(handler(a.createKey)))
+	mux.Handle("DELETE "+Prefix+"/keys/{id}", handler(a.deleteKey))
 
-	mux.HandleFunc("GET "+Prefix+"/usage", a.usage)
+	read("GET "+Prefix+"/usage", a.usage)
 
-	mux.HandleFunc("GET "+Prefix+"/settings", a.getSettings)
+	read("GET "+Prefix+"/settings", a.getSettings)
 	write("PUT "+Prefix+"/settings", a.putSettings)
 
 	// Admin only, reads included: they reveal other users' grants and usage.
@@ -170,9 +178,7 @@ func (a *API) Handler() http.Handler {
 
 	// The catch-all also takes requests whose path exists with another
 	// method; a JSON 404 is more useful to the UI than net/http's plain 405.
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteError(w, r, httpx.NotFound("no route %s %s", r.Method, r.URL.Path))
-	})
+	mux.HandleFunc("/", httpx.NoRoute)
 	return auth.Require(a.opts.AuthMode, a.opts.Introspector)(mux)
 }
 
@@ -201,7 +207,7 @@ type overview struct {
 	Scheduler string `json:"scheduler"`
 }
 
-func (a *API) overview(w http.ResponseWriter, r *http.Request) {
+func (a *API) overview(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	// The Oakestra check can take its whole timeout while Oakestra is down,
 	// so it runs beside the local counts rather than after them.
@@ -217,13 +223,11 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 	}()
 	counts, err := a.opts.Deploy.Counts(ctx)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	keys, err := a.opts.Keys.Count(ctx)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	out := overview{
 		PublicURL: a.opts.PublicURL,
@@ -236,180 +240,174 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 	out.Deployments.Ready = counts.Ready
 	out.Oakestra = <-oak
 	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
 
-func (a *API) listModels(w http.ResponseWriter, r *http.Request) {
+func (a *API) listModels(w http.ResponseWriter, r *http.Request) error {
 	models, err := a.opts.Deploy.ListModels(r.Context())
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"models": models})
+	return nil
 }
 
-func (a *API) createModel(w http.ResponseWriter, r *http.Request) {
+func (a *API) createModel(w http.ResponseWriter, r *http.Request) error {
 	var in deploy.ModelInput
 	if err := httpx.ReadJSON(r, &in); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	m, err := a.opts.Deploy.CreateModel(r.Context(), in)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusCreated, m)
+	return nil
 }
 
-func (a *API) getModel(w http.ResponseWriter, r *http.Request) {
+func (a *API) getModel(w http.ResponseWriter, r *http.Request) error {
 	m, err := a.opts.Deploy.GetModel(r.Context(), r.PathValue("id"))
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, m)
+	return nil
 }
 
-func (a *API) updateModel(w http.ResponseWriter, r *http.Request) {
+func (a *API) updateModel(w http.ResponseWriter, r *http.Request) error {
 	var p deploy.ModelPatch
 	if err := httpx.ReadJSON(r, &p); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	m, err := a.opts.Deploy.UpdateModel(r.Context(), r.PathValue("id"), p)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, m)
+	return nil
 }
 
 // inspectTimeout bounds the registry round trips behind one inspection;
 // the dialog waits for it while the user fills in the form.
 const inspectTimeout = 30 * time.Second
 
-func (a *API) inspectModel(w http.ResponseWriter, r *http.Request) {
+func (a *API) inspectModel(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Reference string `json:"reference"`
 	}
 	if err := httpx.ReadJSON(r, &in); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	if a.opts.Inspector == nil {
-		httpx.WriteError(w, r, httpx.Unavailable("model inspection is not configured"))
-		return
+		return httpx.Unavailable("model inspection is not configured")
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), inspectTimeout)
 	defer cancel()
 	info, err := a.opts.Inspector.Inspect(ctx, in.Reference)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"model":       info,
 		"recommended": deploy.Recommend(info),
 	})
+	return nil
 }
 
-func (a *API) listCatalog(w http.ResponseWriter, r *http.Request) {
+func (a *API) listCatalog(w http.ResponseWriter, r *http.Request) error {
 	entries := []catalog.Entry{}
 	if a.opts.Catalog != nil {
 		list, err := a.opts.Catalog.List(r.Context())
 		if err != nil {
-			httpx.WriteError(w, r, err)
-			return
+			return err
 		}
 		entries = list
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"models": entries})
+	return nil
 }
 
-func (a *API) deleteModel(w http.ResponseWriter, r *http.Request) {
+func (a *API) deleteModel(w http.ResponseWriter, r *http.Request) error {
 	if err := a.opts.Deploy.DeleteModel(r.Context(), r.PathValue("id")); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.NoContent(w)
+	return nil
 }
 
-func (a *API) nodes(w http.ResponseWriter, r *http.Request) {
+func (a *API) nodes(w http.ResponseWriter, r *http.Request) error {
 	nl, err := a.opts.Deploy.Nodes(r.Context())
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, nl)
+	return nil
 }
 
 // clearDrain ends a drain the caller knows is over. The drain is named by
 // query, not by path, because a model reference carries slashes.
-func (a *API) clearDrain(w http.ResponseWriter, r *http.Request) {
+func (a *API) clearDrain(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 	cluster, node, reference := q.Get("cluster"), q.Get("node"), q.Get("reference")
 	if cluster == "" || node == "" || reference == "" {
-		httpx.WriteError(w, r, httpx.BadRequest("cluster, node and reference are required"))
-		return
+		return httpx.BadRequest("cluster, node and reference are required")
 	}
 	if err := a.opts.Deploy.ClearDrain(r.Context(), cluster, node, reference); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.NoContent(w)
+	return nil
 }
 
-func (a *API) listDeployments(w http.ResponseWriter, r *http.Request) {
+func (a *API) listDeployments(w http.ResponseWriter, r *http.Request) error {
 	ds, err := a.opts.Deploy.ListDeployments(r.Context())
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"deployments": ds})
+	return nil
 }
 
-func (a *API) createDeployment(w http.ResponseWriter, r *http.Request) {
+func (a *API) createDeployment(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		ModelID string `json:"model_id"`
 		Cluster string `json:"cluster"`
 		Node    string `json:"node"`
 	}
 	if err := httpx.ReadJSON(r, &in); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	if in.ModelID == "" || in.Cluster == "" || in.Node == "" {
-		httpx.WriteError(w, r, httpx.Unprocessable("model_id, cluster and node are required"))
-		return
+		return httpx.Unprocessable("model_id, cluster and node are required")
 	}
 	d, err := a.opts.Deploy.CreateDeployment(r.Context(), in.ModelID, in.Cluster, in.Node)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusCreated, d)
+	return nil
 }
 
 // deleteDeployment answers 202: the loop removes the Oakestra service and
 // then the row, which the client sees by polling the list.
-func (a *API) deleteDeployment(w http.ResponseWriter, r *http.Request) {
+func (a *API) deleteDeployment(w http.ResponseWriter, r *http.Request) error {
 	if err := a.opts.Deploy.DeleteDeployment(r.Context(), r.PathValue("id")); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	w.WriteHeader(http.StatusAccepted)
+	return nil
 }
 
-func (a *API) retryDeployment(w http.ResponseWriter, r *http.Request) {
+func (a *API) retryDeployment(w http.ResponseWriter, r *http.Request) error {
 	d, err := a.opts.Deploy.RetryDeployment(r.Context(), r.PathValue("id"))
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, d)
+	return nil
 }
 
-func (a *API) listKeys(w http.ResponseWriter, r *http.Request) {
+func (a *API) listKeys(w http.ResponseWriter, r *http.Request) error {
 	u, _ := auth.UserFrom(r.Context())
 	var keys []auth.Key
 	var err error
@@ -419,30 +417,29 @@ func (a *API) listKeys(w http.ResponseWriter, r *http.Request) {
 		keys, err = a.opts.Keys.ListOwned(r.Context(), u.Name)
 	}
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"keys": keys})
+	return nil
 }
 
-func (a *API) createKey(w http.ResponseWriter, r *http.Request) {
+func (a *API) createKey(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Name string `json:"name"`
 	}
 	if err := httpx.ReadJSON(r, &in); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	u, _ := auth.UserFrom(r.Context())
 	key, secret, err := a.opts.Keys.Create(r.Context(), in.Name, u.Name, u.Admin)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"key": key, "secret": secret})
+	return nil
 }
 
-func (a *API) deleteKey(w http.ResponseWriter, r *http.Request) {
+func (a *API) deleteKey(w http.ResponseWriter, r *http.Request) error {
 	u, _ := auth.UserFrom(r.Context())
 	var err error
 	if u.Admin {
@@ -451,8 +448,8 @@ func (a *API) deleteKey(w http.ResponseWriter, r *http.Request) {
 		err = a.opts.Keys.RevokeOwned(r.Context(), r.PathValue("id"), u.Name)
 	}
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.NoContent(w)
+	return nil
 }

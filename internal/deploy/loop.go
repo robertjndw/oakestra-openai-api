@@ -135,8 +135,13 @@ func (m *Manager) stepPending(ctx context.Context, r row) {
 		m.note(ctx, r, err.Error())
 		return
 	}
-	svc, ok := m.ensureService(ctx, &r, mod)
-	if !ok {
+	svc, err := m.ensureService(ctx, &r, mod)
+	if _, ok := errors.AsType[permanentError](err); ok {
+		m.transition(ctx, r, StateFailed, err.Error())
+		return
+	}
+	if err != nil {
+		m.note(ctx, r, err.Error())
 		return
 	}
 	// An instance or a scheduling verdict means DeployInstance already ran
@@ -150,80 +155,63 @@ func (m *Manager) stepPending(ctx context.Context, r row) {
 	m.transition(ctx, r, StateScheduling, "")
 }
 
+// permanentError marks a failure that trying again on the next tick cannot
+// fix.
+type permanentError struct{ error }
+
 // ensureService returns r's service and stores its id in r. A row without
-// an id adopts the service with its name or creates one. It records the
-// outcome itself and reports false when the step cannot go on.
-func (m *Manager) ensureService(ctx context.Context, r *row, mod Model) (oakestra.Service, bool) {
+// an id adopts the service with its name or creates one.
+func (m *Manager) ensureService(ctx context.Context, r *row, mod Model) (oakestra.Service, error) {
 	if r.serviceID != "" {
 		svc, err := m.oak.GetService(ctx, r.serviceID)
 		if errors.Is(err, oakestra.ErrNotFound) {
 			// Removed in Oakestra since; the next tick creates it anew.
 			if err := m.setServiceID(ctx, r.ID, ""); err != nil {
-				m.note(ctx, *r, err.Error())
-				return oakestra.Service{}, false
+				return oakestra.Service{}, err
 			}
-			m.note(ctx, *r, fmt.Sprintf("service %s disappeared from Oakestra; creating it again", r.serviceID))
-			return oakestra.Service{}, false
+			return oakestra.Service{}, fmt.Errorf("service %s disappeared from Oakestra; creating it again", r.serviceID)
 		}
-		if err != nil {
-			m.note(ctx, *r, err.Error())
-			return oakestra.Service{}, false
-		}
-		return svc, true
+		return svc, err
 	}
 
 	appID, err := m.application(ctx)
 	if err != nil {
-		m.note(ctx, *r, err.Error())
-		return oakestra.Service{}, false
+		return oakestra.Service{}, err
 	}
 	found, err := m.servicesNamed(ctx, appID, r.serviceName)
 	if err != nil {
-		m.note(ctx, *r, err.Error())
-		return oakestra.Service{}, false
+		return oakestra.Service{}, err
 	}
 	var svc oakestra.Service
 	if len(found) > 0 {
 		svc = found[0]
 		m.log.Info("deploy: adopting existing service", "deployment", r.ID, "service", svc.ID)
-	} else {
-		id, ok := m.createService(ctx, *r, mod, appID)
-		if !ok {
-			return oakestra.Service{}, false
-		}
-		svc.ID = id
+	} else if svc.ID, err = m.createService(ctx, *r, mod, appID); err != nil {
+		return oakestra.Service{}, err
 	}
 	if err := m.setServiceID(ctx, r.ID, svc.ID); err != nil {
-		m.note(ctx, *r, err.Error())
-		return oakestra.Service{}, false
+		return oakestra.Service{}, err
 	}
 	r.serviceID = svc.ID
-	return svc, true
+	return svc, nil
 }
 
-// createService creates r's service and returns its id. Like
-// ensureService, it records a failure itself and then reports false.
-func (m *Manager) createService(ctx context.Context, r row, mod Model, appID string) (string, bool) {
+// createService creates r's service and returns its id. A service Oakestra
+// would never accept is a permanentError.
+func (m *Manager) createService(ctx context.Context, r row, mod Model, appID string) (string, error) {
 	node, err := m.placementNode(ctx, r)
 	if err != nil {
-		m.note(ctx, r, err.Error())
-		return "", false
+		return "", err
 	}
 	ms, err := oakestra.BuildMicroservice(m.serviceSpec(r, mod, node))
 	if err != nil {
-		m.transition(ctx, r, StateFailed, err.Error())
-		return "", false
+		return "", permanentError{err}
 	}
 	id, err := m.oak.CreateService(ctx, appID, ms)
-	switch {
-	case errors.Is(err, oakestra.ErrInvalid):
-		m.transition(ctx, r, StateFailed, err.Error())
-		return "", false
-	case err != nil:
-		m.note(ctx, r, err.Error())
-		return "", false
+	if errors.Is(err, oakestra.ErrInvalid) {
+		return "", permanentError{err}
 	}
-	return id, true
+	return id, err
 }
 
 func (m *Manager) stepScheduling(ctx context.Context, r row) {
@@ -483,7 +471,7 @@ func (m *Manager) application(ctx context.Context) (string, error) {
 	if id, err := m.knownApplication(ctx); err != nil || id != "" {
 		return id, err
 	}
-	app, err := oakestra.NewApplication(m.cfg.AppName, m.cfg.AppNS, "LLM engines of the oakai addon")
+	app, err := oakestra.NewApplication(m.cfg.AppName, m.cfg.AppNS, oakestra.AppDescription)
 	if err != nil {
 		return "", err
 	}

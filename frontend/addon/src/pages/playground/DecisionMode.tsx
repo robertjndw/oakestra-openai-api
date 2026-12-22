@@ -646,7 +646,7 @@ function DecisionResult({ session }: { session: DecisionSession }) {
           <AnswerCard key={key} id={key} answer={answer} question={asked[key]} />
         ))
       )}
-      {diagnostics.length > 0 ? <Diagnostics rows={diagnostics} label="Diagnostics" /> : null}
+      {diagnostics.length > 0 ? <Diagnostics rows={diagnostics} /> : null}
       <div className="oakai:flex oakai:flex-wrap oakai:items-center oakai:gap-2 oakai:px-1 oakai:text-xs oakai:text-muted-foreground">
         <Badge variant="outline">{response.model ?? run.request.model}</Badge>
         <span data-testid="decision-stats">{formatStats(run.ms ?? 0, response.usage)}</span>
@@ -787,7 +787,7 @@ function ProbabilityBars({ bars, ordinal }: { bars: Bar[]; ordinal: boolean }) {
   );
 }
 
-function Diagnostics({ rows, label }: { rows: { key: string; text: string }[]; label: string }) {
+function Diagnostics({ rows }: { rows: { key: string; text: string }[] }) {
   return (
     <Collapsible>
       <CollapsibleTrigger
@@ -800,7 +800,7 @@ function Diagnostics({ rows, label }: { rows: { key: string; text: string }[]; l
           aria-hidden
           className="oakai:size-3 oakai:-rotate-90 oakai:transition-transform oakai:duration-200 oakai:group-data-[state=open]:rotate-0"
         />
-        {label}
+        Diagnostics
       </CollapsibleTrigger>
       <CollapsibleContent>
         <dl className="oakai:mt-2 oakai:grid oakai:grid-cols-[auto_minmax(0,1fr)] oakai:gap-x-3 oakai:gap-y-1 oakai:rounded-md oakai:bg-muted/50 oakai:p-2.5 oakai:font-mono oakai:text-xs">

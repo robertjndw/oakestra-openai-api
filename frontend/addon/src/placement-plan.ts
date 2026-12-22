@@ -1,6 +1,6 @@
 import { plural } from '@oakestra/ui';
 
-import { formatMb } from './lib';
+import { formatMb, isStarting } from './lib';
 import type { Deployment, Drain, Model, Node } from './types';
 
 /** A model the user put on a node but has not applied yet. */
@@ -26,6 +26,9 @@ export type Slot =
   | { kind: 'deployed'; model: Model | undefined; deployment: Deployment }
   | { kind: 'removing'; model: Model | undefined; deployment: Deployment }
   | { kind: 'added'; model: Model };
+
+/** Node names are only unique within a cluster. */
+export const nodeKey = (node: Node) => `${node.cluster}/${node.name}`;
 
 const sameNode = (a: { cluster: string; node: string }, node: Node) =>
   a.cluster === node.cluster && a.node === node.name;
@@ -132,12 +135,10 @@ export function dropBlocker(
  */
 export type Route = 'live' | 'planned';
 
-const STARTING = new Set(['pending', 'scheduling', 'starting']);
-
 export function routeOf(slots: readonly Slot[]): Route | null {
   if (slots.some((slot) => slot.kind !== 'added' && slot.deployment.state === 'ready')) return 'live';
   const coming = slots.some(
-    (slot) => slot.kind === 'added' || (slot.kind === 'deployed' && STARTING.has(slot.deployment.state)),
+    (slot) => slot.kind === 'added' || (slot.kind === 'deployed' && isStarting(slot.deployment.state)),
   );
   return coming ? 'planned' : null;
 }

@@ -1,4 +1,4 @@
-import { useAddonPath, useSearchParam } from '@oakestra/dashboard-sdk';
+import { useAddonPath, useTabParam } from '@oakestra/dashboard-sdk';
 import {
   Button,
   CopyButton,
@@ -22,7 +22,7 @@ import { Link } from 'react-router';
 import { useIsAdmin, usePublicUrl } from '../api';
 import { AccessGate, QuotaSummary } from '../components/access';
 import { ChatMode, chatCurl, useChatSession } from './playground/ChatMode';
-import { parseMode, type PlaygroundMode } from './playground/decision';
+import { PLAYGROUND_MODES, type PlaygroundMode } from './playground/decision';
 import { DecisionMode, decisionCurl, useDecisionSession } from './playground/DecisionMode';
 import type { useModelChoices } from './playground/shared';
 
@@ -42,8 +42,7 @@ const DESCRIPTIONS: Record<PlaygroundMode, string> = {
 
 function PlaygroundContent() {
   const publicUrl = usePublicUrl().data;
-  const [modeParam, setModeParam] = useSearchParam('mode', 'chat');
-  const mode = parseMode(modeParam);
+  const [mode, setMode] = useTabParam(PLAYGROUND_MODES, { param: 'mode' });
   // Both sessions live here rather than in their tabs, so switching keeps a chat transcript,
   // a filled-in decision form and any request still in flight.
   const chat = useChatSession();
@@ -100,7 +99,7 @@ function PlaygroundContent() {
     >
       <Tabs
         value={mode}
-        onValueChange={(value) => setModeParam(parseMode(value))}
+        onValueChange={setMode}
         className="oakai:flex oakai:min-h-0 oakai:flex-col oakai:gap-4"
       >
         <TabsList variant="segmented" aria-label="Playground mode">

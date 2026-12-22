@@ -236,24 +236,11 @@ func (s *UsageStore) sumUserTokens(ctx context.Context, username string, since t
 // uncached, for the access administration page. Rows without a user are
 // left out.
 func (s *UsageStore) UsedTokensByUser(ctx context.Context, window time.Duration) (map[string]int64, error) {
-	rows, err := s.db.QueryContext(ctx,
+	out, err := store.CollectMap[string, int64](ctx, s.db,
 		`SELECT username, SUM(prompt_tokens + completion_tokens) FROM usage
 		 WHERE username <> '' AND time >= ? GROUP BY username`,
 		store.Millis(s.now().Add(-window)))
 	if err != nil {
-		return nil, fmt.Errorf("gateway: sum tokens by user: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	out := map[string]int64{}
-	for rows.Next() {
-		var user string
-		var n int64
-		if err := rows.Scan(&user, &n); err != nil {
-			return nil, fmt.Errorf("gateway: sum tokens by user: %w", err)
-		}
-		out[user] = n
-	}
-	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("gateway: sum tokens by user: %w", err)
 	}
 	return out, nil

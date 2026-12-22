@@ -1,9 +1,11 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,14 +53,9 @@ var groupExprs = map[string]string{
 // from routes so a new API lands in the right group without a second list;
 // the endpoint names are our own constants, never client input.
 func typeExpr() string {
-	apis := make([]string, 0, len(routes))
-	for api := range routes {
-		apis = append(apis, api)
-	}
-	sort.Strings(apis)
 	var b strings.Builder
 	b.WriteString("CASE endpoint")
-	for _, api := range apis {
+	for _, api := range slices.Sorted(maps.Keys(routes)) {
 		fmt.Fprintf(&b, " WHEN '%s' THEN '%s'", api, routes[api].capability)
 	}
 	b.WriteString(" ELSE '' END")
@@ -200,19 +197,12 @@ func (s *UsageStore) Aggregate(ctx context.Context, q UsageQuery) (UsageReport, 
 		return UsageReport{}, fmt.Errorf("gateway: aggregate usage: %w", err)
 	}
 
-	ordered := make([]*acc, 0, len(byKey))
-	for _, a := range byKey {
-		ordered = append(ordered, a)
-	}
-	sort.Slice(ordered, func(i, j int) bool {
-		a, b := ordered[i], ordered[j]
-		if at, bt := a.PromptTokens+a.CompletionTokens, b.PromptTokens+b.CompletionTokens; at != bt {
-			return at > bt
-		}
-		if a.Requests != b.Requests {
-			return a.Requests > b.Requests
-		}
-		return a.Key < b.Key
+	ordered := slices.SortedFunc(maps.Values(byKey), func(a, b *acc) int {
+		return cmp.Or(
+			cmp.Compare(b.PromptTokens+b.CompletionTokens, a.PromptTokens+a.CompletionTokens),
+			cmp.Compare(b.Requests, a.Requests),
+			cmp.Compare(a.Key, b.Key),
+		)
 	})
 
 	rep := UsageReport{Buckets: make([]time.Time, n)}

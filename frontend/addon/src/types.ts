@@ -45,7 +45,7 @@ export interface AccessSettings {
   users: AccessUser[];
 }
 
-/** PUT /access: policy is required, a missing default_quota keeps the current one. */
+/** PUT /access: a missing field keeps its current value. */
 export interface AccessSettingsInput {
   policy?: AccessPolicy;
   default_quota?: DefaultQuota;

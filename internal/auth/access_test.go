@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -40,13 +41,13 @@ func TestAccessPolicies(t *testing.T) {
 	if can(alice) {
 		t.Fatal("a grant must not matter under the admins policy")
 	}
-	if err := a.SetSettings(ctx, PolicyGranted, QuotaDefault{Window: "7d"}); err != nil {
+	if err := setSettings(ctx, a, PolicyGranted, QuotaDefault{Window: "7d"}); err != nil {
 		t.Fatal(err)
 	}
 	if !can(alice) || can(bob) || !can(root) {
 		t.Fatal("granted policy")
 	}
-	if err := a.SetSettings(ctx, PolicyEveryone, QuotaDefault{Window: "7d"}); err != nil {
+	if err := setSettings(ctx, a, PolicyEveryone, QuotaDefault{Window: "7d"}); err != nil {
 		t.Fatal(err)
 	}
 	if !can(alice) || !can(bob) {
@@ -59,9 +60,9 @@ func TestAccessValidation(t *testing.T) {
 	k, _, _ := newKeys(t)
 	a := k.access
 	for _, err := range []error{
-		a.SetSettings(ctx, "nobody", QuotaDefault{Window: "30d"}),
-		a.SetSettings(ctx, PolicyGranted, QuotaDefault{Window: "2d"}),
-		a.SetSettings(ctx, PolicyGranted, QuotaDefault{Tokens: new(int64(-1)), Window: "1d"}),
+		setSettings(ctx, a, "nobody", QuotaDefault{Window: "30d"}),
+		setSettings(ctx, a, PolicyGranted, QuotaDefault{Window: "2d"}),
+		setSettings(ctx, a, PolicyGranted, QuotaDefault{Tokens: new(int64(-1)), Window: "1d"}),
 	} {
 		if statusOf(err) != http.StatusUnprocessableEntity {
 			t.Errorf("settings: %v", err)
@@ -129,7 +130,7 @@ func TestLimitResolution(t *testing.T) {
 	if limit("alice", false) != nil {
 		t.Fatal("unset default must be unlimited")
 	}
-	if err := a.SetSettings(ctx, PolicyEveryone, QuotaDefault{Tokens: new(int64(1000)), Window: "1d"}); err != nil {
+	if err := setSettings(ctx, a, PolicyEveryone, QuotaDefault{Tokens: new(int64(1000)), Window: "1d"}); err != nil {
 		t.Fatal(err)
 	}
 	if l, _ := a.Limit(ctx, "alice", false); *l.Tokens != 1000 || l.Window != "1d" || l.Duration.Hours() != 24 {
@@ -176,7 +177,7 @@ func TestKeyAccessFollowsOwner(t *testing.T) {
 		}
 	}
 
-	if err := a.SetSettings(ctx, PolicyGranted, defaultQuota); err != nil {
+	if err := setSettings(ctx, a, PolicyGranted, defaultQuota); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.PutGrant(ctx, "alice", GrantInput{Granted: true}); err != nil {
@@ -193,13 +194,13 @@ func TestKeyAccessFollowsOwner(t *testing.T) {
 	if ok(k.Authenticate(ctx, alice)) {
 		t.Fatal("withdrawn access still authenticates (cache not dropped)")
 	}
-	if err := a.SetSettings(ctx, PolicyEveryone, defaultQuota); err != nil {
+	if err := setSettings(ctx, a, PolicyEveryone, defaultQuota); err != nil {
 		t.Fatal(err)
 	}
 	if !ok(k.Authenticate(ctx, alice)) {
 		t.Fatal("the everyone policy restores the key")
 	}
-	if err := a.SetSettings(ctx, PolicyAdmins, defaultQuota); err != nil {
+	if err := setSettings(ctx, a, PolicyAdmins, defaultQuota); err != nil {
 		t.Fatal(err)
 	}
 	if ok(k.Authenticate(ctx, alice)) {
@@ -288,4 +289,9 @@ func TestDirectory(t *testing.T) {
 	if _, err := in.Directory(t.Context(), "tok"); err == nil {
 		t.Fatal("a 403 must be an error")
 	}
+}
+
+func setSettings(ctx context.Context, a *Access, policy Policy, quota QuotaDefault) error {
+	_, err := a.UpdateSettings(ctx, &policy, &quota)
+	return err
 }

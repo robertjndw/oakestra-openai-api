@@ -73,12 +73,10 @@ export const quotaOf = (draft: LimitDraft): Omit<AccessUserInput, 'granted'> =>
 export function LimitFields({
   defaultText,
   window,
-  disabled,
 }: {
   /** What Default means for these users: "1M per 30 days", "unlimited". */
   defaultText: string;
   window: QuotaWindow;
-  disabled?: boolean;
 }) {
   const [mode, tokens] = useWatch<{ limit: LimitDraft }, ['limit.mode', 'limit.tokens']>({
     name: ['limit.mode', 'limit.tokens'],
@@ -93,7 +91,6 @@ export function LimitFields({
           { value: 'default', label: 'Default' },
           { value: 'own', label: 'Own limit' },
         ]}
-        disabled={disabled}
         description={mode === 'default' ? `Follows the default: ${defaultText}.` : undefined}
       />
       {mode === 'own' ? (
@@ -101,7 +98,6 @@ export function LimitFields({
           name="limit.tokens"
           label={`Tokens per ${windowName(window)}`}
           layout="stack"
-          disabled={disabled}
           description={
             tokens === null ? 'No limit, whatever the default says.' : tokensHint(tokens, window)
           }

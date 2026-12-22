@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { node } from '../test/backend';
+import { formatGb } from './lib';
 import {
   fitNodes,
-  formatGb,
   formatTokens,
   imageOlderThan,
   imageVersion,

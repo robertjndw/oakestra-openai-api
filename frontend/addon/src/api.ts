@@ -1,5 +1,6 @@
 import {
   addonQueryKey,
+  isApiError,
   useAddonClient,
   useAddonMutation,
   useNotify,
@@ -37,64 +38,10 @@ import type {
   UsageReport,
 } from './types';
 
-/**
- * The parts of the client's `ApiError` read here. The class lives in `@oakestra/api`, which an
- * addon may only import types from, so failures are recognised by shape like the SDK does.
- */
-interface BackendFailure extends Error {
-  name: 'ApiError';
-  status: number;
-  body?: unknown;
-}
-
-export function isBackendFailure(error: unknown): error is BackendFailure {
-  return (
-    error instanceof Error &&
-    error.name === 'ApiError' &&
-    typeof (error as { status?: unknown }).status === 'number'
-  );
-}
-
-/**
- * The backend answers errors as `{error: {code, message, details}}`. The client reads the
- * message from it but not the code or the details, so these read them from the kept body.
- */
-function envelope(error: unknown): ErrorBody['error'] {
-  if (!isBackendFailure(error)) return undefined;
-  const body = error.body as ErrorBody | null | undefined;
-  return typeof body === 'object' && body !== null ? body.error : undefined;
-}
-
-/** The backend's machine-readable code, such as `insufficient_quota`. */
-export const errorCode = (error: unknown): string | undefined => envelope(error)?.code;
-
-/** Structured context, such as `reason` from an inspection or a field map from validation. */
+/** Structured context of a failure, such as `reason` from an inspection. */
 export const errorDetails = (error: unknown): Record<string, unknown> =>
-  envelope(error)?.details ?? {};
-
-/** A failed save whose `details` name the fields they belong to, which forms put on the field. */
-class FieldFailure extends Error {
-  readonly status: number;
-  readonly fieldErrors: Record<string, string>;
-  constructor(cause: BackendFailure, fieldErrors: Record<string, string>) {
-    super(cause.message, { cause });
-    this.name = 'FieldFailure';
-    this.status = cause.status;
-    this.fieldErrors = fieldErrors;
-  }
-}
-
-/**
- * The same error with the string entries of its `details` as `fieldErrors`, so a form puts each
- * validation message on its field. Anything else passes through unchanged.
- */
-export function withFieldErrors(error: unknown): unknown {
-  if (!isBackendFailure(error)) return error;
-  const fields = Object.entries(errorDetails(error)).filter(
-    (entry): entry is [string, string] => typeof entry[1] === 'string',
-  );
-  return fields.length === 0 ? error : new FieldFailure(error, Object.fromEntries(fields));
-}
+  (isApiError(error) ? (error.body as ErrorBody | null | undefined)?.error?.details : undefined) ??
+  {};
 
 /** The typed backend calls, bound to the addon's client. */
 export function createClient(client: AddonClient) {
@@ -124,11 +71,9 @@ export function createClient(client: AddonClient) {
     retryDeployment: (deploymentId: string) =>
       client.post<void>(`/v1/deployments/${id(deploymentId)}/retry`),
     clearDrain: (drain: { cluster: string; node: string; reference: string }) =>
-      client.delete<void>(
-        `/v1/drains?cluster=${encodeURIComponent(drain.cluster)}&node=${encodeURIComponent(
-          drain.node,
-        )}&reference=${encodeURIComponent(drain.reference)}`,
-      ),
+      client.delete<void>('/v1/drains', {
+        query: { cluster: drain.cluster, node: drain.node, reference: drain.reference },
+      }),
     keys: (signal?: AbortSignal) =>
       client.get<{ keys: Key[] }>('/v1/keys', { signal }).then((r) => r.keys),
     createKey: (name: string) => client.post<CreatedKey>('/v1/keys', { body: { name } }),
@@ -218,16 +163,15 @@ export const useOverview = () => {
 };
 
 /**
- * Only the overview's public_url, which does not change while the server runs, so this shares the
- * overview cache without polling it (the overview check calls Oakestra on every fetch).
+ * Only the overview's public_url, which does not change while the server runs. It doesn't share the
+ * overview's key because every deployment change would then refetch it, and that calls Oakestra.
  */
 export const usePublicUrl = () => {
   const client = useClient();
   return useQuery({
-    queryKey: key('overview'),
-    queryFn: ({ signal }) => client.overview(signal),
+    queryKey: key('public-url'),
+    queryFn: ({ signal }) => client.overview(signal).then((overview) => overview.public_url),
     staleTime: Infinity,
-    select: (overview) => overview.public_url,
   });
 };
 
@@ -302,7 +246,8 @@ export const useAccess = () => {
 export const useDirectory = () => {
   const client = useClient();
   return useQuery({
-    queryKey: key('access', 'directory'),
+    // Kept out of 'access' so saving a user doesn't reload the whole user list.
+    queryKey: key('directory'),
     queryFn: ({ signal }) => client.directory(signal),
     staleTime: 60_000,
   });
@@ -325,11 +270,7 @@ export const useSaveModel = () => {
   const client = useClient();
   return useAddonMutation({
     mutationFn: (v: { id?: string; input: ModelInput }) =>
-      (v.id ? client.updateModel(v.id, v.input) : client.createModel(v.input)).catch(
-        (error: unknown) => {
-          throw withFieldErrors(error);
-        },
-      ),
+      v.id ? client.updateModel(v.id, v.input) : client.createModel(v.input),
     errorMessage: false,
     invalidate: keys('models', 'overview'),
     success: (model) => `Model ${model.name} saved`,
@@ -395,9 +336,7 @@ export const useRetryDeployment = () => {
 export const useCreateKey = () => {
   const client = useClient();
   return useAddonMutation({
-    mutationFn: (name: string) => client.createKey(name).catch((error: unknown) => {
-      throw withFieldErrors(error);
-    }),
+    mutationFn: (name: string) => client.createKey(name),
     errorMessage: false,
     invalidate: keys('keys', 'overview'),
   });
@@ -416,29 +355,23 @@ export const useDeleteKey = () => {
 // Access changes alter /me (can_use, quota) and which keys are valid, so those refresh too.
 const ACCESS_INVALIDATE = keys('access', 'me', 'keys', 'overview');
 
-/** What the settings form changed: each part is sent only when it differs from the saved one. */
-export interface SettingsChange {
-  scheduler?: Settings['scheduler'];
-  access?: AccessSettingsInput;
-}
-
-/**
- * Saves the settings form. Scheduler and access live behind two endpoints, so one save may send
- * two requests; the form shows a failure of either, nothing is toasted.
- */
-export const useSaveSettings = () => {
+/** The settings forms show a failure themselves, so nothing is toasted. */
+export const useSaveScheduler = () => {
   const client = useClient();
   return useAddonMutation({
-    mutationFn: async (change: SettingsChange) => {
-      try {
-        if (change.scheduler) await client.saveSettings(change.scheduler);
-        if (change.access) await client.saveAccess(change.access);
-      } catch (error) {
-        throw withFieldErrors(error);
-      }
-    },
+    mutationFn: (scheduler: Settings['scheduler']) => client.saveSettings(scheduler),
     errorMessage: false,
-    invalidate: [...keys('settings'), ...ACCESS_INVALIDATE],
+    invalidate: keys('settings', 'overview'),
+    success: 'Settings saved',
+  });
+};
+
+export const useSaveAccess = () => {
+  const client = useClient();
+  return useAddonMutation({
+    mutationFn: (input: AccessSettingsInput) => client.saveAccess(input),
+    errorMessage: false,
+    invalidate: ACCESS_INVALIDATE,
     success: 'Settings saved',
   });
 };

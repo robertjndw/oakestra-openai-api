@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/robertjndw/oakestra-oakai/internal/auth"
 	"github.com/robertjndw/oakestra-oakai/internal/config"
@@ -25,36 +24,26 @@ type meResponse struct {
 	Quota  meQuota `json:"quota"`
 }
 
-func (a *API) me(w http.ResponseWriter, r *http.Request) {
+func (a *API) me(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u, _ := auth.UserFrom(ctx)
 	can, err := a.opts.Access.CanUse(ctx, u)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	limit, err := a.opts.Access.Limit(ctx, u.Name, u.Admin)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	used, err := a.opts.Usage.UsedTokens(ctx, u.Name, limit.Duration)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, meResponse{
 		User: u, CanUse: can,
 		Quota: meQuota{Tokens: limit.Tokens, Window: limit.Window, Used: used},
 	})
-}
-
-// defaultWindow is the window of the default quota, which the access page
-// reports usage over. An unknown window falls back to zero, as the access
-// store never saves one.
-func defaultWindow(q auth.QuotaDefault) time.Duration {
-	d, _ := auth.WindowDuration(q.Window)
-	return d
+	return nil
 }
 
 type accessUser struct {
@@ -87,7 +76,7 @@ func (a *API) accessState(ctx context.Context) (accessResponse, error) {
 	if err != nil {
 		return accessResponse{}, err
 	}
-	used, err := a.opts.Usage.UsedTokensByUser(ctx, defaultWindow(quota))
+	used, err := a.opts.Usage.UsedTokensByUser(ctx, quota.Duration())
 	if err != nil {
 		return accessResponse{}, err
 	}
@@ -112,16 +101,16 @@ func (a *API) accessState(ctx context.Context) (accessResponse, error) {
 	}, nil
 }
 
-func (a *API) getAccess(w http.ResponseWriter, r *http.Request) {
+func (a *API) getAccess(w http.ResponseWriter, r *http.Request) error {
 	out, err := a.accessState(r.Context())
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }
 
-func (a *API) putAccess(w http.ResponseWriter, r *http.Request) {
+func (a *API) putAccess(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	var in struct {
 		// Either may be left out to keep the current value: the UI saves the
@@ -130,64 +119,48 @@ func (a *API) putAccess(w http.ResponseWriter, r *http.Request) {
 		DefaultQuota *auth.QuotaDefault `json:"default_quota"`
 	}
 	if err := httpx.ReadJSON(r, &in); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
-	policy, quota, err := a.opts.Access.Settings(ctx)
+	policy, err := a.opts.Access.UpdateSettings(ctx, in.Policy, in.DefaultQuota)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
-	}
-	if in.Policy != nil {
-		policy = *in.Policy
-	}
-	if in.DefaultQuota != nil {
-		quota = *in.DefaultQuota
-	}
-	if err := a.opts.Access.SetSettings(ctx, policy, quota); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	a.log.InfoContext(ctx, "api: access settings changed", "policy", policy)
-	a.getAccess(w, r)
+	return a.getAccess(w, r)
 }
 
-func (a *API) putAccessUser(w http.ResponseWriter, r *http.Request) {
+func (a *API) putAccessUser(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	var in auth.GrantInput
 	if err := httpx.ReadJSON(r, &in); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	g, err := a.opts.Access.PutGrant(ctx, r.PathValue("username"), in)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	keys, err := a.opts.Keys.OwnerCount(ctx, g.Username)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	_, quota, err := a.opts.Access.Settings(ctx)
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
-	used, err := a.opts.Usage.UsedTokensUncached(ctx, g.Username, defaultWindow(quota))
+	used, err := a.opts.Usage.UsedTokensUncached(ctx, g.Username, quota.Duration())
 	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, accessUser{Grant: g, Keys: keys, UsedTokens: used})
+	return nil
 }
 
-func (a *API) deleteAccessUser(w http.ResponseWriter, r *http.Request) {
+func (a *API) deleteAccessUser(w http.ResponseWriter, r *http.Request) error {
 	if err := a.opts.Access.DeleteGrant(r.Context(), r.PathValue("username")); err != nil {
-		httpx.WriteError(w, r, err)
-		return
+		return err
 	}
 	httpx.NoContent(w)
+	return nil
 }
 
 type directoryResponse struct {
@@ -197,19 +170,20 @@ type directoryResponse struct {
 
 // directory lists dashboard users for the grant picker. Not being able to
 // list them is not an error: the UI then lets the admin type a name.
-func (a *API) directory(w http.ResponseWriter, r *http.Request) {
+func (a *API) directory(w http.ResponseWriter, r *http.Request) error {
 	out := directoryResponse{Users: []auth.DirectoryUser{}}
 	token, ok := httpx.BearerToken(r)
 	if a.opts.AuthMode == config.AdminAuthNone || a.opts.Introspector == nil || !ok {
 		httpx.WriteJSON(w, http.StatusOK, out)
-		return
+		return nil
 	}
 	users, err := a.opts.Introspector.Directory(r.Context(), token)
 	if err != nil {
 		a.log.WarnContext(r.Context(), "api: cannot list dashboard users", "err", err)
 		httpx.WriteJSON(w, http.StatusOK, out)
-		return
+		return nil
 	}
 	out.Available, out.Users = true, users
 	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
 }

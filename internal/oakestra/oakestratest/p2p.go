@@ -146,9 +146,6 @@ func (n *P2PNode) serviceLocked(w http.ResponseWriter, r *http.Request, rest str
 		delete(n.services, id)
 		n.order = slices.DeleteFunc(n.order, func(o string) bool { return o == id })
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"message": "service deleted"})
-	case r.Method == http.MethodDelete && strings.HasPrefix(sub, "instance/"):
-		s.node, s.status = "", oakestra.StatusPending
-		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "undeployed"})
 	default:
 		http.Error(w, "405 method not allowed", http.StatusMethodNotAllowed)
 	}

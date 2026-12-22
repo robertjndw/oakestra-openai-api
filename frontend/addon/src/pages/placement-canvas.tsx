@@ -36,6 +36,7 @@ import {
   dropBlocker,
   formatClock,
   nodeBlocker,
+  nodeKey,
   type Route,
   type Slot,
 } from '../placement-plan';
@@ -246,8 +247,7 @@ function SlotChip({ node, slot }: { node: Node; slot: Slot }) {
   const from = board.drag?.from;
   const lifted =
     from !== undefined &&
-    from.node.cluster === node.cluster &&
-    from.node.name === node.name &&
+    nodeKey(from.node) === nodeKey(node) &&
     slotKey(from.slot) === slotKey(slot);
 
   const surface =
@@ -739,7 +739,7 @@ export function RouteLines({
         const [cx, cy] = portOf(card);
         return (
           <circle
-            key={`${card.node.cluster}/${card.node.name}`}
+            key={nodeKey(card.node)}
             cx={cx}
             cy={cy}
             r={4}

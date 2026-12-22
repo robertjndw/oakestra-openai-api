@@ -88,7 +88,7 @@ func Logging(logger *slog.Logger) Middleware {
 			logger.LogAttrs(r.Context(), level, "http request",
 				slog.String("method", r.Method),
 				slog.String("path", r.URL.Path),
-				slog.Int("status", rec.Status()),
+				slog.Int("status", rec.status),
 				slog.Int64("bytes", rec.bytes),
 				slog.Duration("duration", time.Since(start)),
 				slog.String("request_id", RequestID(r.Context())),
@@ -120,7 +120,7 @@ func handlePanic(rec *recorder, r *http.Request, p any) {
 		"method", r.Method, "path", r.URL.Path,
 		"request_id", RequestID(r.Context()),
 		"panic", fmt.Sprint(p), "stack", string(debug.Stack()))
-	if !rec.wroteHeader {
+	if rec.status == 0 {
 		WriteError(rec, r, Internal(fmt.Errorf("panic: %v", p)))
 	}
 }
@@ -130,38 +130,31 @@ func handlePanic(rec *recorder, r *http.Request, p any) {
 // writer, which the streaming gateway depends on.
 type recorder struct {
 	http.ResponseWriter
-	status      int
-	bytes       int64
-	wroteHeader bool
+	// status is 0 until the handler writes something.
+	status int
+	bytes  int64
+}
+
+func (r *recorder) setStatus(code int) {
+	if r.status == 0 {
+		r.status = code
+	}
 }
 
 func (r *recorder) WriteHeader(code int) {
-	if !r.wroteHeader {
-		r.status = code
-		r.wroteHeader = true
-	}
+	r.setStatus(code)
 	r.ResponseWriter.WriteHeader(code)
 }
 
 func (r *recorder) Write(b []byte) (int, error) {
-	if !r.wroteHeader {
-		r.status = http.StatusOK
-		r.wroteHeader = true
-	}
+	r.setStatus(http.StatusOK)
 	n, err := r.ResponseWriter.Write(b)
 	r.bytes += int64(n)
 	return n, err
 }
 
-// Status returns the written status, 200 if the handler wrote a body
-// without a header, or 0 if it wrote nothing at all.
-func (r *recorder) Status() int { return r.status }
-
 func (r *recorder) Flush() {
-	if !r.wroteHeader {
-		r.status = http.StatusOK
-		r.wroteHeader = true
-	}
+	r.setStatus(http.StatusOK)
 	_ = http.NewResponseController(r.ResponseWriter).Flush()
 }
 

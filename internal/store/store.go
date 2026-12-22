@@ -33,6 +33,8 @@ const (
 // the same moment; this is not a substitute for keeping them short.
 const busyTimeout = 10 * time.Second
 
+const maxIdleConns = 8
+
 // DB is the database handle. It embeds *sql.DB, so every database/sql
 // method is available directly.
 type DB struct {
@@ -59,6 +61,9 @@ func Open(ctx context.Context, dir string) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: open %s: %w", path, err)
 	}
+	// The default of 2 is too low for the deploy loop, the usage writer and
+	// parallel UI requests: the rest would reconnect for every query.
+	sqlDB.SetMaxIdleConns(maxIdleConns)
 	if err := sqlDB.PingContext(ctx); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("store: ping %s: %w", path, err)

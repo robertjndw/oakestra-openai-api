@@ -21,11 +21,10 @@ import { BoxIcon, GpuIcon, MemoryStickIcon, PencilIcon, PlusIcon, Trash2Icon } f
 import { useState } from 'react';
 
 import { useDeleteModel, useDeployments, useIsAdmin, useModels } from '../api';
-import { formatMb } from '../lib';
+import { capabilitiesOf, formatMb } from '../lib';
 import type { CatalogModel, Model } from '../types';
 import { CatalogDialog } from './CatalogDialog';
 import { ModelDialog } from './ModelDialog';
-import { capabilitiesOf } from './playground/decision';
 
 function Resources({ model }: { model: Model }) {
   return (
@@ -68,8 +67,8 @@ export function ModelsPage() {
   const deployments = useDeployments();
   const admin = useIsAdmin();
   const [picking, setPicking] = useState(false);
-  // `true` is the empty create dialog, a catalog entry prefills it, a model edits that one.
-  const [editing, setEditing] = useState<Model | CatalogModel | true | null>(null);
+  // A model is edited, a catalog entry prefills the create dialog, and {} leaves it empty.
+  const [editing, setEditing] = useState<{ model?: Model; catalog?: CatalogModel } | null>(null);
   const [deleting, setDeleting] = useState<Model | null>(null);
   const remove = useDeleteModel();
 
@@ -164,7 +163,7 @@ export function ModelsPage() {
                     </span>
                     {admin ? (
                       <RowMenu label={`Actions for ${model.name}`}>
-                        <DropdownMenuItem onSelect={() => setEditing(model)}>
+                        <DropdownMenuItem onSelect={() => setEditing({ model })}>
                           <PencilIcon aria-hidden />
                           Edit
                         </DropdownMenuItem>
@@ -188,17 +187,17 @@ export function ModelsPage() {
           models={models.data ?? []}
           onPick={(entry) => {
             setPicking(false);
-            setEditing(entry ?? true);
+            setEditing(entry ? { catalog: entry } : {});
           }}
           onClose={() => setPicking(false)}
         />
       ) : null}
       {editing !== null ? (
         <ModelDialog
-          key={editing === true ? 'new' : 'id' in editing ? editing.id : `catalog:${editing.reference}`}
-          model={typeof editing === 'object' && 'id' in editing ? editing : undefined}
-          catalog={typeof editing === 'object' && !('id' in editing) ? editing : undefined}
-          deployed={typeof editing === 'object' && 'id' in editing && !!deploymentCount(editing)}
+          key={editing.model?.id ?? editing.catalog?.reference ?? 'new'}
+          model={editing.model}
+          catalog={editing.catalog}
+          deployed={!!editing.model && !!deploymentCount(editing.model)}
           onClose={() => setEditing(null)}
         />
       ) : null}

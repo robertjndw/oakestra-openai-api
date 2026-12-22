@@ -4,7 +4,7 @@ import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
-import { useSaveSettings } from '../../api';
+import { useSaveAccess } from '../../api';
 import type { AccessPolicy, AccessSettings } from '../../types';
 import { accessImpact, type AccessRow, type Impact, impactText, narrows } from './model';
 
@@ -40,7 +40,7 @@ export function PolicyForm({
   directoryAvailable: boolean;
   children?: (policy: AccessPolicy) => ReactNode;
 }) {
-  const save = useSaveSettings();
+  const save = useSaveAccess();
   const values = useMemo(() => ({ policy: access.policy }), [access.policy]);
   const [confirming, setConfirming] = useState<{ policy: AccessPolicy; impact: Impact } | null>(
     null,
@@ -74,7 +74,7 @@ export function PolicyForm({
       }
       // Only the policy is sent: a limit taken from the cache could undo a change made in
       // another tab meanwhile.
-      await save.mutateAsync({ access: { policy } });
+      await save.mutateAsync({ policy });
     },
   });
 

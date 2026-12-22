@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
@@ -150,48 +149,26 @@ func (k *Keys) ListOwned(ctx context.Context, owner string) ([]Key, error) {
 }
 
 func (k *Keys) list(ctx context.Context, where string, args ...any) ([]Key, error) {
-	rows, err := k.db.QueryContext(ctx,
+	keys, err := store.Collect(ctx, k.db, scanKey,
 		`SELECT id, name, prefix, created_at, last_used_at, owner FROM api_keys `+where+`
 		 ORDER BY created_at DESC, id DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("auth: list keys: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	keys := []Key{}
-	for rows.Next() {
-		var key Key
-		var used sql.NullInt64
-		if err := rows.Scan(&key.ID, &key.Name, &key.Prefix, &key.CreatedAt, &used, &key.Owner); err != nil {
-			return nil, fmt.Errorf("auth: scan key: %w", err)
-		}
-		if used.Valid {
-			key.LastUsedAt = &used.Int64
-		}
-		keys = append(keys, key)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("auth: list keys: %w", err)
-	}
 	return keys, nil
+}
+
+func scanKey(s store.Scanner) (Key, error) {
+	var key Key
+	err := s.Scan(&key.ID, &key.Name, &key.Prefix, &key.CreatedAt, &key.LastUsedAt, &key.Owner)
+	return key, err
 }
 
 // Names maps every key id to its name, revoked keys included: usage
 // recorded under a key outlives the key.
 func (k *Keys) Names(ctx context.Context) (map[string]string, error) {
-	rows, err := k.db.QueryContext(ctx, `SELECT id, name FROM api_keys`)
+	out, err := store.CollectMap[string, string](ctx, k.db, `SELECT id, name FROM api_keys`)
 	if err != nil {
-		return nil, fmt.Errorf("auth: key names: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	out := map[string]string{}
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, fmt.Errorf("auth: key names: %w", err)
-		}
-		out[id] = name
-	}
-	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("auth: key names: %w", err)
 	}
 	return out, nil
@@ -210,22 +187,9 @@ func (k *Keys) Count(ctx context.Context) (int, error) {
 // OwnerCounts maps every owner of a live key to how many live keys they
 // have. Admin-managed keys (owner "") are left out.
 func (k *Keys) OwnerCounts(ctx context.Context) (map[string]int, error) {
-	rows, err := k.db.QueryContext(ctx,
+	out, err := store.CollectMap[string, int](ctx, k.db,
 		`SELECT owner, COUNT(*) FROM api_keys WHERE revoked_at IS NULL AND owner <> '' GROUP BY owner`)
 	if err != nil {
-		return nil, fmt.Errorf("auth: count keys by owner: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	out := map[string]int{}
-	for rows.Next() {
-		var owner string
-		var n int
-		if err := rows.Scan(&owner, &n); err != nil {
-			return nil, fmt.Errorf("auth: count keys by owner: %w", err)
-		}
-		out[owner] = n
-	}
-	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("auth: count keys by owner: %w", err)
 	}
 	return out, nil

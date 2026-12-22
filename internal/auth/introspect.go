@@ -118,13 +118,27 @@ func (i *Introspector) Introspect(ctx context.Context, token string) (User, erro
 	return u, nil
 }
 
-func (i *Introspector) fetch(ctx context.Context, token, sub string) (User, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, i.authURL+"/user/"+url.PathEscape(sub), http.NoBody)
+// userDoc holds the fields we read from a system manager user.
+type userDoc struct {
+	Name  string            `json:"name"`
+	Roles []json.RawMessage `json:"roles"`
+}
+
+func (i *Introspector) newRequest(ctx context.Context, token, path string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, i.authURL+path, http.NoBody)
 	if err != nil {
-		return User{}, ErrInvalidToken
+		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/json")
+	return req, nil
+}
+
+func (i *Introspector) fetch(ctx context.Context, token, sub string) (User, error) {
+	req, err := i.newRequest(ctx, token, "/user/"+url.PathEscape(sub))
+	if err != nil {
+		return User{}, ErrInvalidToken
+	}
 	resp, err := i.client.Do(req)
 	if err != nil {
 		// url.Error would carry the request URL, which holds the user name
@@ -143,10 +157,7 @@ func (i *Introspector) fetch(ctx context.Context, token, sub string) (User, erro
 		return User{}, ErrInvalidToken
 	}
 
-	var body struct {
-		Name  string            `json:"name"`
-		Roles []json.RawMessage `json:"roles"`
-	}
+	var body userDoc
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body); err != nil {
 		return User{}, ErrInvalidToken
 	}
@@ -169,12 +180,10 @@ type DirectoryUser struct {
 // Roles live in organization memberships on newer system managers, so a user
 // without a roles field gets an empty list.
 func (i *Introspector) Directory(ctx context.Context, token string) ([]DirectoryUser, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, i.authURL+"/users/", http.NoBody)
+	req, err := i.newRequest(ctx, token, "/users/")
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/json")
 	resp, err := i.client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("auth: list users: %w", errors.Unwrap(err))
@@ -183,10 +192,7 @@ func (i *Introspector) Directory(ctx context.Context, token string) ([]Directory
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("auth: list users: system manager answered %d", resp.StatusCode)
 	}
-	var body []struct {
-		Name  string            `json:"name"`
-		Roles []json.RawMessage `json:"roles"`
-	}
+	var body []userDoc
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&body); err != nil {
 		return nil, fmt.Errorf("auth: list users: %w", err)
 	}
@@ -224,15 +230,20 @@ func newUser(name string, raw []json.RawMessage) User {
 				role = obj.Role
 			}
 		}
-		if role == "" {
-			continue
-		}
-		u.Roles = append(u.Roles, role)
-		if strings.EqualFold(role, AdminRole) {
-			u.Admin = true
-		}
+		u.addRole(role)
 	}
 	return u
+}
+
+// addRole appends role and sets Admin if it is the administrator role.
+func (u *User) addRole(role string) {
+	if role == "" {
+		return
+	}
+	u.Roles = append(u.Roles, role)
+	if strings.EqualFold(role, AdminRole) {
+		u.Admin = true
+	}
 }
 
 // subject reads sub from the unverified JWT payload.
@@ -292,13 +303,7 @@ func userFromHeaders(h http.Header) (User, bool) {
 	}
 	u := User{Name: name, Roles: []string{}}
 	for role := range strings.SplitSeq(h.Get(HeaderRoles), ",") {
-		if role = strings.TrimSpace(role); role == "" {
-			continue
-		}
-		u.Roles = append(u.Roles, role)
-		if strings.EqualFold(role, AdminRole) {
-			u.Admin = true
-		}
+		u.addRole(strings.TrimSpace(role))
 	}
 	return u, true
 }

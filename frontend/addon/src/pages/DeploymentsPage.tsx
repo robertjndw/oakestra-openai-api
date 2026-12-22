@@ -36,6 +36,7 @@ import {
   drainsOn,
   EMPTY_PLAN,
   lingeringRemovals,
+  nodeKey,
   planSize,
   prune,
   restore,
@@ -63,8 +64,6 @@ import {
   type Box,
   type Drag,
 } from './placement-canvas';
-
-const nodeKey = (node: Node) => `${node.cluster}/${node.name}`;
 
 // Width of the palette plus its margin, kept clear when the canvas fits its content.
 const PALETTE_INSET = 288;
@@ -466,7 +465,7 @@ export function DeploymentsPage() {
                 </BoardBox>
                 {layout.items.map((item) =>
                   item.kind === 'worker' ? (
-                    <BoardBox key={`${item.node.cluster}/${item.node.name}`} box={item}>
+                    <BoardBox key={nodeKey(item.node)} box={item}>
                       <WorkerCard node={item.node} />
                     </BoardBox>
                   ) : null,

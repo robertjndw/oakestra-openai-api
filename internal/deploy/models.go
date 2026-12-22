@@ -3,6 +3,7 @@ package deploy
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -171,14 +172,10 @@ func (m *Manager) CreateModel(ctx context.Context, in ModelInput) (Model, error)
 	if err := m.checkReference(ctx, mod.Reference); err != nil {
 		return Model{}, err
 	}
-	cols, err := modelColumns(mod)
-	if err != nil {
-		return Model{}, err
-	}
-	_, err = m.db.ExecContext(ctx,
+	_, err := m.db.ExecContext(ctx,
 		`INSERT INTO models (id, name, reference, engine_image, engine_args, command, container_port,
 		   memory_mb, vgpus, auto, labels, created_at, updated_at, capabilities)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, cols...)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, modelColumns(mod)...)
 	if isUniqueViolation(err) {
 		return Model{}, httpx.Conflict("a model named %q exists already", mod.Name)
 	}
@@ -200,23 +197,11 @@ func (m *Manager) GetModelByName(ctx context.Context, name string) (Model, error
 
 // ListModels returns every model ordered by name.
 func (m *Manager) ListModels(ctx context.Context) ([]Model, error) {
-	rows, err := m.db.QueryContext(ctx, modelSelect+` ORDER BY name`)
+	models, err := store.Collect(ctx, m.db, scanModel, modelSelect+` ORDER BY name`)
 	if err != nil {
 		return nil, fmt.Errorf("deploy: list models: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	out := []Model{}
-	for rows.Next() {
-		mod, err := scanModel(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, mod)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("deploy: list models: %w", err)
-	}
-	return out, nil
+	return models, nil
 }
 
 // UpdateModel applies p. A patch that only repeats current values of the
@@ -268,15 +253,11 @@ func (m *Manager) UpdateModel(ctx context.Context, id string, p ModelPatch) (Mod
 			}
 		}
 		next.UpdatedAt = store.Millis(m.now())
-		cols, err := modelColumns(next)
-		if err != nil {
-			return err
-		}
 		_, err = tx.ExecContext(ctx,
 			`UPDATE models SET name = ?2, reference = ?3, engine_image = ?4, engine_args = ?5, command = ?6,
 			   container_port = ?7, memory_mb = ?8, vgpus = ?9, auto = ?10, labels = ?11, updated_at = ?13,
 			   capabilities = ?14
-			 WHERE id = ?1`, cols...)
+			 WHERE id = ?1`, modelColumns(next)...)
 		if isUniqueViolation(err) {
 			return httpx.Conflict("a model named %q exists already", next.Name)
 		}
@@ -452,10 +433,6 @@ const modelSelect = `SELECT id, name, reference, engine_image, engine_args, comm
 // for one, tell a missing model apart without reading HTTP statuses.
 var errModelNotFound = errors.New("deploy: model not found")
 
-type scanner interface {
-	Scan(dest ...any) error
-}
-
 func getModel(ctx context.Context, q store.Querier, where, arg string) (Model, error) {
 	mod, err := scanModel(q.QueryRowContext(ctx, modelSelect+where, arg))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -464,35 +441,16 @@ func getModel(ctx context.Context, q store.Querier, where, arg string) (Model, e
 	return mod, err
 }
 
-func scanModel(s scanner) (Model, error) {
-	var (
-		mod                Model
-		args, labels, caps string
-		command            sql.NullString
-		auto               int
-	)
-	err := s.Scan(&mod.ID, &mod.Name, &mod.Reference, &mod.EngineImage, &args, &command,
-		&mod.ContainerPort, &mod.MemoryMB, &mod.VGPUs, &auto, &labels, &mod.CreatedAt, &mod.UpdatedAt, &caps)
+func scanModel(s store.Scanner) (Model, error) {
+	var mod Model
+	err := s.Scan(&mod.ID, &mod.Name, &mod.Reference, &mod.EngineImage, jsonColumn{&mod.EngineArgs}, jsonColumn{&mod.Command},
+		&mod.ContainerPort, &mod.MemoryMB, &mod.VGPUs, &mod.Auto, jsonColumn{&mod.Labels}, &mod.CreatedAt, &mod.UpdatedAt,
+		jsonColumn{&mod.Capabilities})
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Model{}, err
 		}
-		return Model{}, fmt.Errorf("deploy: read model: %w", err)
-	}
-	mod.Auto = auto != 0
-	if err := json.Unmarshal([]byte(args), &mod.EngineArgs); err != nil {
-		return Model{}, fmt.Errorf("deploy: model %s engine_args: %w", mod.ID, err)
-	}
-	if command.Valid {
-		if err := json.Unmarshal([]byte(command.String), &mod.Command); err != nil {
-			return Model{}, fmt.Errorf("deploy: model %s command: %w", mod.ID, err)
-		}
-	}
-	if err := json.Unmarshal([]byte(labels), &mod.Labels); err != nil {
-		return Model{}, fmt.Errorf("deploy: model %s labels: %w", mod.ID, err)
-	}
-	if err := json.Unmarshal([]byte(caps), &mod.Capabilities); err != nil {
-		return Model{}, fmt.Errorf("deploy: model %s capabilities: %w", mod.ID, err)
+		return Model{}, fmt.Errorf("deploy: read model %q: %w", mod.ID, err)
 	}
 	if mod.EngineArgs == nil {
 		mod.EngineArgs = []string{}
@@ -505,33 +463,37 @@ func scanModel(s scanner) (Model, error) {
 
 // modelColumns returns the column values in table order, id first; columns
 // added by later migrations come after updated_at, as in the table.
-func modelColumns(mod Model) ([]any, error) {
-	args, err := json.Marshal(mod.EngineArgs)
-	if err != nil {
-		return nil, fmt.Errorf("deploy: encode engine_args: %w", err)
-	}
-	labels, err := json.Marshal(mod.Labels)
-	if err != nil {
-		return nil, fmt.Errorf("deploy: encode labels: %w", err)
-	}
-	caps, err := json.Marshal(mod.Capabilities)
-	if err != nil {
-		return nil, fmt.Errorf("deploy: encode capabilities: %w", err)
-	}
-	var command sql.NullString
+func modelColumns(mod Model) []any {
+	// NULL, not "null", stands for the default argv.
+	var command any
 	if mod.Command != nil {
-		b, err := json.Marshal(mod.Command)
-		if err != nil {
-			return nil, fmt.Errorf("deploy: encode command: %w", err)
-		}
-		command = sql.NullString{String: string(b), Valid: true}
+		command = jsonColumn{mod.Command}
 	}
-	auto := 0
-	if mod.Auto {
-		auto = 1
+	return []any{mod.ID, mod.Name, mod.Reference, mod.EngineImage, jsonColumn{mod.EngineArgs}, command,
+		mod.ContainerPort, mod.MemoryMB, mod.VGPUs, mod.Auto, jsonColumn{mod.Labels}, mod.CreatedAt, mod.UpdatedAt,
+		jsonColumn{mod.Capabilities}}
+}
+
+// jsonColumn stores v as JSON text. To scan, v is a pointer, which a NULL
+// column leaves untouched.
+type jsonColumn struct{ v any }
+
+func (c jsonColumn) Scan(src any) error {
+	switch src := src.(type) {
+	case nil:
+		return nil
+	case string:
+		return json.Unmarshal([]byte(src), c.v)
+	case []byte:
+		return json.Unmarshal(src, c.v)
+	default:
+		return fmt.Errorf("cannot read JSON from %T", src)
 	}
-	return []any{mod.ID, mod.Name, mod.Reference, mod.EngineImage, string(args), command,
-		mod.ContainerPort, mod.MemoryMB, mod.VGPUs, auto, string(labels), mod.CreatedAt, mod.UpdatedAt, string(caps)}, nil
+}
+
+func (c jsonColumn) Value() (driver.Value, error) {
+	b, err := json.Marshal(c.v)
+	return string(b), err
 }
 
 func countDeployments(ctx context.Context, q store.Querier, modelID string) (int, error) {

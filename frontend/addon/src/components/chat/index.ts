@@ -5,7 +5,8 @@
  * Local edits: imports point at @oakestra/ui, BubbleContent lost `asChild` (unused, and it would
  * pull in radix-ui directly), the scroll-fade utility is copied into addon.css instead of importing
  * shadcn/tailwind.css, and Bubble keeps only the variants in use, on the dashboard's tokens (the
- * registry's tinted variant mixed its colour from --primary, which is for controls only).
+ * registry's tinted variant mixed its colour from --primary, which is for controls only). Parts the
+ * addon does not render are left out, since Tailwind would ship their classes; `shadcn add` them back.
  *
  * trace.tsx is `trace` from the radix-nova style (new-york has none), with the same edits plus:
  * the chevron is lucide's directly instead of the registry's icon placeholder, the content lost

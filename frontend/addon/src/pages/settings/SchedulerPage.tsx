@@ -3,7 +3,7 @@ import { ChoiceField, SettingsForm, useSchemaForm } from '@oakestra/ui/form';
 import { useMemo } from 'react';
 import { z } from 'zod';
 
-import { useSaveSettings, useSettings } from '../../api';
+import { useSaveScheduler, useSettings } from '../../api';
 import type { Settings } from '../../types';
 import { SettingsFrame } from './SettingsFrame';
 
@@ -27,7 +27,7 @@ export function SchedulerPage() {
 }
 
 function SchedulerForm({ settings }: { settings: Settings }) {
-  const save = useSaveSettings();
+  const save = useSaveScheduler();
   const values = useMemo(
     () => ({ strategy: settings.scheduler.strategy }),
     [settings.scheduler.strategy],
@@ -38,7 +38,7 @@ function SchedulerForm({ settings }: { settings: Settings }) {
     onSubmit: async ({ strategy }) => {
       if (strategy === settings.scheduler.strategy) return;
       // The strategy's own config is kept as the backend returned it.
-      await save.mutateAsync({ scheduler: { strategy, config: settings.scheduler.config } });
+      await save.mutateAsync({ strategy, config: settings.scheduler.config });
     },
   });
 

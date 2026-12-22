@@ -168,13 +168,7 @@ type Oakestra struct {
 
 // Load parses the process environment and validates the result.
 func Load() (Config, error) {
-	environ := make(map[string]string)
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			environ[k] = v
-		}
-	}
-	return LoadFrom(environ)
+	return LoadFrom(env.ToMap(os.Environ()))
 }
 
 // LoadFrom is Load over an explicit environment, for tests and tools.

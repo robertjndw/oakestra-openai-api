@@ -1,4 +1,4 @@
-import { splitLines } from '../../lib';
+import { capabilitiesOf, splitLines } from '../../lib';
 import type {
   Capability,
   DecisionAnswer,
@@ -9,20 +9,10 @@ import type {
   Model,
 } from '../../types';
 
-export type PlaygroundMode = 'chat' | 'decision';
+/** Values of the `?mode=` search param. */
+export const PLAYGROUND_MODES = ['chat', 'decision'] as const;
 
-/** The `?mode=` search param; anything unknown is the chat, so old links keep working. */
-export const parseMode = (value: string | null): PlaygroundMode =>
-  value === 'decision' ? 'decision' : 'chat';
-
-export const MODE_CAPABILITY: Record<PlaygroundMode, Capability> = {
-  chat: 'chat',
-  decision: 'decisions',
-};
-
-/** A backend from before capabilities existed sends none, and those models only serve chat. */
-export const capabilitiesOf = (model: Pick<Model, 'capabilities'> | undefined): Capability[] =>
-  model?.capabilities?.length ? model.capabilities : ['chat'];
+export type PlaygroundMode = (typeof PLAYGROUND_MODES)[number];
 
 /**
  * Ready models that serve `capability`, sorted by name, with "auto" first if any of them is

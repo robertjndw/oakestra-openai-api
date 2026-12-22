@@ -46,11 +46,10 @@ interface UsageChartProps {
   /** From useSeriesColors, when the page colors other things to match; computed here otherwise. */
   colors?: SeriesColor[];
   className?: string;
-  legend?: boolean;
 }
 
 /** Stacked areas, one per group, over the report's buckets. */
-export function UsageChart({ report, metric, colors, className, legend = true }: UsageChartProps) {
+export function UsageChart({ report, metric, colors, className }: UsageChartProps) {
   const own = useSeriesColors(report);
   const palette = colors ?? own;
   const config = useMemo(() => {
@@ -114,7 +113,7 @@ export function UsageChart({ report, metric, colors, className, legend = true }:
               />
             }
           />
-          {legend ? <ChartLegend content={<ChartLegendContent />} /> : null}
+          <ChartLegend content={<ChartLegendContent />} />
           {report.series.map((_, i) => (
             <Area
               key={`s${i}`}

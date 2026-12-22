@@ -150,34 +150,7 @@ func (m *Manager) pollPulls(ctx context.Context) {
 		return
 	}
 
-	type answer struct {
-		vols map[string]modelcsi.Pull
-		err  error
-	}
-	answers := make(map[string]answer, len(hosts))
-	var (
-		mu sync.Mutex
-		wg sync.WaitGroup
-	)
-	pctx, cancel := context.WithTimeout(ctx, m.pullTimeout)
-	defer cancel()
-	sem := make(chan struct{}, pullConcurrency)
-	for host := range hosts {
-		wg.Go(func() {
-			var a answer
-			select {
-			case sem <- struct{}{}:
-				a.vols, a.err = m.pulls.Volumes(pctx, host)
-				<-sem
-			case <-pctx.Done():
-				a.err = pctx.Err()
-			}
-			mu.Lock()
-			answers[host] = a
-			mu.Unlock()
-		})
-	}
-	wg.Wait()
+	answers := m.askHosts(ctx, hosts)
 
 	for _, d := range drains {
 		a := answers[d.nodeIP]
@@ -228,6 +201,42 @@ func (m *Manager) pollPulls(ctx context.Context) {
 		}
 	}
 	m.pullHostsDown = down
+}
+
+// pullAnswer is what one node's driver said about its volumes.
+type pullAnswer struct {
+	vols map[string]modelcsi.Pull
+	err  error
+}
+
+// askHosts asks the driver of every host in parallel, within pullTimeout
+// overall.
+func (m *Manager) askHosts(ctx context.Context, hosts map[string]bool) map[string]pullAnswer {
+	answers := make(map[string]pullAnswer, len(hosts))
+	var (
+		mu sync.Mutex
+		wg sync.WaitGroup
+	)
+	ctx, cancel := context.WithTimeout(ctx, m.pullTimeout)
+	defer cancel()
+	sem := make(chan struct{}, pullConcurrency)
+	for host := range hosts {
+		wg.Go(func() {
+			var a pullAnswer
+			select {
+			case sem <- struct{}{}:
+				a.vols, a.err = m.pulls.Volumes(ctx, host)
+				<-sem
+			case <-ctx.Done():
+				a.err = ctx.Err()
+			}
+			mu.Lock()
+			answers[host] = a
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	return answers
 }
 
 // logPullFailure logs a node whose driver cannot be read once at info, and

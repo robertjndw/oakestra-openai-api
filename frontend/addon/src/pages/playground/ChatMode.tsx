@@ -22,7 +22,7 @@ import {
   SparklesIcon,
   SquareIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 import { useClient, useRefreshMe } from '../../api';
 import { readChatResponse, readChatStream, splitThinking } from '../../chat-stream';
@@ -118,7 +118,8 @@ function formatStats(stats: NonNullable<Turn['stats']>): string {
   return parts.join(' · ');
 }
 
-function UserTurn({ turn }: { turn: Turn }) {
+// Memoised so a streaming reply does not re-render the turns before it.
+const UserTurn = memo(function UserTurn({ turn }: { turn: Turn }) {
   return (
     <Message align="end">
       <MessageContent>
@@ -128,7 +129,7 @@ function UserTurn({ turn }: { turn: Turn }) {
       </MessageContent>
     </Message>
   );
-}
+});
 
 /**
  * The model's thinking as a trace line. It stays open while the model thinks, so the reasoning
@@ -161,7 +162,7 @@ function ThinkingTrace({ turn, thinking }: { turn: Turn; thinking: boolean }) {
   );
 }
 
-function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
+const AssistantTurn = memo(function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
   const waiting = running && !turn.content && !turn.reasoning;
   return (
     <Message>
@@ -207,7 +208,7 @@ function AssistantTurn({ turn, running }: { turn: Turn; running: boolean }) {
       </MessageContent>
     </Message>
   );
-}
+});
 
 function ParametersPopover({ opts, set }: { opts: Options; set: SetOption }) {
   const changed = [

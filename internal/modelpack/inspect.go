@@ -137,7 +137,7 @@ func (c *Client) fetchManifest(ctx context.Context, reference string) (*session,
 	var m manifest
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return nil, manifest{}, withReason(
-			httpx.Unprocessable("%s/%s:%s has no readable OCI manifest", ref.Host, ref.Repository, ref.Ref),
+			httpx.Unprocessable("%s has no readable OCI manifest", ref),
 			ReasonNotModelPack, fmt.Errorf("%w: %w", ErrNotModelPack, err))
 	}
 	if m.Config.MediaType != mediaTypeModelConfig {
@@ -175,7 +175,7 @@ func (c *Client) Inspect(ctx context.Context, reference string) (Info, error) {
 	}
 
 	var mc modelConfig
-	if raw, err := s.get(ctx, "blobs/"+m.Config.Digest, "", fileLimit); err == nil {
+	if raw, err := s.blob(ctx, m.Config); err == nil {
 		_ = json.Unmarshal(raw, &mc)
 	}
 	info.Name, info.Family = mc.Descriptor.Name, mc.Descriptor.Family
@@ -185,7 +185,7 @@ func (c *Client) Inspect(ctx context.Context, reference string) (Info, error) {
 	// The files below refine the estimate; an artifact without them is
 	// still usable, with a coarser recommendation.
 	if d, ok := files["config.json"]; ok {
-		if raw, err := s.get(ctx, "blobs/"+d.Digest, "", fileLimit); err == nil {
+		if raw, err := s.blob(ctx, d); err == nil {
 			var hc hfConfig
 			if json.Unmarshal(raw, &hc) == nil {
 				info.ModelType = hc.ModelType
@@ -210,7 +210,7 @@ func (c *Client) Inspect(ctx context.Context, reference string) (Info, error) {
 // tokenizer_config.json for models packaged before the separate file.
 func (c *Client) chatTemplate(ctx context.Context, s *session, files map[string]descriptor) string {
 	if d, ok := files["chat_template.jinja"]; ok {
-		if raw, err := s.get(ctx, "blobs/"+d.Digest, "", fileLimit); err == nil {
+		if raw, err := s.blob(ctx, d); err == nil {
 			return string(raw)
 		}
 	}
@@ -218,7 +218,7 @@ func (c *Client) chatTemplate(ctx context.Context, s *session, files map[string]
 	if !ok {
 		return ""
 	}
-	raw, err := s.get(ctx, "blobs/"+d.Digest, "", fileLimit)
+	raw, err := s.blob(ctx, d)
 	if err != nil {
 		return ""
 	}
@@ -244,10 +244,14 @@ func (c *Client) chatTemplate(ctx context.Context, s *session, files map[string]
 	return all.String()
 }
 
+func (s *session) blob(ctx context.Context, d descriptor) ([]byte, error) {
+	return s.get(ctx, "blobs/"+d.Digest, "", fileLimit)
+}
+
 func depth(p string) int { return strings.Count(path.Clean(p), "/") }
 
 func registryError(ref Reference, what string, err error) error {
-	name := ref.Host + "/" + ref.Repository + ":" + ref.Ref
+	name := ref.String()
 	switch {
 	case errors.Is(err, ErrNotFound):
 		return withReason(httpx.Unprocessable("%s does not exist in the registry; check the name and tag", name),

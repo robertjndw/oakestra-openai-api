@@ -40,12 +40,6 @@ var quotaWindows = map[string]time.Duration{
 // QuotaWindows lists the window names, shortest first.
 var QuotaWindows = []string{"1d", "7d", "30d"}
 
-// WindowDuration returns the length of a window name.
-func WindowDuration(name string) (time.Duration, bool) {
-	d, ok := quotaWindows[name]
-	return d, ok
-}
-
 // maxUsernameLen bounds user names accepted for grants. System manager names
 // are far shorter; the bound only keeps junk out of the table.
 const maxUsernameLen = 128
@@ -57,6 +51,9 @@ type QuotaDefault struct {
 	// Window is one of QuotaWindows and applies to every user.
 	Window string `json:"window"`
 }
+
+// Duration is the length of the window.
+func (q QuotaDefault) Duration() time.Duration { return quotaWindows[q.Window] }
 
 var defaultQuota = QuotaDefault{Window: "30d"}
 
@@ -183,37 +180,19 @@ func (a *Access) load(ctx context.Context) (*accessSnapshot, error) {
 }
 
 func (a *Access) listGrants(ctx context.Context) ([]Grant, error) {
-	rows, err := a.db.QueryContext(ctx,
+	grants, err := store.Collect(ctx, a.db, scanGrant,
 		`SELECT username, granted, quota_override, token_quota, created_at, updated_at
 		 FROM user_access ORDER BY username`)
 	if err != nil {
 		return nil, fmt.Errorf("auth: list grants: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	out := []Grant{}
-	for rows.Next() {
-		g, err := scanGrant(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, g)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("auth: list grants: %w", err)
-	}
-	return out, nil
+	return grants, nil
 }
 
-type scanner interface{ Scan(dest ...any) error }
-
-func scanGrant(r scanner) (Grant, error) {
+func scanGrant(r store.Scanner) (Grant, error) {
 	var g Grant
-	var quota sql.NullInt64
-	if err := r.Scan(&g.Username, &g.Granted, &g.QuotaOverride, &quota, &g.CreatedAt, &g.UpdatedAt); err != nil {
+	if err := r.Scan(&g.Username, &g.Granted, &g.QuotaOverride, &g.TokenQuota, &g.CreatedAt, &g.UpdatedAt); err != nil {
 		return Grant{}, fmt.Errorf("auth: scan grant: %w", err)
-	}
-	if quota.Valid {
-		g.TokenQuota = &quota.Int64
 	}
 	return g, nil
 }
@@ -263,7 +242,7 @@ func (a *Access) Limit(ctx context.Context, username string, admin bool) (Limit,
 	if err != nil {
 		return Limit{}, err
 	}
-	l := Limit{Window: s.quota.Window, Duration: quotaWindows[s.quota.Window]}
+	l := Limit{Window: s.quota.Window, Duration: s.quota.Duration()}
 	switch g, ok := s.grants[username]; {
 	case ok && g.QuotaOverride:
 		l.Tokens = g.TokenQuota
@@ -293,27 +272,40 @@ func validQuota(q QuotaDefault) error {
 	return nil
 }
 
-// SetSettings stores the policy and the default quota.
-func (a *Access) SetSettings(ctx context.Context, policy Policy, quota QuotaDefault) error {
-	if !slices.Contains(Policies, policy) {
-		return httpx.Unprocessable("policy must be one of %v", Policies)
-	}
-	if err := validQuota(quota); err != nil {
-		return err
-	}
+// UpdateSettings stores the policy and the default quota and returns the
+// policy now in effect. Nil keeps the current value; it is read under writeMu,
+// so two callers changing one setting each do not undo each other.
+func (a *Access) UpdateSettings(ctx context.Context, newPolicy *Policy, newQuota *QuotaDefault) (Policy, error) {
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
-	err := a.db.Tx(ctx, func(tx *sql.Tx) error {
+	cur, err := a.load(ctx)
+	if err != nil {
+		return "", err
+	}
+	policy, quota := cur.policy, cur.quota
+	if newPolicy != nil {
+		policy = *newPolicy
+	}
+	if newQuota != nil {
+		quota = *newQuota
+	}
+	if !slices.Contains(Policies, policy) {
+		return "", httpx.Unprocessable("policy must be one of %v", Policies)
+	}
+	if err := validQuota(quota); err != nil {
+		return "", err
+	}
+	err = a.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.PutSetting(ctx, tx, store.SettingAccessPolicy, policy); err != nil {
 			return err
 		}
 		return store.PutSetting(ctx, tx, store.SettingQuotaDefault, quota)
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	a.changed()
-	return nil
+	return policy, nil
 }
 
 // Grants returns every user_access row, sorted by user name.
@@ -347,10 +339,6 @@ func (a *Access) PutGrant(ctx context.Context, username string, in GrantInput) (
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
 	now := store.Millis(a.now())
-	var quota sql.NullInt64
-	if in.TokenQuota != nil {
-		quota = sql.NullInt64{Int64: *in.TokenQuota, Valid: true}
-	}
 	g, err := scanGrant(a.db.QueryRowContext(ctx,
 		`INSERT INTO user_access (username, granted, quota_override, token_quota, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?)
@@ -358,7 +346,7 @@ func (a *Access) PutGrant(ctx context.Context, username string, in GrantInput) (
 		   quota_override = excluded.quota_override, token_quota = excluded.token_quota,
 		   updated_at = excluded.updated_at
 		 RETURNING username, granted, quota_override, token_quota, created_at, updated_at`,
-		username, in.Granted, in.QuotaOverride, quota, now, now))
+		username, in.Granted, in.QuotaOverride, in.TokenQuota, now, now))
 	if err != nil {
 		return Grant{}, err
 	}

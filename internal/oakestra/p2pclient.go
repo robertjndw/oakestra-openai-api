@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -83,22 +82,15 @@ func NewP2P(opts P2POptions) (*P2PClient, error) {
 	return &P2PClient{opts: opts, hc: opts.HTTPClient}, nil
 }
 
-// p2pCluster is the network as GET /api/clusters returns it. The totals use
-// other names than a root's cluster list, and only a p2p network has nodes.
+// p2pCluster is the part of the network's document in GET /api/clusters that
+// is read. Only a p2p network has nodes in it.
 type p2pCluster struct {
-	ID             string      `json:"_id"`
-	Name           string      `json:"cluster_name"`
-	Active         bool        `json:"active"`
-	ActiveNodes    int         `json:"active_nodes"`
-	CPUCores       float64     `json:"total_cpu_cores"`
-	CPUPercent     float64     `json:"cpu_percent"`
-	FreeMemoryMB   float64     `json:"memory_in_mb"`
-	MemoryPct      float64     `json:"memory_percent"`
-	GPUCores       float64     `json:"total_gpu_cores"`
-	Virtualization []string    `json:"virtualization"`
-	CSIDrivers     []CSIDriver `json:"csi_drivers"`
-	LastModified   Timestamp   `json:"last_modified_timestamp"`
-	Nodes          []p2pNode   `json:"nodes"`
+	ID           string    `json:"_id"`
+	Name         string    `json:"cluster_name"`
+	Active       bool      `json:"active"`
+	ActiveNodes  int       `json:"active_nodes"`
+	LastModified Timestamp `json:"last_modified_timestamp"`
+	Nodes        []p2pNode `json:"nodes"`
 }
 
 // p2pNode is one member of the network.
@@ -137,9 +129,6 @@ func (c *P2PClient) ListClusters(ctx context.Context) ([]Cluster, error) {
 	for _, cl := range clusters {
 		out = append(out, Cluster{
 			ID: cl.ID, Name: cl.Name, Active: cl.Active, ActiveNodes: cl.ActiveNodes,
-			MemoryMB: cl.FreeMemoryMB, MemoryPercent: cl.MemoryPct,
-			VCPUs: cl.CPUCores, VGPUs: cl.GPUCores, CPUPercent: cl.CPUPercent,
-			Virtualization: cl.Virtualization, CSIDrivers: cl.CSIDrivers, LastModified: cl.LastModified,
 		})
 	}
 	return out, nil
@@ -221,7 +210,7 @@ func (c *P2PClient) CreateService(ctx context.Context, appID string, ms Microser
 	sla := SLA{SLAVersion: SLAVersion, Applications: []Application{{
 		ApplicationName:      name,
 		ApplicationNamespace: namespace,
-		ApplicationDesc:      "LLM engines of the oakai addon",
+		ApplicationDesc:      AppDescription,
 		Microservices:        []Microservice{ms},
 	}}}
 	id := FullServiceName(name, namespace, ms.MicroserviceName, ms.MicroserviceNamespace)
@@ -293,11 +282,6 @@ func (c *P2PClient) DeleteService(ctx context.Context, serviceID string) error {
 func (c *P2PClient) DeployInstance(ctx context.Context, serviceID string) error {
 	_, err := c.GetService(ctx, serviceID)
 	return err
-}
-
-// UndeployInstance implements Client.
-func (c *P2PClient) UndeployInstance(ctx context.Context, serviceID string, instance int) error {
-	return c.send(ctx, "undeploy instance", http.MethodDelete, c.servicePath(serviceID)+"/instance/"+strconv.Itoa(instance), nil, nil)
 }
 
 func (c *P2PClient) servicePath(serviceID string) string {
