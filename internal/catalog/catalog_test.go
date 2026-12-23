@@ -214,6 +214,111 @@ func TestListCachesAndServesStale(t *testing.T) {
 	}
 }
 
+func TestFailedRefreshIsNotRetriedAtOnce(t *testing.T) {
+	g := &fakeGitHub{files: map[string]string{"qwen-chat.yaml": chatYAML}}
+	now := time.Unix(1_800_000_000, 0)
+	c := newCatalog(t, g, nil, func() time.Time { return now })
+	list := func() {
+		t.Helper()
+		if got, err := c.List(t.Context()); err != nil || len(got) != 1 {
+			t.Fatalf("List = %+v, %v", got, err)
+		}
+	}
+	list()
+
+	now = now.Add(2 * time.Hour)
+	g.files["broken.yaml"] = "" // the listing works, this file answers 500
+	for range 5 {
+		list()
+	}
+	if n := g.listings.Load(); n != 2 {
+		t.Errorf("listings = %d, want the first and one failed refresh", n)
+	}
+	now = now.Add(retryAfter)
+	list()
+	if n := g.listings.Load(); n != 3 {
+		t.Errorf("listings = %d, want another try after a while", n)
+	}
+}
+
+func TestRefreshOutlivesItsCaller(t *testing.T) {
+	g := &fakeGitHub{files: map[string]string{"qwen-chat.yaml": chatYAML}}
+	ctx, cancel := context.WithCancel(t.Context())
+	enrich := func(ctx context.Context, _ string) (Facts, error) {
+		cancel()
+		if _, ok := ctx.Deadline(); !ok {
+			t.Error("a detached refresh needs a deadline")
+		}
+		return Facts{MemoryMB: 1024}, ctx.Err()
+	}
+	c := newCatalog(t, g, enrich, time.Now)
+	_, _ = c.List(ctx)
+	got, err := c.List(t.Context())
+	if err != nil || len(got) != 1 || got[0].MemoryMB != 1024 {
+		t.Errorf("List after a cancelled one = %+v, %v; want the facts", got, err)
+	}
+}
+
+func TestMissingFactsAreReadAgainSoon(t *testing.T) {
+	for name, tt := range map[string]struct {
+		facts Facts
+		err   error
+		again bool
+	}{
+		"registry down":  {Facts{}, errors.New("registry down"), true},
+		"partial":        {Facts{MemoryMB: 1, Incomplete: true}, nil, true},
+		"private":        {Facts{}, fmt.Errorf("inspect: %w", modelpack.ErrDenied), false},
+		"not a model":    {Facts{}, fmt.Errorf("inspect: %w", modelpack.ErrNotModelPack), false},
+		"not built":      {Facts{}, fmt.Errorf("inspect: %w", modelpack.ErrNotFound), false},
+		"facts complete": {Facts{MemoryMB: 1024}, nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := &fakeGitHub{files: map[string]string{"qwen-chat.yaml": chatYAML}}
+			now := time.Unix(1_800_000_000, 0)
+			var calls int
+			c := newCatalog(t, g, func(context.Context, string) (Facts, error) {
+				calls++
+				return tt.facts, tt.err
+			}, func() time.Time { return now })
+			for _, step := range []time.Duration{0, time.Minute, retryAfter} {
+				now = now.Add(step)
+				if _, err := c.List(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if want := map[bool]int{true: 2, false: 1}[tt.again]; calls != want {
+				t.Errorf("enriched %d times, want %d", calls, want)
+			}
+		})
+	}
+}
+
+func TestOutageKeepsKnownFacts(t *testing.T) {
+	g := &fakeGitHub{files: map[string]string{"qwen-chat.yaml": chatYAML}}
+	now := time.Unix(1_800_000_000, 0)
+	facts, fail := Facts{MemoryMB: 1024}, error(nil)
+	c := newCatalog(t, g, func(context.Context, string) (Facts, error) { return facts, fail },
+		func() time.Time { return now })
+	for _, next := range []struct {
+		facts Facts
+		err   error
+	}{{facts, nil}, {Facts{}, errors.New("registry down")}, {Facts{MemoryMB: 1, Incomplete: true}, nil}} {
+		facts, fail = next.facts, next.err
+		now = now.Add(2 * time.Hour)
+		got, err := c.List(t.Context())
+		if err != nil || len(got) != 1 || got[0].MemoryMB != 1024 {
+			t.Errorf("with %+v: List = %+v, %v; want the known facts", next, got, err)
+		}
+	}
+	// The title still comes from GitHub.
+	g.files["qwen-chat.yaml"] = strings.Replace(chatYAML, "Qwen Chat (FP8)", "Renamed", 1)
+	facts, fail = Facts{}, errors.New("registry down")
+	now = now.Add(2 * time.Hour)
+	if got, err := c.List(t.Context()); err != nil || got[0].Title != "Renamed" || got[0].MemoryMB != 1024 {
+		t.Errorf("List = %+v, %v; want the new title with the known facts", got, err)
+	}
+}
+
 func TestNewRejectsBadRepo(t *testing.T) {
 	for _, repo := range []string{"", "acme", "/x", "acme/", "a/b/c"} {
 		if _, err := New(Options{Repo: repo}); err == nil {

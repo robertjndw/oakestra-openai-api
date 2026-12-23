@@ -292,5 +292,6 @@ func catalogFacts(ctx context.Context, registry *modelpack.Client, ref string) (
 		DownloadBytes: info.WeightsBytes, MaxContext: info.MaxContext,
 		MemoryMB: rec.MemoryMB, VGPUs: rec.VGPUs, EngineArgs: rec.EngineArgs,
 		Reasoning: info.Reasoning, ToolCalls: info.ToolCalls != "",
+		Incomplete: info.Incomplete,
 	}, nil
 }

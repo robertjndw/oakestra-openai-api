@@ -1,7 +1,7 @@
 import { plural } from '@oakestra/ui';
 
 import { formatMb, isStarting } from './lib';
-import type { Deployment, Drain, Model, Node } from './types';
+import type { Deployment, DeploymentState, Drain, Model, Node } from './types';
 
 /** A model the user put on a node but has not applied yet. */
 interface Assignment {
@@ -27,11 +27,46 @@ export type Slot =
   | { kind: 'removing'; model: Model | undefined; deployment: Deployment }
   | { kind: 'added'; model: Model };
 
+/**
+ * A node as the board shows it. `unlisted` marks a stand-in for one that deployments sit on but
+ * Oakestra does not report right now: it may be gone, or only its cluster out of reach.
+ */
+export interface BoardNode extends Node {
+  unlisted?: boolean;
+}
+
 /** Node names are only unique within a cluster. */
 export const nodeKey = (node: Node) => `${node.cluster}/${node.name}`;
 
 const sameNode = (a: { cluster: string; node: string }, node: Node) =>
   a.cluster === node.cluster && a.node === node.name;
+
+/** Stand-ins for the unlisted nodes that still have deployments, so those can be removed or retried. */
+export function unlistedNodes(nodes: readonly Node[], deployments: readonly Deployment[]): BoardNode[] {
+  const known = new Set(nodes.map(nodeKey));
+  const missing: BoardNode[] = [];
+  for (const d of deployments) {
+    const node: BoardNode = {
+      cluster: d.cluster,
+      name: d.node,
+      ip: '',
+      architecture: '',
+      active: false,
+      vcpus: 0,
+      memory_mb: 0,
+      memory_total_mb: 0,
+      vgpus: 0,
+      vram_mb: 0,
+      csi_drivers: [],
+      modelpack_csi: false,
+      unlisted: true,
+    };
+    if (known.has(nodeKey(node))) continue;
+    known.add(nodeKey(node));
+    missing.push(node);
+  }
+  return missing;
+}
 
 export function slotsOn(
   node: Node,
@@ -54,8 +89,12 @@ export function slotsOn(
   return slots;
 }
 
+// Before its engine runs, a deployment is not in the free memory Oakestra reports.
+const NOT_RUNNING_YET: ReadonlySet<DeploymentState> = new Set(['pending', 'scheduling']);
+const RUNNING: ReadonlySet<DeploymentState> = new Set(['starting', 'ready', 'unhealthy']);
+
 interface Capacity {
-  /** Free memory once the plan is applied. */
+  /** Free memory once the plan is applied and what is on its way has started. */
   memoryFree: number;
   /** The most memory the plan could free up: what is free now plus what planned removals release. */
   memoryMax: number;
@@ -63,7 +102,8 @@ interface Capacity {
 
 /**
  * What a node has left under the plan. Oakestra reports free memory, which already accounts for
- * the engines running there, so only planned changes move it. GPUs aren't used up per model:
+ * the engines running there. So a deployment that has yet to start still has to be subtracted, and
+ * removing one only frees memory if its engine runs. GPUs aren't used up per model:
  * Oakestra reports the same vgpus no matter what runs on a node and will put several models on
  * one GPU. Memory is the real limit (on a GB10 the GPU shares it with the host), along with
  * --gpu-memory-utilization.
@@ -74,9 +114,10 @@ export function capacity(node: Node, slots: readonly Slot[]): Capacity {
   for (const slot of slots) {
     const memory = slot.model?.memory_mb ?? 0;
     if (slot.kind === 'removing') {
+      if (!RUNNING.has(slot.deployment.state)) continue;
       memoryFree += memory;
       memoryMax += memory;
-    } else if (slot.kind === 'added') {
+    } else if (slot.kind === 'added' || NOT_RUNNING_YET.has(slot.deployment.state)) {
       memoryFree -= memory;
     }
   }
@@ -84,7 +125,8 @@ export function capacity(node: Node, slots: readonly Slot[]): Capacity {
 }
 
 /** Why a node cannot take any model, or null when it can. */
-export function nodeBlocker(node: Node): string | null {
+export function nodeBlocker(node: BoardNode): string | null {
+  if (node.unlisted) return 'Oakestra does not list this node right now.';
   if (!node.active) return 'This node is inactive.';
   if (!node.modelpack_csi) return 'No ModelPack CSI driver on this node.';
   return null;
@@ -105,7 +147,7 @@ export const formatClock = (ms: number): string =>
  * deleted and re-created since the earlier copy was removed.
  */
 export function dropBlocker(
-  node: Node,
+  node: BoardNode,
   model: Model,
   slots: readonly Slot[],
   drains: readonly Drain[] = [],
@@ -192,9 +234,22 @@ export function prune(
     : { added, removed };
 }
 
-/** Deployments in this plan's removals whose node may keep downloading after the removal. */
+// modelcsi.PullInProgressMarker in the backend, which looks for it in a failed deployment's error to
+// tell that the node went on downloading. `pull` alone would miss it: without a CSI status port the
+// backend never sends one.
+const PULL_IN_PROGRESS_MARKER = 'model pull still in progress';
+
+/**
+ * Deployments in this plan's removals whose node may keep downloading after the removal: the ones
+ * the backend leaves a drain for. A download last seen finished leaves none.
+ */
 export function lingeringRemovals(plan: Plan, deployments: readonly Deployment[]): Deployment[] {
   return deployments.filter(
-    (d) => plan.removed.includes(d.id) && (d.phase === 'downloading' || d.phase === 'sending'),
+    (d) =>
+      plan.removed.includes(d.id) &&
+      d.pull?.state !== 'done' &&
+      (d.phase === 'downloading' ||
+        d.phase === 'sending' ||
+        (d.state === 'failed' && d.error.includes(PULL_IN_PROGRESS_MARKER))),
   );
 }

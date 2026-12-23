@@ -20,6 +20,9 @@
 //     application/vnd.cncf.model.weight.config.v1.*; each layer names its
 //     file in the org.cncf.model.filepath annotation, relative to the
 //     artifact root.
+//   - A manifest is addressed by a tag or a digest, not both. The CSI driver
+//     does accept name:tag@digest, its only way to pin a model, so such a
+//     reference is looked up here by its digest.
 //   - Blob downloads may redirect to object storage. net/http drops the
 //     Authorization header when a redirect leaves the registry host, which
 //     is what those signed URLs require.

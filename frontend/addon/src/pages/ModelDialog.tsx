@@ -25,7 +25,7 @@ import {
   useSchemaForm,
   type SchemaForm,
 } from '@oakestra/ui/form';
-import { AlertTriangleIcon, CheckIcon, LoaderCircleIcon } from 'lucide-react';
+import { AlertTriangleIcon, CheckIcon, LoaderCircleIcon, LockIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useController, useFormContext, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -198,6 +198,22 @@ function prefill(
   if (!touched.has('engineArgs')) form.setValue('engineArgs', rec.engine_args.join('\n'));
 }
 
+/** Undoes `prefill` for a reference that cannot be read; only the name can still be told from it. */
+function resetPrefilled(
+  setValue: SchemaForm<FormState>['setValue'],
+  initial: FormState,
+  reference: string,
+  touched: ReadonlySet<Prefilled>,
+) {
+  if (!touched.has('name')) setValue('name', suggestName(reference));
+  if (!touched.has('memory')) {
+    setValue('memory', initial.memory);
+    setValue('memoryUnit', initial.memoryUnit);
+  }
+  if (!touched.has('vgpus')) setValue('vgpus', initial.vgpus);
+  if (!touched.has('engineArgs')) setValue('engineArgs', initial.engineArgs);
+}
+
 /** Registry answers that say the reference cannot work; the others only mean "could not check". */
 const BLOCKING_REASONS = new Set(['not_found', 'not_modelpack', 'invalid_reference']);
 
@@ -260,7 +276,6 @@ export function ModelDialog({
     onSubmit: async (values) => {
       // The registry already said this reference cannot work.
       if (refusedRef.current) throw fieldFailure('reference', refusedRef.current);
-      const command = splitLines(values.command);
       return save.mutateAsync({
         id: model?.id,
         input: {
@@ -268,7 +283,8 @@ export function ModelDialog({
           reference: values.reference.trim(),
           engine_image: values.engineImage.trim(),
           engine_args: splitLines(values.engineArgs),
-          command: command.length > 0 ? command : null,
+          // Empty rather than null: in a patch null means "unchanged", so the override would stay.
+          command: splitLines(values.command),
           memory_mb: toMb(values.memory, values.memoryUnit),
           vgpus: Number(values.vgpus) || 0,
           auto: values.auto,
@@ -298,21 +314,33 @@ export function ModelDialog({
   const reference = useDebounced(inspectableReference(typedReference), 500);
   const inspection = useModelInspection(reference);
   const recommended = inspection.data?.recommended;
-  const prefilledFrom = useRef<ModelInspection | undefined>(undefined);
-  useEffect(() => {
-    // Only a new model is filled in by itself; editing one keeps its values and offers the
-    // recommendation instead.
-    const data = inspection.data;
-    if (model || !data || prefilledFrom.current === data) return;
-    prefilledFrom.current = data;
-    prefill({ setValue, getValues }, data, reference, touched.current);
-  }, [model, inspection.data, reference, setValue, getValues]);
-
   // The inspection is for the debounced reference; while the input is ahead of it, its verdict
   // is about the previous text and must not block saving.
   const inspectedCurrent = !!reference && reference === inspectableReference(typedReference);
+  const unreadable = inspectedCurrent && inspection.isLoadingError;
+  // The inspection the fields were filled from, or the unreadable reference they were reset for.
+  const prefilledFrom = useRef<ModelInspection | string | undefined>(undefined);
+  useEffect(() => {
+    // Only a new model is filled in by itself; editing one keeps its values and offers the
+    // recommendation instead.
+    if (model) return;
+    const data = inspection.data;
+    if (data && prefilledFrom.current !== data) {
+      prefilledFrom.current = data;
+      prefill({ setValue, getValues }, data, reference, touched.current);
+    } else if (unreadable && prefilledFrom.current && prefilledFrom.current !== reference) {
+      // Values filled in for an earlier reference do not apply to this one.
+      prefilledFrom.current = reference;
+      resetPrefilled(setValue, initial, reference, touched.current);
+    }
+  }, [model, inspection.data, unreadable, reference, initial, setValue, getValues]);
+
+  // The backend checks only a changed reference, so a stored one that its registry no longer
+  // serves must not block saving the other fields.
   const inspectionReason =
-    inspectedCurrent && inspection.isError ? reasonOf(inspection.error) : undefined;
+    inspectedCurrent && inspection.isError && typedReference.trim() !== model?.reference
+      ? reasonOf(inspection.error)
+      : undefined;
   const referenceRefused =
     inspectionReason !== undefined && BLOCKING_REASONS.has(inspectionReason) && inspection.isError
       ? inspection.error.message
@@ -347,10 +375,21 @@ export function ModelDialog({
       submitLabel={model ? 'Save changes' : 'Create model'}
       errorTitle="Could not save the model"
     >
+      {deployed ? (
+        <Alert variant="info">
+          <LockIcon aria-hidden />
+          <AlertTitle>Locked while the model has deployments</AlertTitle>
+          <AlertDescription>
+            Only Eligible for auto can change. Remove the deployments on the Deployments page to
+            edit the rest.
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <FormSection title="Model" variant="plain" layout="stack">
         <TextField
           name="name"
           label="Name"
+          disabled={deployed}
           autoComplete="off"
           spellCheck={false}
           placeholder="qwen-7b"
@@ -364,6 +403,7 @@ export function ModelDialog({
           <TextField
             name="reference"
             label="ModelPack reference"
+            disabled={deployed}
             mono
             autoComplete="off"
             spellCheck={false}
@@ -381,11 +421,9 @@ export function ModelDialog({
           disabled={deployed}
           options={CAPABILITIES}
           description={
-            deployed
-              ? 'Locked while the model has deployments. Remove them on the Deployments page to change it.'
-              : capabilities.includes('decisions')
-                ? 'vLLM is started with --logprobs-mode=raw_logprobs, which decisions need.'
-                : 'A general model like Qwen3 serves chat and decisions from one engine; a dedicated decision checkpoint only serves decisions, and an embedding model only embeddings.'
+            capabilities.includes('decisions')
+              ? 'vLLM is started with --logprobs-mode=raw_logprobs, which decisions need.'
+              : 'A general model like Qwen3 serves chat and decisions from one engine; a dedicated decision checkpoint only serves decisions, and an embedding model only embeddings.'
           }
         />
         {oldImage ? (
@@ -402,10 +440,11 @@ export function ModelDialog({
 
       <FormSection title="Resources" variant="plain" layout="stack">
         <FormGrid>
-          <MemoryField memoryMb={memoryMb} />
+          <MemoryField memoryMb={memoryMb} disabled={deployed} />
           <TextField
             name="vgpus"
             label="GPUs"
+            disabled={deployed}
             type="number"
             inputMode="numeric"
             min={0}
@@ -413,7 +452,7 @@ export function ModelDialog({
             description="The default vLLM image needs 1. 0 runs on CPU only."
           />
         </FormGrid>
-        {recommended ? (
+        {recommended && !deployed ? (
           <RecommendationLine
             recommended={recommended}
             current={{
@@ -470,6 +509,7 @@ export function ModelDialog({
         <TextField
           name="engineImage"
           label="Engine image"
+          disabled={deployed}
           mono
           autoComplete="off"
           spellCheck={false}
@@ -479,6 +519,7 @@ export function ModelDialog({
         <TextareaField
           name="engineArgs"
           label="Extra engine arguments"
+          disabled={deployed}
           mono
           rows={3}
           spellCheck={false}
@@ -488,6 +529,7 @@ export function ModelDialog({
         <TextareaField
           name="command"
           label="Command override"
+          disabled={deployed}
           optional
           mono
           rows={4}
@@ -515,7 +557,7 @@ export function ModelDialog({
  * The amount and its unit, bound to `memory` and `memoryUnit`. Switching the unit converts the
  * amount, which no bound field of @oakestra/ui can do, so this one is wired by hand.
  */
-function MemoryField({ memoryMb }: { memoryMb: number }) {
+function MemoryField({ memoryMb, disabled }: { memoryMb: number; disabled: boolean }) {
   const id = useId();
   const { control, getValues } = useFormContext<FormState>();
   const { field: memoryField, fieldState: memoryState } = useController({ name: 'memory', control });
@@ -541,6 +583,7 @@ function MemoryField({ memoryMb }: { memoryMb: number }) {
         <Input
           {...memoryField}
           id={`${id}-memory`}
+          disabled={disabled}
           type="number"
           inputMode="decimal"
           min={0}
@@ -553,6 +596,7 @@ function MemoryField({ memoryMb }: { memoryMb: number }) {
           type="single"
           variant="outline"
           aria-label="Memory unit"
+          disabled={disabled}
           value={unitField.value}
           // Radix reports '' when the active item is clicked again; keep the unit.
           onValueChange={(next) => next && changeUnit(next as MemoryUnit)}

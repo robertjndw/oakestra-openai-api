@@ -85,15 +85,21 @@ export interface NodeFit {
 
 /** How much of the node the engine may use for a model that wants vgpus GPUs. */
 function capacityMb(node: Node, vgpus: number): number {
-  if (vgpus > 0 && node.vram_mb > 0) return Math.floor(node.vram_mb * VLLM_VRAM_SHARE);
+  if (vgpus > 0 && node.vram_mb > 0) {
+    const vram = Math.floor(node.vram_mb * VLLM_VRAM_SHARE);
+    // The memory is also what Oakestra reserves in RAM, so the node needs that much of both. A
+    // total of 0 means the RAM is unknown.
+    return node.memory_total_mb > 0 ? Math.min(vram, node.memory_total_mb) : vram;
+  }
   if (vgpus > 0) return Math.floor(node.memory_total_mb * UNIFIED_MAX_SHARE);
   return node.memory_total_mb;
 }
 
 /**
  * Checks every node that can host a model at all (active, with the ModelPack CSI driver) against
- * the model's resources. On a GPU with its own VRAM the weights and KV cache must fit there; on a
- * GPU that shares the host's memory, and on CPU, they come out of the node's RAM.
+ * the model's resources. On a GPU with its own VRAM the weights and KV cache must fit there, and
+ * the same amount in the node's RAM; on a GPU that shares the host's memory, and on CPU, they come
+ * out of the RAM.
  */
 export function fitNodes(nodes: Node[], memoryMb: number, vgpus: number): NodeFit[] {
   return nodes
@@ -104,7 +110,8 @@ export function fitNodes(nodes: Node[], memoryMb: number, vgpus: number): NodeFi
       if (vgpus > node.vgpus) {
         reason = node.vgpus === 0 ? 'has no GPU' : `has ${plural(node.vgpus, 'GPU')}`;
       } else if (memoryMb > capacity) {
-        reason = `has room for ${Math.floor(capacity / 1024)} GB`;
+        const ramLimited = vgpus > 0 && node.vram_mb > 0 && capacity === node.memory_total_mb;
+        reason = `has room for ${Math.floor(capacity / 1024)} GB${ramLimited ? ' of RAM' : ''}`;
       }
       return {
         node,

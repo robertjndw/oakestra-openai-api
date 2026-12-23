@@ -36,7 +36,8 @@ type Usage struct {
 	DeploymentID string
 	Cluster      string
 	Node         string
-	// Status is the HTTP status the client saw.
+	// Status is the HTTP status the client saw. An answer cut short after its
+	// headers is 499 (client left), 502 (engine) or 503 (shutdown) instead.
 	Status           int
 	PromptTokens     int64
 	CompletionTokens int64

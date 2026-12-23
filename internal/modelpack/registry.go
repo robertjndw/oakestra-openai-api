@@ -41,6 +41,8 @@ type session struct {
 	http  *http.Client
 	ref   Reference
 	token string
+	// incomplete records that a blob could not be read, see Info.Incomplete.
+	incomplete bool
 }
 
 func (s *session) baseURL() string {

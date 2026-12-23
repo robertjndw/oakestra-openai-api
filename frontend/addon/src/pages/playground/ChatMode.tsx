@@ -62,7 +62,13 @@ interface Turn extends ChatMessage {
   /** From sending until the answer started, once it has. */
   thinkingMs?: number;
   /** Set on assistant turns once they finish. */
-  stats?: { model: string; ms: number; firstTokenMs?: number; usage?: ChatUsage };
+  stats?: {
+    model: string;
+    ms: number;
+    firstTokenMs?: number;
+    usage?: ChatUsage;
+    finishReason?: string;
+  };
   error?: string;
   stopped?: boolean;
 }
@@ -103,6 +109,11 @@ function buildRequest(opts: Options, history: ChatMessage[]): ChatRequest {
 /** The same request against the public endpoint, for reproducing it outside the dashboard. */
 export const chatCurl = (publicUrl: string, req: ChatRequest): string =>
   curlCommand(publicUrl, JSON.stringify(req, null, 2));
+
+/** A finished reply with nothing to send back to the model; one still on its way is not. */
+const isUnanswered = (turn: Turn | undefined): boolean =>
+  turn?.role === 'assistant' &&
+  (!!turn.error || (!turn.content && (!!turn.stats || !!turn.stopped)));
 
 function formatStats(stats: NonNullable<Turn['stats']>): string {
   const parts = [formatMs(stats.ms)];
@@ -196,6 +207,9 @@ const AssistantTurn = memo(function AssistantTurn({ turn, running }: { turn: Tur
               <>
                 <Badge variant="outline">{turn.stats.model}</Badge>
                 <span>{formatStats(turn.stats)}</span>
+                {turn.stats.finishReason === 'length' ? (
+                  <span>Stopped at the token limit</span>
+                ) : null}
               </>
             ) : (
               <span>Stopped</span>
@@ -314,7 +328,7 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
               key={text}
               variant="outline"
               size="sm"
-              className="oakai:rounded-full"
+              className="oakai:h-auto oakai:max-w-full oakai:rounded-full oakai:py-1.5 oakai:whitespace-normal"
               onClick={() => onPick(text)}
             >
               {text}
@@ -353,8 +367,12 @@ export function useChatSession() {
 
   useEffect(() => () => abort.current?.abort(), []);
 
+  // A prompt whose reply failed or stayed empty goes with it: many chat templates reject two user
+  // messages in a row.
   const history = (list: Turn[]): ChatMessage[] =>
-    list.filter((t) => !t.error && t.content).map(({ role, content }) => ({ role, content }));
+    list
+      .filter((t, i) => t.content && !isUnanswered(t) && !isUnanswered(list[i + 1]))
+      .map(({ role, content }) => ({ role, content }));
   const preview = buildRequest({ ...opts, model: model || 'auto' }, [
     ...history(turns),
     ...(draft.trim() ? [{ role: 'user' as const, content: draft.trim() }] : []),
@@ -368,7 +386,7 @@ export function useChatSession() {
     if (!text || !model || busy) return;
     const user: Turn = { id: nextId.current++, role: 'user', content: text };
     const reply: Turn = { id: nextId.current++, role: 'assistant', content: '' };
-    const req = buildRequest({ ...opts, model }, [...history(turns), user]);
+    const req = buildRequest({ ...opts, model }, [...history(turns), { role: 'user', content: text }]);
     setTurns((list) => [...list, user, reply]);
     setDraft('');
     setBusy(true);
@@ -379,6 +397,7 @@ export function useChatSession() {
     let firstTokenMs: number | undefined;
     let thinkingMs: number | undefined;
     let usage: ChatUsage | undefined;
+    let finishReason: string | undefined;
     // An engine with a reasoning parser sends thinking in its own field; without one it arrives
     // inside the text and is split out of the whole text so far, since a tag can span chunks.
     let parsed = '';
@@ -397,6 +416,7 @@ export function useChatSession() {
         for await (const chunk of readChatStream(response.body)) {
           if (chunk.usage) usage = chunk.usage;
           if (chunk.model) routed = chunk.model;
+          if (chunk.finishReason) finishReason = chunk.finishReason;
           if (!chunk.content && !chunk.reasoning) continue;
           firstTokenMs ??= performance.now() - start;
           parsed += chunk.reasoning ?? '';
@@ -406,6 +426,7 @@ export function useChatSession() {
       } else {
         const result = await readChatResponse(response);
         usage = result.usage;
+        finishReason = result.finishReason;
         if (result.model) routed = result.model;
         parsed = result.reasoning ?? '';
         raw = result.content ?? '';
@@ -415,7 +436,7 @@ export function useChatSession() {
       // A reply that ran out of tokens while thinking has thought for all of its time.
       thinkingMs ??= ms;
       update(reply.id, (t) => ({
-        stats: { model: routed, ms, firstTokenMs, usage },
+        stats: { model: routed, ms, firstTokenMs, usage, finishReason },
         thinkingMs: t.reasoning ? thinkingMs : undefined,
       }));
     } catch (err) {
@@ -463,7 +484,10 @@ export function ChatMode({ session }: { session: ChatSession }) {
       className="oakai:flex oakai:min-h-96 oakai:flex-1 oakai:flex-col oakai:overflow-hidden oakai:rounded-lg oakai:border oakai:bg-card"
     >
       {turns.length === 0 ? (
-        <Welcome onPick={send} />
+        // Scrolls on short screens, so the composer below always stays whole.
+        <div className="oakai:flex oakai:min-h-0 oakai:flex-1 oakai:flex-col oakai:overflow-y-auto">
+          <Welcome onPick={send} />
+        </div>
       ) : (
         <MessageScrollerProvider autoScroll>
           <MessageScroller className="oakai:flex-1">
@@ -490,7 +514,7 @@ export function ChatMode({ session }: { session: ChatSession }) {
       )}
 
       <form
-        className="oakai:mx-auto oakai:flex oakai:w-full oakai:max-w-3xl oakai:flex-col oakai:gap-2 oakai:px-4 oakai:pb-4"
+        className="oakai:mx-auto oakai:flex oakai:w-full oakai:max-w-3xl oakai:shrink-0 oakai:flex-col oakai:gap-2 oakai:px-4 oakai:pb-4"
         onSubmit={(event) => {
           event.preventDefault();
           send(draft.trim());

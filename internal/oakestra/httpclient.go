@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -174,12 +175,34 @@ func (c *HTTPClient) GetApplications(ctx context.Context) ([]ApplicationInfo, er
 	if err != nil {
 		return nil, err
 	}
-	var apps []ApplicationInfo
-	if err := c.call(ctx, "list applications", http.MethodGet, c.opts.API+"/api/applications/"+url.PathEscape(uid), nil, &apps); err != nil {
+	apps, err := c.userApplications(ctx, uid)
+	if errors.Is(err, ErrUnauthorized) {
+		// The endpoint also answers 401 for an id that is not the logged-in
+		// user's, which the cached one is once the account was recreated.
+		c.cacheMu.Lock()
+		if c.userID == uid {
+			c.userID = ""
+		}
+		c.cacheMu.Unlock()
+		fresh, idErr := c.ownUserID(ctx)
+		if idErr != nil {
+			return nil, idErr
+		}
+		if fresh != uid {
+			apps, err = c.userApplications(ctx, fresh)
+		}
+	}
+	if err != nil {
 		return nil, err
 	}
 	c.cacheApps(apps)
 	return apps, nil
+}
+
+func (c *HTTPClient) userApplications(ctx context.Context, uid string) ([]ApplicationInfo, error) {
+	var apps []ApplicationInfo
+	err := c.call(ctx, "list applications", http.MethodGet, c.opts.API+"/api/applications/"+url.PathEscape(uid), nil, &apps)
+	return apps, err
 }
 
 func (c *HTTPClient) ownUserID(ctx context.Context) (string, error) {
@@ -265,11 +288,14 @@ func (c *HTTPClient) CreateService(ctx context.Context, appID string, ms Microse
 // GetService implements Client.
 func (c *HTTPClient) GetService(ctx context.Context, serviceID string) (Service, error) {
 	var s Service
-	if err := c.call(ctx, "get service", http.MethodGet, c.serviceURL(serviceID), nil, &s); err != nil {
-		return Service{}, err
+	err := c.call(ctx, "get service", http.MethodGet, c.serviceURL(serviceID), nil, &s)
+	if err == nil && s.ID == "" {
+		err = &APIError{Op: "get service", Status: http.StatusNotFound, Message: "service " + serviceID + " not found"}
 	}
-	if s.ID == "" {
-		return Service{}, &APIError{Op: "get service", Status: http.StatusNotFound, Message: "service " + serviceID + " not found"}
+	if err != nil {
+		return Service{}, c.confirmMissing(ctx, err, func(a ApplicationInfo) bool {
+			return slices.Contains(a.Microservices, serviceID)
+		})
 	}
 	return s, nil
 }
@@ -278,9 +304,35 @@ func (c *HTTPClient) GetService(ctx context.Context, serviceID string) (Service,
 func (c *HTTPClient) ListServices(ctx context.Context, appID string) ([]Service, error) {
 	var out []Service
 	if err := c.call(ctx, "list services", http.MethodGet, c.opts.API+"/api/services/"+url.PathEscape(appID), nil, &out); err != nil {
-		return nil, err
+		return nil, c.confirmMissing(ctx, err, func(a ApplicationInfo) bool { return a.ApplicationID == appID })
+	}
+	if out == nil {
+		// An application without services answers []. null means the system
+		// manager could not read them.
+		return nil, fmt.Errorf("oakestra: list services: %w: the system manager could not read them", ErrUnavailable)
 	}
 	return out, nil
+}
+
+// confirmMissing checks a 404 before callers act on it. The system manager
+// answers 404 as well when its resource abstractor is down, which would
+// make running services look deleted. The application list tells the two
+// apart: it fails during such an outage, and otherwise still contains what
+// exists. An unconfirmed 404 becomes ErrUnavailable; other errors pass
+// through.
+func (c *HTTPClient) confirmMissing(ctx context.Context, err error, contains func(ApplicationInfo) bool) error {
+	if !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	apps, listErr := c.GetApplications(ctx)
+	if listErr != nil {
+		// Not wrapped: a 404 in listErr would read as the confirmation.
+		return fmt.Errorf("%w: cannot confirm %q: %s", ErrUnavailable, err.Error(), listErr.Error())
+	}
+	if slices.ContainsFunc(apps, contains) {
+		return fmt.Errorf("%w: still listed in its application, but got %q", ErrUnavailable, err.Error())
+	}
+	return err
 }
 
 // DeleteService implements Client. The system manager answers 500 "Job

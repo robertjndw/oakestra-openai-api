@@ -23,6 +23,10 @@ func TestParseReference(t *testing.T) {
 		{"localhost:5000/qwen:v1", Reference{"localhost:5000", "qwen", "v1"}},
 		{"registry:5000/team/qwen", Reference{"registry:5000", "team/qwen", "latest"}},
 		{"ghcr.io/org/qwen@sha256:abc", Reference{"ghcr.io", "org/qwen", "sha256:abc"}},
+		{"ghcr.io/org/qwen:v1@sha256:abc", Reference{"ghcr.io", "org/qwen", "sha256:abc"}},
+		{"registry:5000/qwen@sha256:abc", Reference{"registry:5000", "qwen", "sha256:abc"}},
+		{"registry:5000/qwen:v1@sha256:abc", Reference{"registry:5000", "qwen", "sha256:abc"}},
+		{"qwen:v1@sha256:abc", Reference{"registry-1.docker.io", "library/qwen", "sha256:abc"}},
 		{"org/qwen:v1", Reference{"registry-1.docker.io", "org/qwen", "v1"}},
 		{"qwen", Reference{"registry-1.docker.io", "library/qwen", "latest"}},
 		{"docker.io/qwen:v2", Reference{"registry-1.docker.io", "library/qwen", "v2"}},
@@ -33,9 +37,20 @@ func TestParseReference(t *testing.T) {
 			t.Errorf("ParseReference(%q) = %+v, %v; want %+v", tt.in, got, err, tt.want)
 		}
 	}
-	for _, bad := range []string{"", "https://ghcr.io/org/qwen:v1", "ghcr.io/org qwen", "ghcr.io/org/qwen:"} {
+	for _, bad := range []string{"", "https://ghcr.io/org/qwen:v1", "ghcr.io/org qwen", "ghcr.io/org/qwen:", "ghcr.io/org/qwen@", "ghcr.io/org/qwen:v1@"} {
 		if _, err := ParseReference(bad); err == nil {
 			t.Errorf("ParseReference(%q) accepted", bad)
+		}
+	}
+}
+
+func TestReferenceString(t *testing.T) {
+	for in, want := range map[string]string{
+		"registry:5000/qwen:v1":          "registry:5000/qwen:v1",
+		"ghcr.io/org/qwen:v1@sha256:abc": "ghcr.io/org/qwen@sha256:abc",
+	} {
+		if ref, err := ParseReference(in); err != nil || ref.String() != want {
+			t.Errorf("ParseReference(%q) prints %q, %v; want %q", in, ref, err, want)
 		}
 	}
 }
@@ -56,6 +71,8 @@ func TestKVBytesPerToken(t *testing.T) {
 		cfg  hfConfig
 		want int64
 	}{
+		// Without the limit this would never finish.
+		{"absurd layer count", hfConfig{NumHiddenLayers: 9e18, NumAttentionHeads: 32, HeadDim: 128}, 0},
 		// Qwen3-4B: 36 layers, 8 KV heads of 128.
 		{"grouped query attention", hfConfig{NumHiddenLayers: 36, NumAttentionHeads: 32, NumKeyValueHeads: 8, HeadDim: 128}, 36 * 2 * 8 * 128 * 2},
 		{"head dim from hidden size", hfConfig{NumHiddenLayers: 2, NumAttentionHeads: 4, HiddenSize: 512}, 2 * 2 * 4 * 128 * 2},
@@ -189,6 +206,29 @@ func TestInspect(t *testing.T) {
 	}
 	if reg.tokens != 1 {
 		t.Errorf("fetched %d tokens, want one reused for every request", reg.tokens)
+	}
+}
+
+func TestInspectReportsUnreadableFiles(t *testing.T) {
+	reg := newFakeRegistry(t, mediaTypeModelConfig)
+	inner := reg.Config.Handler
+	status := http.StatusBadGateway
+	reg.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/blobs/") {
+			w.WriteHeader(status)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
+	for _, tt := range []struct {
+		status int
+		want   bool
+	}{{http.StatusBadGateway, true}, {http.StatusNotFound, false}} {
+		status = tt.status
+		info, err := NewClient(nil).Inspect(t.Context(), reg.ref("qwen:v1"))
+		if err != nil || info.WeightsBytes != 30<<30 || info.Incomplete != tt.want {
+			t.Errorf("blobs answering %d: %+v, %v; want Incomplete %v", tt.status, info, err, tt.want)
+		}
 	}
 }
 

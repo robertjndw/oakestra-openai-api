@@ -227,6 +227,25 @@ func TestValidateReportsAllProblems(t *testing.T) {
 	}
 }
 
+func TestCatalogRepoOff(t *testing.T) {
+	const repo = "robertjndw/oakestra-modelpack-models"
+	for _, tt := range []struct {
+		kv   []string
+		want string
+	}{
+		{nil, repo},
+		{[]string{"OAKAI_CATALOG_REPO", ""}, ""},
+		{[]string{"OAKAI_CATALOG_REPO", " "}, ""},
+		{[]string{"OOA_CATALOG_REPO", ""}, ""},
+		{[]string{"OOA_CATALOG_REPO", "", "OAKAI_CATALOG_REPO", "acme/models"}, "acme/models"},
+	} {
+		c, err := LoadFrom(with(base(), tt.kv...))
+		if err != nil || c.CatalogRepo != tt.want {
+			t.Errorf("%q: CatalogRepo = %q, %v; want %q", tt.kv, c.CatalogRepo, err, tt.want)
+		}
+	}
+}
+
 func TestLegacyEnv(t *testing.T) {
 	c, err := LoadFrom(map[string]string{
 		"OOA_OAKESTRA_USER":     "old",

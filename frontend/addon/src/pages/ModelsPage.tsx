@@ -15,6 +15,7 @@ import {
   plural,
   QueryState,
   RowMenu,
+  RowMenuItem,
 } from '@oakestra/ui';
 import { DataList, type DataListSortOption } from '@oakestra/ui/data-table';
 import { BoxIcon, GpuIcon, MemoryStickIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
@@ -75,6 +76,15 @@ export function ModelsPage() {
   const deploymentCount = (model: Model) =>
     deployments.data?.filter((d) => d.model_id === model.id).length;
 
+  const deleteBlocker = (model: Model): string | undefined => {
+    const own = deployments.data?.filter((d) => d.model_id === model.id);
+    if (!own?.length) return undefined;
+    return own.every((d) => d.state === 'deleting')
+      ? 'Its deployments are still being removed.'
+      : 'Remove its deployments first.';
+  };
+
+  // A deployment can still appear while the dialog is open.
   const deleteDescription = (() => {
     const own = deleting ? (deployments.data?.filter((d) => d.model_id === deleting.id) ?? []) : [];
     if (own.length === 0) return 'The model definition is removed. Clients can no longer request it.';
@@ -119,6 +129,7 @@ export function ModelsPage() {
             }
             renderItem={(model) => {
               const count = deploymentCount(model);
+              const blocker = deleteBlocker(model);
               return (
                 <Item data-testid={`model-${model.name}`} className="oakai:flex-wrap">
                   <ItemContent className="oakai:min-w-48">
@@ -168,10 +179,15 @@ export function ModelsPage() {
                           Edit
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(model)}>
+                        <RowMenuItem
+                          variant="destructive"
+                          disabled={blocker !== undefined}
+                          disabledReason={blocker}
+                          onSelect={() => setDeleting(model)}
+                        >
                           <Trash2Icon aria-hidden />
                           Delete
-                        </DropdownMenuItem>
+                        </RowMenuItem>
                       </RowMenu>
                     ) : null}
                   </ItemActions>

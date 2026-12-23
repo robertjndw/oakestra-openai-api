@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/robertjndw/oakestra-oakai/internal/httpx"
+	"github.com/robertjndw/oakestra-oakai/internal/modelcsi"
 	"github.com/robertjndw/oakestra-oakai/internal/store"
 )
 
@@ -68,6 +69,35 @@ func (m *Manager) checkDrain(ctx context.Context, tx *sql.Tx, cluster, node stri
 	return httpx.Conflict("an earlier copy of %s is probably still downloading on node %s; "+
 		"Oakestra cannot stop a download in progress, so place it there again after %s, or pick another node",
 		mod.Name, node, untilText(store.FromMillis(until), now))
+}
+
+// checkSameDownload returns a 409 when a deployment of another model with
+// mod's reference is about to download it on node, or may still be doing so.
+// Running engines do not count: two of them may share a reference.
+func (m *Manager) checkSameDownload(ctx context.Context, tx *sql.Tx, cluster, node string, mod Model, now time.Time) error {
+	type copyOf struct{ id, model string }
+	// A failed row blocks only for as long as a drain would. Where the
+	// driver cannot be read its download never counts as ended, and unlike
+	// a drain nobody could clear it.
+	copies, err := store.Collect(ctx, tx, func(s store.Scanner) (c copyOf, err error) {
+		err = s.Scan(&c.id, &c.model)
+		return c, err
+	}, `SELECT d.id, m.name FROM deployments d JOIN models m ON m.id = d.model_id
+		 WHERE d.cluster_name = ? AND d.node_name = ? AND m.reference = ?
+		   AND (d.state IN (?, ?) OR (d.state = ? AND instr(d.error, ?) > 0 AND d.state_since > ?))
+		 ORDER BY d.created_at, d.id`,
+		cluster, node, mod.Reference, StatePending, StateScheduling,
+		StateFailed, modelcsi.PullInProgressMarker, store.Millis(now.Add(-m.cfg.ScheduleTimeout)))
+	if err != nil {
+		return fmt.Errorf("deploy: check downloads: %w", err)
+	}
+	for _, c := range copies {
+		if m.pullRunning(c.id) {
+			return httpx.Conflict("model %q has the same reference as %s and may still be downloading on node %s; "+
+				"wait until it has started or its download has ended, or pick another node", c.model, mod.Name, node)
+		}
+	}
+	return nil
 }
 
 // untilText renders a drain's end as a wall clock time and how far off it

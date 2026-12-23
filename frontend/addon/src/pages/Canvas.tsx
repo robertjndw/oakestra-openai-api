@@ -5,9 +5,11 @@ import {
   useEffect,
   useRef,
   useState,
+  type FocusEvent,
   type PointerEvent,
   type ReactElement,
   type ReactNode,
+  type UIEvent,
 } from 'react';
 
 /** A kit tooltip around one focusable element, for icon buttons and terse badges. */
@@ -137,6 +139,32 @@ export function Canvas({
     onPointerCancel: () => setPanning(false),
   };
 
+  // An overflow-hidden frame still scrolls when the browser reveals a focused card right of or
+  // below it, and that would carry the overlay out of view with nothing to bring it back. The
+  // scroll becomes panning instead.
+  const onScroll = (event: UIEvent<HTMLDivElement>) => {
+    const { scrollLeft, scrollTop } = event.currentTarget;
+    // Resetting the frame fires this again.
+    if (scrollLeft === 0 && scrollTop === 0) return;
+    event.currentTarget.scrollLeft = 0;
+    event.currentTarget.scrollTop = 0;
+    setView((current) => ({ ...current, x: current.x - scrollLeft, y: current.y - scrollTop }));
+  };
+
+  // Browsers cannot scroll to anything left of or above the frame, so tabbing back to a card there
+  // pans here. Only for the keyboard: a click must not move the board.
+  const onFocus = (event: FocusEvent<HTMLDivElement>) => {
+    const el = frame.current;
+    // Focus in a card's menu bubbles here through its portal.
+    if (!el || !event.currentTarget.contains(event.target) || !event.target.matches(':focus-visible')) return;
+    const outer = el.getBoundingClientRect();
+    const target = event.target.getBoundingClientRect();
+    const margin = 16;
+    const dx = Math.max(outer.left + insetLeft + margin - target.left, 0);
+    const dy = Math.max(outer.top + margin - target.top, 0);
+    if (dx > 0 || dy > 0) setView((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
+  };
+
   // Zooming out would pack the dots into a grey haze, so the grid thins out instead: every
   // other dot is dropped until they are comfortably apart again.
   let gap = DOT_GAP * view.scale;
@@ -150,6 +178,7 @@ export function Canvas({
         panning ? 'oakai:cursor-grabbing' : 'oakai:cursor-grab'
       }`}
       {...pan}
+      onScroll={onScroll}
     >
       <div
         data-canvas-surface
@@ -167,6 +196,7 @@ export function Canvas({
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
           transformOrigin: '0 0',
         }}
+        onFocus={onFocus}
       >
         {children}
       </div>

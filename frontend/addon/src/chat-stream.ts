@@ -7,6 +7,8 @@ export interface ChatChunk {
   /** What the model thought before answering, when the engine separates it (a reasoning parser). */
   reasoning?: string;
   usage?: ChatUsage;
+  /** Why the reply ended, on its last chunk; "length" is the token or context limit. */
+  finishReason?: string;
 }
 
 interface ChoicePart {
@@ -18,7 +20,7 @@ interface ChoicePart {
 
 interface CompletionPayload {
   model?: string;
-  choices?: { delta?: ChoicePart; message?: ChoicePart }[];
+  choices?: { delta?: ChoicePart; message?: ChoicePart; finish_reason?: string | null }[];
   usage?: ChatUsage | null;
   error?: { message?: string };
 }
@@ -34,6 +36,7 @@ function toChunk(payload: CompletionPayload): ChatChunk {
     content: part?.content ?? undefined,
     reasoning: part?.reasoning ?? part?.reasoning_content ?? undefined,
     usage: payload.usage ?? undefined,
+    finishReason: choice?.finish_reason ?? undefined,
   };
 }
 

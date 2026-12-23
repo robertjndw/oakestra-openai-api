@@ -32,12 +32,14 @@ Errors use the OpenAI shape `{"error":{"message","type","param","code"}}`:
 | 429 | `insufficient_quota` | the key owner's token quota for the window is used up |
 | 400 | `invalid_json` | body is not a JSON object |
 | 400 | `missing_required_parameter` | no `model` |
+| 400 | `invalid_parameter` | `stream` is not a boolean (chat and text completions) |
 | 413 | `request_too_large` | body over `OAKAI_MAX_BODY_BYTES` |
 | 404 | `model_not_found` | no such model |
 | 400 | `model_not_supported` | the model does not serve this route (for example a chat-only model on `/v1/systemone`) |
 | 404 | `not_found` | unknown `/v1` route (the key is checked first, so without one it is 401) |
 | 503 | `no_deployment_available` | the model exists (or you asked for `auto`) but nothing is ready |
 | 502 | `upstream_unreachable` | every tried engine failed to connect |
+| 503 | `unavailable` | the server is shutting down; retry |
 | 500 | `internal_error` | unexpected gateway error |
 
 ## Usage records
@@ -45,6 +47,9 @@ Errors use the OpenAI shape `{"error":{"message","type","param","code"}}`:
 The gateway records every request that named a known model and keeps it for 31 days. Token counts
 come from the engine's `usage` object (decision requests report `input_tokens` and `output_tokens`,
 counted as prompt and completion tokens); for streamed completions the gateway asks for it with
-`stream_options.include_usage` and drops that extra chunk unless the client asked for it too.
+`stream_options.include_usage` and drops that extra chunk unless the client asked for it too
+(`include_usage: false` does not turn the counting off). A stream that ends early, for example because
+the client cancelled it, has no `usage` object, so its tokens are estimated from the prompt length and
+the chunks received. Requests the client cancelled do not count as failed.
 
 Who may create keys, and token limits per user, are in [access.md](access.md).

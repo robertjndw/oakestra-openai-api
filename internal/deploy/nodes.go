@@ -72,6 +72,11 @@ func (m *Manager) nodeList(ctx context.Context, fresh bool) (NodeList, error) {
 		if err != nil {
 			return NodeList{}, err
 		}
+		// A caller that went away fails every cluster's listing. That says
+		// nothing about the clusters, so it must not be cached for others.
+		if err := ctx.Err(); err != nil {
+			return NodeList{}, err
+		}
 		m.nodes, m.nodesAt = nl, m.now()
 	}
 	nl := m.nodes

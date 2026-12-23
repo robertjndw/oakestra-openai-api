@@ -14,6 +14,11 @@ them. Keys without an owner (created before access control existed) count as adm
 never limited. A user who loses access gets 401 on their keys, but the keys are not revoked and
 work again once access is back.
 
+A key remembers whether its owner was an admin when it was created. An admin's keys therefore keep
+working under every policy after the owner loses the role or the account, and without a limit unless
+that user has their own; revoke them by hand. Keys a user created before becoming an admin keep
+following the rules for users.
+
 Limits count prompt plus completion tokens over a rolling window of 1, 7 or 30 days, the same for
 everyone. The default limit applies to every user who is not an admin; any user, admins included,
 can get their own limit or none. Over the limit, keys and the Playground get 429

@@ -11,8 +11,17 @@
      deploy/register-addon.py oakestra-addon.json
    ```
 
+   A marketplace that does not know a field rejects the manifest with "Unknown field". Delete these
+   from the manifest before registering it there: `scope` without p2p support, `ui` without the
+   addons-v2 work. Without `ui` the dashboard has no OakAI page, so models are managed through the
+   admin API, which only the Docker network reaches (`http://root_oakai:8081/admin/v1`).
+
    The script uses only the Python standard library, is safe to run again and waits for the addon
-   to become active. It publishes the `oakai` service (public `/v1` on host port 8095, data volume
+   to become active. It does not update an addon that is already registered: if the services in the
+   manifest have changed, it stops and names the differences. Delete the installed addon and its
+   marketplace definition, then run it again; the data volume `ooa_data` is kept.
+
+   The addon publishes the `oakai` service (public `/v1` on host port 8095, data volume
    `ooa_data`) and the `oakai_ui` service. Images are published to
    `ghcr.io/robertjndw/oakestra-oakai` (server), `...-addon-ui` and `...-fakeoak`.
 3. Prepare each worker node that should run models:
@@ -55,6 +64,16 @@ These do change: the addon name (the dashboard shows it as OakAI under `/addon-a
 image names (`ghcr.io/robertjndw/oakestra-oakai*`), the backend container (`root_oakai`) and the
 debug response headers (`X-OAKAI-Deployment`, `X-OAKAI-Node`, `X-OAKAI-Model`).
 
+Because of the new name, Oakestra treats OakAI as a second addon. The two must not run at the same
+time: they share host port 8095 and the database.
+
+1. Disable or delete the `openai-api` addon in the dashboard and wait until the container `root_ooa`
+   is gone. Running engines are not touched.
+2. Keep the Docker volume `ooa_data`.
+3. Copy your settings into the `environment` block of the new `oakestra-addon.json`. The old
+   `OOA_` names still work, but remove the `OAKAI_` entry of the same setting, which would win.
+4. Register and install it as in step 2 at the top. OakAI then adopts the running engines.
+
 ## Known limitations
 
 - The modelpack CSI path has not been tried on a real Oakestra node yet. It rests on reading the
@@ -75,7 +94,8 @@ debug response headers (`X-OAKAI-Deployment`, `X-OAKAI-Node`, `X-OAKAI-Model`).
 - The SLA has no field for shared memory size, so engines that need a large `/dev/shm` cannot set it.
 - The dashboard UI part needs the addons-v2 work in Oakestra and the dashboard (addon `ui` block
   support), which is not merged yet. The backend, the admin API and the `/v1` endpoint do not depend
-  on it and work without it.
+  on it and work without it, once `ui` is deleted from the manifest. The same goes for `scope` on a
+  marketplace without p2p support.
 - Remove and Retry reuse the host port (and Retry the volume id) right away. Oakestra tears
   instances down asynchronously, so on a real node the new container can race the old one for the
   port or the volume and fail; press Retry again once the old instance is gone.

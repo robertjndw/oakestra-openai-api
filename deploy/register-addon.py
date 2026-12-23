@@ -8,7 +8,8 @@ dashboard dev stack's mock addons manager sees the real manifest, ui block inclu
         deploy/register-addon.py oakestra-addon.json
 
 The mock serves both APIs on one port (11101). Running it again is safe: an approved definition
-with the same name and an existing installation are reused.
+with the same name and an existing installation are reused if their services match the manifest.
+If they differ the script stops, because neither can be updated in place.
 """
 
 import argparse
@@ -55,17 +56,51 @@ def wait(what, check):
     sys.exit(f"register-addon: timed out waiting for {what} (last: {last})")
 
 
+def differences(manifest, existing):
+    # Only what the manifest sets is compared: the marketplace fills in defaults for the rest. The
+    # result names keys and never values, because the environment holds the password.
+    old = {s.get("service_name"): s for s in existing}
+    out = [f"service {n}" for n in sorted(old.keys() - {s["service_name"] for s in manifest})]
+    for service in manifest:
+        name = service["service_name"]
+        if name not in old:
+            out.append(f"service {name}")
+            continue
+        for key, want in service.items():
+            have = old[name].get(key)
+            if have == want:
+                continue
+            if isinstance(want, dict) and isinstance(have, dict):
+                changed = sorted(k for k in want.keys() | have.keys() if want.get(k) != have.get(k))
+                out += [f"{name}.{key}.{k}" for k in changed]
+            else:
+                out.append(f"{name}.{key}")
+    return out
+
+
+def require_unchanged(what, manifest, record):
+    if "services" not in record:
+        return
+    changed = differences(manifest["services"], record["services"])
+    if changed:
+        sys.exit(
+            f"register-addon: {what} differs from the manifest in {', '.join(changed)}; delete the "
+            "installed addon and its marketplace definition, then run this again"
+        )
+
+
 def definition_id(name, manifest):
     def listed():
         status, body = call("GET", f"{MARKETPLACE}/api/v1/marketplace/addons")
         if status != 200:
             return False, f"list marketplace: {status} {body}"
-        return True, next((d["_id"] for d in body if d.get("name") == name), None)
+        return True, next((d for d in body if d.get("name") == name), None)
 
     existing = wait("the marketplace", listed)
     if existing:
-        print(f"register-addon: {name} already in the marketplace ({existing})")
-        return existing
+        require_unchanged("the marketplace definition", manifest, existing)
+        print(f"register-addon: {name} already in the marketplace ({existing['_id']})")
+        return existing["_id"]
 
     status, body = call("POST", f"{MARKETPLACE}/api/v1/marketplace/addons", manifest)
     if status not in (200, 201):
@@ -84,11 +119,14 @@ def definition_id(name, manifest):
     return new_id
 
 
-def install(name, marketplace_id):
+def install(name, manifest, marketplace_id):
     status, body = call("GET", f"{MANAGER}/api/v1/addons")
     if status != 200:
         sys.exit(f"register-addon: list installed addons: {status} {body}")
     installed = next((a for a in body if a.get("marketplace_id") == marketplace_id or a.get("name") == name), None)
+    if installed is not None:
+        # A copy taken at install time, so it can be older than the marketplace definition.
+        require_unchanged("the installed addon", manifest, installed)
     if installed is None:
         status, body = call("POST", f"{MANAGER}/api/v1/addons", {"marketplace_id": marketplace_id})
         if status not in (200, 201):
@@ -104,8 +142,8 @@ def install(name, marketplace_id):
     def active():
         status, body = call("GET", f"{MANAGER}/api/v1/addons/{installed['_id']}")
         state = body.get("status") if isinstance(body, dict) else status
-        if state == "failed":
-            sys.exit(f"register-addon: install failed: {json.dumps(body)}")
+        if state in ("failed", "partially_active"):
+            sys.exit(f"register-addon: {name} is {state}: {json.dumps(body.get('status_details'))}")
         return state == "active", state
 
     wait("the addon to become active", active)
@@ -119,7 +157,7 @@ def main():
     with open(path, encoding="utf-8") as fh:
         manifest = json.load(fh)
     name = manifest["name"]
-    install(name, definition_id(name, manifest))
+    install(name, manifest, definition_id(name, manifest))
 
 
 if __name__ == "__main__":

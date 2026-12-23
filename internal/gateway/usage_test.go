@@ -278,6 +278,22 @@ func TestAggregate(t *testing.T) {
 	}
 }
 
+func TestAggregateCancelledIsNoError(t *testing.T) {
+	s := newUsageStore(t)
+	from := time.Now().UTC().Truncate(time.Hour)
+	row := Usage{Time: from, Source: SourceAPIKey, Model: "llama", CompletionTokens: 4, Duration: time.Second}
+	cancelled, broken := row, row
+	cancelled.Status, broken.Status = 499, 502
+	writeUsage(t, s, cancelled, broken)
+	rep, err := s.Aggregate(t.Context(), UsageQuery{From: from, To: from.Add(time.Hour), Bucket: time.Hour, GroupBy: GroupModel})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rep.Total; got.Requests != 2 || got.Errors != 1 || got.CompletionTokens != 8 || got.OutputTPS != 0 {
+		t.Fatalf("total %+v", got)
+	}
+}
+
 func TestAggregateFoldsOther(t *testing.T) {
 	s := newUsageStore(t)
 	from := time.Now().UTC().Truncate(time.Hour)

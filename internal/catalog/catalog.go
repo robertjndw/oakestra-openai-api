@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -62,6 +63,10 @@ type Entry struct {
 	EngineArgs    []string `json:"engine_args"`
 	License       string   `json:"license"`
 	SourceURL     string   `json:"source_url"`
+
+	// facts is set once the registry supplied all of them, for a later
+	// refresh that cannot read them.
+	facts *Facts
 }
 
 // Facts is what an Enricher reads about a reference from its registry.
@@ -75,11 +80,15 @@ type Facts struct {
 	EngineArgs    []string
 	Reasoning     bool
 	ToolCalls     bool
+	// Incomplete is set when part of the artifact could not be read.
+	Incomplete bool
 }
 
 // Enricher reads Facts for a reference. An error wrapping
-// modelpack.ErrNotFound drops the entry; any other error keeps it without
-// facts.
+// modelpack.ErrNotFound drops the entry; any other error keeps it with the
+// facts of the last list, if that had any. Errors other than ErrDenied and
+// ErrNotModelPack count as an outage, after which the list is read again
+// soon.
 type Enricher func(ctx context.Context, reference string) (Facts, error)
 
 // Options configure a Catalog.
@@ -108,8 +117,18 @@ type Catalog struct {
 
 	mu      sync.Mutex
 	entries []Entry
-	fetched time.Time
+	// refreshAt is when entries are read again.
+	refreshAt time.Time
 }
+
+const (
+	// refreshTimeout bounds one refresh, which holds the mutex.
+	refreshTimeout = 2 * time.Minute
+	// retryAfter is how long a list is served after a refresh that failed
+	// or missed facts: short enough to recover soon, long enough that an
+	// outage neither slows every visit nor uses up the GitHub rate limit.
+	retryAfter = 5 * time.Minute
+)
 
 // New returns a Catalog for opts.Repo.
 func New(opts Options) (*Catalog, error) {
@@ -140,22 +159,31 @@ func New(opts Options) (*Catalog, error) {
 
 // List returns the catalog, reading the repository when the cached list is
 // older than the TTL. Callers wait for one refresh rather than each
-// starting their own, which keeps the GitHub rate limit out of reach.
+// starting their own, which keeps the GitHub rate limit out of reach. The
+// result is for all of them, so a refresh outlives the caller that started
+// it.
 func (c *Catalog) List(ctx context.Context) ([]Entry, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.entries != nil && c.opts.Now().Sub(c.fetched) < c.opts.TTL {
+	if c.entries != nil && c.opts.Now().Before(c.refreshAt) {
 		return c.entries, nil
 	}
-	entries, err := c.fetch(ctx)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refreshTimeout)
+	defer cancel()
+	entries, complete, err := c.fetch(ctx)
 	if err != nil {
 		if c.entries != nil {
+			c.refreshAt = c.opts.Now().Add(retryAfter)
 			c.opts.Logger.Warn("catalog: refresh failed, serving the last list", "err", err)
 			return c.entries, nil
 		}
 		return nil, httpx.Unavailable("cannot read the model catalog from github.com/%s: %v", c.opts.Repo, err).Wrap(err)
 	}
-	c.entries, c.fetched = entries, c.opts.Now()
+	ttl := c.opts.TTL
+	if !complete {
+		ttl = min(ttl, retryAfter)
+	}
+	c.entries, c.refreshAt = entries, c.opts.Now().Add(ttl)
 	return entries, nil
 }
 
@@ -186,12 +214,14 @@ const (
 	enrichers    = 4
 )
 
-func (c *Catalog) fetch(ctx context.Context) ([]Entry, error) {
+// fetch reads the repository and the registry. complete is false when facts
+// are missing that a later refresh may find.
+func (c *Catalog) fetch(ctx context.Context) (entries []Entry, complete bool, err error) {
 	listing := fmt.Sprintf("%s/repos/%s/contents/models?ref=%s",
 		strings.TrimRight(c.opts.APIBase, "/"), c.opts.Repo, url.QueryEscape(c.opts.Ref))
 	raw, err := c.get(ctx, listing, 1<<20)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var items []struct {
 		Name        string `json:"name"`
@@ -199,7 +229,7 @@ func (c *Catalog) fetch(ctx context.Context) ([]Entry, error) {
 		DownloadURL string `json:"download_url"`
 	}
 	if err := json.Unmarshal(raw, &items); err != nil {
-		return nil, fmt.Errorf("models directory listing: %w", err)
+		return nil, false, fmt.Errorf("models directory listing: %w", err)
 	}
 	var files []file
 	for _, it := range items {
@@ -212,7 +242,7 @@ func (c *Catalog) fetch(ctx context.Context) ([]Entry, error) {
 		}
 		body, err := c.get(ctx, it.DownloadURL, maxFileBytes)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", it.Name, err)
+			return nil, false, fmt.Errorf("%s: %w", it.Name, err)
 		}
 		var f file
 		if err := yaml.Unmarshal(body, &f); err != nil || f.Name == "" || f.Version == "" {
@@ -225,12 +255,20 @@ func (c *Catalog) fetch(ctx context.Context) ([]Entry, error) {
 		}
 		files = append(files, f)
 	}
-	return c.enrich(ctx, files), nil
+	entries, complete = c.enrich(ctx, files)
+	return entries, complete, nil
 }
 
 // enrich turns files into entries, asking the registry about each in
-// parallel. Entries keep the repository's order.
-func (c *Catalog) enrich(ctx context.Context, files []file) []Entry {
+// parallel. Entries keep the repository's order. complete is as in fetch.
+func (c *Catalog) enrich(ctx context.Context, files []file) (out []Entry, complete bool) {
+	last := make(map[string]*Facts, len(c.entries))
+	for _, e := range c.entries {
+		if e.facts != nil {
+			last[e.Reference] = e.facts
+		}
+	}
+	var missing atomic.Bool
 	entries := make([]Entry, len(files))
 	keep := make([]bool, len(files))
 	sem := make(chan struct{}, enrichers)
@@ -248,21 +286,32 @@ func (c *Catalog) enrich(ctx context.Context, files []file) []Entry {
 			switch {
 			case errors.Is(err, modelpack.ErrNotFound):
 				keep[i] = false
-			case err != nil:
+			case errors.Is(err, modelpack.ErrDenied), errors.Is(err, modelpack.ErrNotModelPack):
+				// The registry answered; asking again soon changes nothing.
 				c.opts.Logger.Warn("catalog: model facts unavailable", "reference", entries[i].Reference, "err", err)
+			case err != nil || facts.Incomplete:
+				c.opts.Logger.Warn("catalog: model facts incomplete, reading them again soon", "reference", entries[i].Reference, "err", err)
+				missing.Store(true)
+				if known, ok := last[entries[i].Reference]; ok {
+					apply(&entries[i], *known)
+					entries[i].facts = known
+				} else if err == nil {
+					apply(&entries[i], facts)
+				}
 			default:
 				apply(&entries[i], facts)
+				entries[i].facts = &facts
 			}
 		})
 	}
 	wg.Wait()
-	out := make([]Entry, 0, len(entries))
+	out = make([]Entry, 0, len(entries))
 	for i, e := range entries {
 		if keep[i] {
 			out = append(out, e)
 		}
 	}
-	return out
+	return out, !missing.Load()
 }
 
 func (c *Catalog) entry(f file) Entry {

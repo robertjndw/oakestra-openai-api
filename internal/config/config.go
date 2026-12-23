@@ -178,6 +178,11 @@ func LoadFrom(environ map[string]string) (Config, error) {
 	if err := env.ParseWithOptions(&c, env.Options{Environment: environ}); err != nil {
 		return Config{}, legacyHint(fmt.Errorf("config: %w", explainParseError(err, reflect.TypeFor[Config]())), legacy)
 	}
+	// env takes an empty variable for an unset one and fills in the default,
+	// but here empty is how the catalog is turned off.
+	if v, set := environ["OAKAI_CATALOG_REPO"]; set && strings.TrimSpace(v) == "" {
+		c.CatalogRepo = ""
+	}
 	c.LegacyEnv = legacy
 	if c.AdminAuth == "" {
 		c.AdminAuth = AdminAuthIntrospect

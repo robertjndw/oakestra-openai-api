@@ -37,6 +37,7 @@ import {
   formatClock,
   nodeBlocker,
   nodeKey,
+  type BoardNode,
   type Route,
   type Slot,
 } from '../placement-plan';
@@ -375,8 +376,8 @@ function AddModelMenu({
 }
 
 /** Takes the meters' row on a node that cannot run models, so the reason is never cut short. */
-function BlockedNotice({ node, reason }: { node: Node; reason: string }) {
-  const Icon = node.active ? TriangleAlertIcon : PowerOffIcon;
+function BlockedNotice({ node, reason }: { node: BoardNode; reason: string }) {
+  const Icon = node.active || node.unlisted ? TriangleAlertIcon : PowerOffIcon;
   return (
     <p className="oakai:flex oakai:h-7 oakai:items-center oakai:gap-2 oakai:rounded-md oakai:bg-muted oakai:px-2.5 oakai:text-xs oakai:leading-3.5 oakai:text-muted-foreground">
       <Icon aria-hidden className={`oakai:size-4 oakai:shrink-0 ${node.active ? 'oakai:text-warning' : 'oakai:text-muted-foreground'}`} />
@@ -417,7 +418,7 @@ function DrainNotice({ drain }: { drain: Drain }) {
   );
 }
 
-export function WorkerCard({ node }: { node: Node }) {
+export function WorkerCard({ node }: { node: BoardNode }) {
   const board = useBoard();
   const { drag } = board;
   const slots = board.slotsOn(node);
@@ -449,13 +450,15 @@ export function WorkerCard({ node }: { node: Node }) {
         <StatusDot tone={!node.active ? 'neutral' : blocked ? 'warning' : 'success'} />
         <div className="oakai:min-w-0 oakai:flex-1">
           <h3 className="oakai:truncate oakai:text-sm oakai:leading-5 oakai:font-semibold">{node.name}</h3>
-          <p className="oakai:truncate oakai:text-xs oakai:leading-4 oakai:text-muted-foreground oakai:tabular-nums">
-            {node.vcpus} vCPU · {node.architecture} · {node.ip}
-          </p>
+          {node.unlisted ? null : (
+            <p className="oakai:truncate oakai:text-xs oakai:leading-4 oakai:text-muted-foreground oakai:tabular-nums">
+              {node.vcpus} vCPU · {node.architecture} · {node.ip}
+            </p>
+          )}
         </div>
         {blocked ? (
           <StatusBadge tone={node.active ? 'warning' : 'neutral'} dot={false}>
-            {node.active ? 'Unavailable' : 'Inactive'}
+            {node.unlisted ? 'Not listed' : node.active ? 'Unavailable' : 'Inactive'}
           </StatusBadge>
         ) : board.admin ? (
           <AddModelMenu node={node} slots={slots} drains={drains} />
@@ -554,7 +557,7 @@ export interface Box {
 
 type BoardItem =
   | (Box & { kind: 'cluster'; name: string; workers: number })
-  | (Box & { kind: 'worker'; node: Node; row: number; gutterX: number });
+  | (Box & { kind: 'worker'; node: BoardNode; row: number; gutterX: number });
 
 export type WorkerItem = Extract<BoardItem, { kind: 'worker' }>;
 
@@ -576,11 +579,11 @@ const GATEWAY_GAP = 72;
  * place when a model lands on it.
  */
 export function layoutBoard(
-  nodes: readonly Node[],
+  nodes: readonly BoardNode[],
   slotCount: (node: Node) => number,
   drainCount: (node: Node) => number = () => 0,
 ): { items: BoardItem[]; gateway: Box; width: number; height: number } {
-  const clusters = new Map<string, Node[]>();
+  const clusters = new Map<string, BoardNode[]>();
   for (const node of nodes) clusters.set(node.cluster, [...(clusters.get(node.cluster) ?? []), node]);
 
   const top = GATEWAY_HEIGHT + GATEWAY_GAP;

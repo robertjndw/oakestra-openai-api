@@ -57,7 +57,7 @@ func (g *Gateway) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/models", g.listModels)
 	mux.HandleFunc("GET /v1/models/{id...}", g.getModel)
 	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusNotFound, typeInvalidRequest, "not_found", "", "unknown route "+r.Method+" "+r.URL.Path)
+		writeError(w, http.StatusNotFound, typeInvalidRequest, codeNotFound, "", "unknown route "+r.Method+" "+r.URL.Path)
 	})
 	return g.requireKey(mux)
 }
@@ -174,6 +174,14 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 		writeError(w, http.StatusBadRequest, typeInvalidRequest, codeMissingParameter, "model", "you must provide a model parameter")
 		return
 	}
+	rt := routes[api]
+	var stream bool
+	if raw, ok := fields["stream"]; ok && json.Unmarshal(raw, &stream) != nil && rt.streamUsage {
+		// An engine may coerce 1 or "true" and stream an answer whose usage
+		// the gateway never asked for, which would bypass the quota.
+		writeError(w, http.StatusBadRequest, typeInvalidRequest, codeInvalidParameter, "stream", "stream must be a boolean")
+		return
+	}
 
 	// Requests rejected before this point never reach a model and are not
 	// recorded; neither are unknown models, which would fill the Usage page
@@ -185,7 +193,6 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 		g.opts.Usage.RecordUsage(u)
 	}
 
-	rt := routes[api]
 	st := g.state.Load()
 	auto := model == AutoModel
 	eps := st.byModel[model]
@@ -216,8 +223,6 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 		return
 	}
 
-	var stream bool
-	_ = json.Unmarshal(fields["stream"], &stream)
 	// The gateway asks for usage on the client's behalf and keeps the extra
 	// chunk from a client that did not.
 	wantUsage := stream && rt.streamUsage
@@ -234,9 +239,13 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 		writeError(w, http.StatusBadGateway, typeServer, codeUpstreamUnreach, "",
 			fmt.Sprintf("no engine for model %q could be reached", model))
 		return
+	case err != nil && serverClosing(ctx):
+		record(http.StatusServiceUnavailable)
+		writeError(w, http.StatusServiceUnavailable, typeServer, codeUnavailable, "", "the server is shutting down; retry")
+		return
 	case err != nil && ctx.Err() != nil:
 		record(httpx.StatusClientClosedRequest)
-		httpx.WriteError(w, r, ctx.Err())
+		w.WriteHeader(httpx.StatusClientClosedRequest)
 		return
 	case err != nil:
 		g.encodeFailed(w, r, err)
@@ -248,16 +257,29 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 		res = g.relay(w, resp, e, bodies.injected())
 	}()
 	u.ServedModel, u.DeploymentID, u.Cluster, u.Node = e.ModelName, e.DeploymentID, e.Cluster, e.Node
+	if (res.clientGone || res.aborted) && !res.hasUsage && res.choiceEvents > 0 && rt.streamUsage && resp.StatusCode < 400 {
+		// Engines report usage at the very end, so a stream cut short would
+		// otherwise be free. They send about one token per event.
+		res.usage = tokenUsage{
+			Prompt:     int64(buildRequest(api, fields, r.Header).ApproxTokens),
+			Completion: res.choiceEvents,
+		}
+	}
 	u.PromptTokens, u.CompletionTokens = res.usage.Prompt, res.usage.Completion
 	if !res.first.IsZero() {
 		u.TTFT = res.first.Sub(start)
 	}
 	status := resp.StatusCode
 	switch {
-	case res.clientGone:
+	case res.aborted && serverClosing(ctx):
+		status = http.StatusServiceUnavailable
+	// A client that leaves while the gateway waits for the engine shows up
+	// as a failed read, because its context cancels the engine call.
+	case res.clientGone, res.aborted && ctx.Err() != nil:
 		status = httpx.StatusClientClosedRequest
 	case res.aborted:
 		status = http.StatusBadGateway
+		g.log.WarnContext(ctx, "engine broke off its answer", "deployment", e.DeploymentID, "node", e.Node, "err", res.err)
 	}
 	record(status)
 	if res.aborted {
@@ -266,6 +288,12 @@ func (g *Gateway) serveProxy(w http.ResponseWriter, r *http.Request, api string)
 		// finished.
 		panic(http.ErrAbortHandler)
 	}
+}
+
+// serverClosing reports that ctx ended because the server shuts down, not
+// because the client left.
+func serverClosing(ctx context.Context) bool {
+	return errors.Is(context.Cause(ctx), httpx.ErrServerClosing)
 }
 
 // errUnreachable means every engine tried failed before answering.
@@ -325,7 +353,11 @@ func newBodyCache(original []byte, model string, fields map[string]json.RawMessa
 	}
 	var so map[string]json.RawMessage
 	_ = json.Unmarshal(fields["stream_options"], &so)
-	if _, set := so["include_usage"]; set {
+	// An explicit false is overridden too, or it would hide the tokens from
+	// the quota.
+	var asked bool
+	_ = json.Unmarshal(so["include_usage"], &asked)
+	if asked {
 		return b, nil
 	}
 	if so == nil {
@@ -395,7 +427,11 @@ func (g *Gateway) send(ctx context.Context, e *ep, in *http.Request, body []byte
 		e.inflight.Add(-1)
 		return nil, nil, err
 	}
-	e.observeTTFT(time.Since(sent))
+	// Errors come back faster than any completion. Counting them would make
+	// an engine that rejects everything look like the best choice.
+	if resp.StatusCode < 400 {
+		e.observeTTFT(time.Since(sent))
+	}
 	e.failedAt.Store(0)
 	return resp, func() { e.inflight.Add(-1) }, nil
 }
@@ -405,10 +441,16 @@ type relayResult struct {
 	// first is when the first body bytes arrived.
 	first time.Time
 	usage tokenUsage
+	// hasUsage means the engine reported usage.
+	hasUsage bool
+	// choiceEvents counts the SSE events that carried a choice.
+	choiceEvents int64
 	// clientGone means a write to the client failed.
 	clientGone bool
-	// aborted means the engine's body broke off after the headers were sent.
+	// aborted means the engine's body broke off after the headers were sent;
+	// err is why.
 	aborted bool
+	err     error
 }
 
 // maxPlainTail is how much of a non-streamed body is kept to find "usage"
@@ -480,7 +522,9 @@ func (r *relayer) read(buf []byte) (int, error) {
 
 // finish records how the engine's body ended.
 func (r *relayer) finish(err error) {
-	r.res.aborted = !errors.Is(err, io.EOF)
+	if !errors.Is(err, io.EOF) {
+		r.res.aborted, r.res.err = true, err
+	}
 }
 
 // plain passes a body through as it arrives and reads usage from its tail.
@@ -500,7 +544,7 @@ func (r *relayer) plain() {
 		}
 		if err != nil {
 			if got, ok := extractUsage(tail); ok {
-				r.res.usage = got
+				r.res.usage, r.res.hasUsage = got, true
 			}
 			r.finish(err)
 			return
@@ -527,7 +571,10 @@ func (r *relayer) sse(rc *http.ResponseController, injected bool) {
 				consumed += end
 				got, ok, usageOnly := scanEvent(ev)
 				if ok {
-					r.res.usage = got
+					r.res.usage, r.res.hasUsage = got, true
+				}
+				if hasChoice(ev) {
+					r.res.choiceEvents++
 				}
 				if injected && usageOnly {
 					continue

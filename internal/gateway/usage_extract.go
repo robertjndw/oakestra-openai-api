@@ -93,6 +93,23 @@ func scanEvent(ev []byte) (u tokenUsage, ok, usageOnly bool) {
 	return u, ok, usageOnly
 }
 
+var choicesKey = []byte(`"choices"`)
+
+// hasChoice reports whether an SSE event carries at least one choice. It runs
+// on every event of every stream, so it looks at the bytes instead of
+// decoding them; quotes inside generated text are escaped and never match.
+func hasChoice(ev []byte) bool {
+	_, rest, _ := bytes.Cut(ev, choicesKey)
+	for _, tok := range []string{":", "["} {
+		var ok bool
+		if rest, ok = bytes.CutPrefix(bytes.TrimLeft(rest, " \t\r\n"), []byte(tok)); !ok {
+			return false
+		}
+	}
+	rest = bytes.TrimLeft(rest, " \t\r\n")
+	return len(rest) > 0 && rest[0] != ']'
+}
+
 // eventEnd returns the length of the first complete SSE event in b,
 // including its blank-line terminator, or -1.
 func eventEnd(b []byte) int {

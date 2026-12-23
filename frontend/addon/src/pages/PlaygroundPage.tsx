@@ -149,11 +149,17 @@ function ModelsGate({
       <EmptyState
         icon={<MessagesSquareIcon />}
         title="No model is ready"
-        description="Deploy a model on the Deployments page. Once it is ready you can chat with it here."
+        description={
+          admin
+            ? 'Deploy a model on the Deployments page. Once it is ready you can chat with it here.'
+            : 'No ready model serves chat yet. Ask an administrator to deploy one.'
+        }
         actions={
-          <Button asChild>
-            <Link to={path('deployments')}>Go to Deployments</Link>
-          </Button>
+          admin ? (
+            <Button asChild>
+              <Link to={path('deployments')}>Go to Deployments</Link>
+            </Button>
+          ) : undefined
         }
       />
     );

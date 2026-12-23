@@ -67,7 +67,7 @@ export function pullHint(deployment: Deployment): string {
   const { pull, state } = deployment;
   if (!pull) return '';
   if (state !== 'failed') return formatPull(pull);
-  if (pull.state === 'done') return 'Model downloaded, press Retry to start it';
+  if (pull.state === 'done') return 'Model downloaded';
   const percent = pullPercent(pull);
   const detail = formatPull(pull);
   const head = percent === null ? 'Still downloading on the node' : `Still downloading on the node: ${percent}%`;

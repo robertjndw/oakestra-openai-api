@@ -88,11 +88,14 @@ func (m *Manager) explainFailure(reason string) string {
 		"); Retry continues from there, during the download or after it. Detail: " + reason
 }
 
+// downloadNote says a download may go on, with the marker backgroundPull
+// looks for.
+const downloadNote = " The node may still be downloading the model (" + modelcsi.PullInProgressMarker + ")"
+
 // scheduleTimeoutNote is appended to a schedule timeout that hit while the
 // node was downloading. The node engine cannot cancel a mount in progress,
 // so the download goes on; the marker makes the loop keep showing it.
-const scheduleTimeoutNote = " The node may still be downloading the model (" + modelcsi.PullInProgressMarker +
-	"); press Retry once it is done, or raise OAKAI_SCHEDULE_TIMEOUT for models this large."
+const scheduleTimeoutNote = downloadNote + "; the deployment resumes by itself if the engine starts later. Raise OAKAI_SCHEDULE_TIMEOUT for models this large."
 
 // pollPulls asks the CSI driver of every node with a download in progress
 // how far it got. Two kinds of rows qualify: scheduling rows in the

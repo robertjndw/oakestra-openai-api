@@ -24,9 +24,9 @@ import { ArrowRightIcon, LightbulbIcon } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
 
-import { useCanUse, useIsAdmin, useOverview, useUsage } from '../api';
+import { useCanUse, useIsAdmin, useMe, useOverview, useUsage } from '../api';
 import { baseUrl, curlCommand, formatCount } from '../lib';
-import type { Overview } from '../types';
+import type { Me, Overview } from '../types';
 import type { PlaygroundMode } from './playground/decision';
 
 // recharts stays out of the overview's first load; the card shows a skeleton until it arrives.
@@ -181,34 +181,33 @@ function SnippetTabs({ publicUrl, snippets }: { publicUrl: string; snippets: rea
 interface NextStep {
   title: string;
   text: string;
-  to: string;
-  action: string;
+  link?: { to: string; action: string };
 }
 
 /** The first thing missing before a request can succeed; null once the basics are in place. */
-function nextStep(data: Overview, canUse: boolean, path: (...s: string[]) => string): NextStep | null {
+function nextStep(data: Overview, me: Me, path: (...s: string[]) => string): NextStep | null {
+  if (!me.admin && (data.models === 0 || data.deployments.ready === 0)) {
+    return { title: 'No model is ready yet', text: 'Ask an administrator to deploy one.' };
+  }
   if (data.models === 0) {
     return {
       title: 'Add your first model',
       text: 'Define a model to serve, then place it on a worker.',
-      to: path('models'),
-      action: 'Go to Models',
+      link: { to: path('models'), action: 'Go to Models' },
     };
   }
   if (data.deployments.ready === 0) {
     return {
       title: 'Place a model on a worker',
       text: 'No deployment is ready yet, so requests have nothing to run on.',
-      to: path('deployments'),
-      action: 'Go to Deployments',
+      link: { to: path('deployments'), action: 'Go to Deployments' },
     };
   }
-  if (data.keys === 0 && canUse) {
+  if (data.keys === 0 && me.can_use) {
     return {
       title: 'Create an API key',
       text: 'Clients authenticate to the endpoint with a bearer key.',
-      to: path('keys'),
-      action: 'Go to API keys',
+      link: { to: path('keys'), action: 'Go to API keys' },
     };
   }
   return null;
@@ -279,12 +278,14 @@ const statLink = (to: string | undefined) => (to ? <Link to={to} /> : undefined)
 
 export function OverviewPage() {
   const overview = useOverview();
+  const me = useMe().data;
   const admin = useIsAdmin();
   const canUse = useCanUse();
   const path = useAddonPath();
   const data = overview.data;
   const loading = !data;
-  const step = data ? nextStep(data, canUse, path) : null;
+  // The step depends on who asks, so none shows until /me has answered.
+  const step = data && me ? nextStep(data, me, path) : null;
   const { deployments } = data ?? { deployments: { ready: 0, total: 0 } };
 
   return (
@@ -307,11 +308,13 @@ export function OverviewPage() {
           <AlertTitle>{step.title}</AlertTitle>
           <AlertDescription>
             <p>{step.text}</p>
-            <Button asChild variant="link" size="sm" className="oakai:mt-1 oakai:h-auto oakai:p-0">
-              <Link to={step.to}>
-                {step.action} <ArrowRightIcon aria-hidden />
-              </Link>
-            </Button>
+            {step.link ? (
+              <Button asChild variant="link" size="sm" className="oakai:mt-1 oakai:h-auto oakai:p-0">
+                <Link to={step.link.to}>
+                  {step.link.action} <ArrowRightIcon aria-hidden />
+                </Link>
+              </Button>
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : null}

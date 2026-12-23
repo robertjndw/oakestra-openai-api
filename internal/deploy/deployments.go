@@ -268,6 +268,9 @@ func (m *Manager) CreateDeployment(ctx context.Context, modelID, cluster, node s
 		if err := m.checkDrain(ctx, tx, cluster, node, mod, now); err != nil {
 			return err
 		}
+		if err := m.checkSameDownload(ctx, tx, cluster, node, mod, now); err != nil {
+			return err
+		}
 		port, err := m.freePort(ctx, tx, n.IP)
 		if err != nil {
 			return err

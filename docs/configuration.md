@@ -22,8 +22,8 @@ that lists every `OOA_` variable it found.
 | `OAKAI_OAKESTRA_ORG` | empty | Organization name at login; empty means root. |
 | `OAKAI_CLUSTER_ABSTRACTOR_PORT` | `11012` | Port of each cluster's resource abstractor, reached at the cluster IP. |
 | `OAKAI_CLUSTER_ABSTRACTOR_OVERRIDES` | empty | Abstractor base URL per cluster name or id, as `name=url,name2=url2`, for clusters whose advertised IP is not reachable. |
-| `OAKAI_APP_NAME` | `openaiapi` | Name of the one Oakestra application that owns every engine service. `^[a-zA-Z0-9]{1,32}$`. |
-| `OAKAI_APP_NS` | `ooa` | Namespace of that application. Same pattern. |
+| `OAKAI_APP_NAME` | `openaiapi` | Name of the one Oakestra application that owns every engine service. `^[a-zA-Z0-9]{1,32}$`. Set it before the first deployment and do not change it afterwards: the addon remembers the application it uses. |
+| `OAKAI_APP_NS` | `ooa` | Namespace of that application. Same pattern. Do not change it after the first deployment either. |
 | `OAKAI_ENGINE_PORT_RANGE` | `18000-18999` | Host ports engines are published on, per node IP. |
 | `OAKAI_DEFAULT_ENGINE_IMAGE` | `docker.io/vllm/vllm-openai:v0.34.0` | Prefilled engine image. Pinned because the default argv is written against that vLLM. |
 | `OAKAI_CATALOG_REPO` | `robertjndw/oakestra-modelpack-models` | GitHub repository (`owner/name`) whose `models/*.yaml` the Models page offers as ready-made models. Empty turns the catalog off. |
@@ -39,7 +39,7 @@ that lists every `OOA_` variable it found.
 | `OAKAI_STARTUP_TIMEOUT` | `30m` | Wait for the engine to answer its health probe. |
 | `OAKAI_SCHEDULER` | `least-inflight` | Strategy for `auto`, used to seed the setting on first start. The Settings page changes it afterwards. |
 | `OAKAI_MAX_ATTEMPTS` | `3` | Candidates tried per request when connecting fails before any response. |
-| `OAKAI_MAX_BODY_BYTES` | `16MiB` | Cap for `/v1` request bodies. Plain bytes or a `KiB`/`MiB`/`GiB` suffix. |
+| `OAKAI_MAX_BODY_BYTES` | `16MiB` | Cap for `/v1` request bodies. Plain bytes or a `KiB`/`MiB`/`GiB` suffix. The Playground has the same cap, but the dashboard and the UI container stop its requests at 32 MiB. |
 | `OAKAI_DEBUG_HEADERS` | `false` | Adds deployment and node headers to `/v1` responses. Reveals topology. |
 | `OAKAI_AUTH_URL` | `http://system_manager:10000/api` | API base used to validate dashboard tokens (`GET <url>/user/<sub>`). Not used in a p2p network. |
 | `OAKAI_ADMIN_AUTH` | `introspect`, or `headers` in a p2p network | `introspect` validates the dashboard token with the system manager. `headers` takes the user from `X-Oakestra-User` and `X-Oakestra-Roles`, which a p2p node sets; it is refused outside a p2p network. `none` treats every admin request as Admin. Tests only. |

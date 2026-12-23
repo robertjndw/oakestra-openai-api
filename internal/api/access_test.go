@@ -110,6 +110,12 @@ func TestKeysAreScopedToTheirOwner(t *testing.T) {
 	if keys := arr(e.as("root").want(e.do(http.MethodGet, "/keys", ""), http.StatusOK)["keys"]); len(keys) != 3 {
 		t.Fatalf("admin sees %d keys", len(keys))
 	}
+	for user, want := range map[string]float64{"root": 3, "alice": 1} {
+		if ov := e.as(user).want(e.do(http.MethodGet, "/overview", ""), http.StatusOK); ov["keys"] != want {
+			t.Errorf("overview of %s counts %v keys, want %v", user, ov["keys"], want)
+		}
+	}
+	e.as("root")
 	e.want(e.do(http.MethodDelete, "/keys/"+bobID, ""), http.StatusNoContent)
 	e.as("alice").want(e.do(http.MethodDelete, "/keys/"+aliceID, ""), http.StatusNoContent)
 }
