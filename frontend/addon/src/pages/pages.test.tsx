@@ -167,6 +167,17 @@ describe('OverviewPage', () => {
     expect(await screen.findByText('Add your first model')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Go to Models/ })).toBeTruthy();
   });
+
+  it('sends other users to an administrator while no model is ready', async () => {
+    const backend = fakeBackend({
+      'GET /v1/me': () => memberMe,
+      'GET /v1/overview': () => ({ ...overviewBody, models: 0, deployments: { total: 0, ready: 0 } }),
+    });
+    render(<OverviewPage />, backend);
+    expect(await screen.findByText('No model is ready yet')).toBeTruthy();
+    expect(screen.getByText('Ask an administrator to deploy one.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Go to/ })).toBeNull();
+  });
 });
 
 describe('ModelsPage', () => {
@@ -210,7 +221,7 @@ describe('ModelsPage', () => {
       reference: 'reg/llama:1',
       engine_image: '',
       engine_args: [],
-      command: null,
+      command: [],
       memory_mb: 7680,
       vgpus: 1,
       auto: true,
@@ -314,6 +325,45 @@ describe('ModelsPage', () => {
     expect(screen.queryByRole('button', { name: 'Use recommended' })).toBeNull();
   });
 
+  it('drops what an earlier reference filled in when the next one cannot be read', async () => {
+    const backend = fakeBackend({
+      'GET /v1/me': () => adminMe,
+      'GET /v1/models': () => ({ models: [] }),
+      'GET /v1/deployments': () => ({ deployments: [] }),
+      'GET /v1/nodes': () => ({ nodes: [], warnings: [] }),
+      'POST /v1/models/inspect': ({ body }) =>
+        (body as { reference: string }).reference === 'ghcr.io/org/qwen3-27b:v1'
+          ? inspection
+          : errorResponse(422, 'unprocessable', 'the registry wants a login', { reason: 'private' }),
+    });
+    render(<ModelsPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /add model/i }));
+    await user.click(await screen.findByRole('button', { name: 'Add your own' }));
+    const reference = screen.getByLabelText('ModelPack reference');
+    const name = screen.getByLabelText<HTMLInputElement>('Name');
+    const memory = screen.getByLabelText<HTMLInputElement>('Memory');
+    const args = screen.getByLabelText<HTMLTextAreaElement>('Extra engine arguments');
+    const refer = (value: string) => fireEvent.change(reference, { target: { value } });
+
+    refer('ghcr.io/org/qwen3-27b:v1');
+    await waitFor(() => expect(memory.value).toBe('38'));
+    await user.clear(screen.getByLabelText('GPUs'));
+    await user.type(screen.getByLabelText('GPUs'), '2');
+
+    refer('ghcr.io/org/private-llama:v1');
+    await waitFor(() => expect(name.value).toBe('private-llama'));
+    expect(memory.value).toBe('');
+    expect(args.value).toBe('');
+    // The user's own edit stays.
+    expect(screen.getByLabelText<HTMLInputElement>('GPUs').value).toBe('2');
+
+    refer('ghcr.io/org/qwen3-27b:v1');
+    await waitFor(() => expect(memory.value).toBe('38'));
+    expect(name.value).toBe('qwen3-27b');
+    expect(args.value).toContain('--reasoning-parser=qwen3');
+  });
+
   it('says why a model cannot be read and leaves the form alone', async () => {
     const backend = fakeBackend({
       'GET /v1/me': () => adminMe,
@@ -385,6 +435,25 @@ describe('ModelsPage', () => {
     });
   });
 
+  it('sends an empty command when the override is cleared', async () => {
+    const custom: Model = { ...model, command: ['python', '-m', 'my.server'] };
+    const backend = fakeBackend({
+      'GET /v1/me': () => adminMe,
+      'GET /v1/models': () => ({ models: [custom] }),
+      'GET /v1/deployments': () => ({ deployments: [] }),
+      'PATCH /v1/models/m1': () => model,
+    });
+    render(<ModelsPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for qwen-7b' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    await user.clear(await screen.findByLabelText(/Command override/));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(backend.calls.some((c) => c.method === 'PATCH')).toBe(true));
+    // null would mean "unchanged" to the backend.
+    expect(backend.calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({ command: [] });
+  });
+
   it('serves decisions with prefix caching and warns about an old engine image', async () => {
     const backend = fakeBackend({
       'GET /v1/me': () => adminMe,
@@ -425,11 +494,16 @@ describe('ModelsPage', () => {
     });
   });
 
-  it('requires a capability and locks them while the model is deployed', async () => {
+  it('requires a capability and locks all but auto while the model is deployed', async () => {
     const backend = fakeBackend({
       'GET /v1/me': () => adminMe,
       'GET /v1/models': () => ({ models: [model] }),
       'GET /v1/deployments': () => ({ deployments: [deployment] }),
+      'GET /v1/nodes': () => ({ nodes: [], warnings: [] }),
+      // The stored reference is gone from its registry, which must not block the save.
+      'POST /v1/models/inspect': () =>
+        errorResponse(422, 'unprocessable', 'the model is gone', { reason: 'not_found' }),
+      'PATCH /v1/models/m1': () => model,
     });
     render(<ModelsPage />, backend);
     const user = userEvent.setup();
@@ -445,6 +519,25 @@ describe('ModelsPage', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
     expect((await screen.findByRole('checkbox', { name: 'Decisions' })).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText(/Locked while the model has deployments/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Engine/ }));
+    for (const field of ['Name', 'ModelPack reference', 'Memory', 'GPUs', 'Engine image', 'Extra engine arguments']) {
+      expect(screen.getByLabelText<HTMLInputElement>(field).disabled).toBe(true);
+    }
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/Command override/).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('radio', { name: 'MB' }).disabled).toBe(true);
+    expect(await screen.findByText(/Could not read the model: the model is gone/)).toBeTruthy();
+
+    await user.click(screen.getByRole('switch', { name: 'Eligible for auto' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(backend.calls.some((c) => c.method === 'PATCH')).toBe(true));
+    // Disabled fields still go out with their stored values.
+    expect(backend.calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({
+      name: model.name,
+      reference: model.reference,
+      memory_mb: model.memory_mb,
+      vgpus: model.vgpus,
+      auto: false,
+    });
   });
 
   it('shows a failed save inside the dialog and keeps it open', async () => {
@@ -586,21 +679,41 @@ describe('ModelsPage', () => {
     expect(screen.getByLabelText('ModelPack reference').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('tells the user to wait when every deployment is already being removed', async () => {
+  it.each<[string, Deployment, string]>([
+    ['has deployments', deployment, 'Remove its deployments first.'],
+    [
+      'is still being removed',
+      { ...deployment, state: 'deleting', phase: 'stopping', phase_since: 1 },
+      'Its deployments are still being removed.',
+    ],
+  ])('says in the menu why a model that %s cannot be deleted', async (_, placed, reason) => {
     const backend = fakeBackend({
       'GET /v1/me': () => adminMe,
       'GET /v1/models': () => ({ models: [model] }),
-      'GET /v1/deployments': () => ({
-        deployments: [{ ...deployment, state: 'deleting', phase: 'stopping', phase_since: 1 }],
-      }),
+      'GET /v1/deployments': () => ({ deployments: [placed] }),
     });
     render(<ModelsPage />, backend);
     const user = userEvent.setup();
     await waitFor(() => expect(within(screen.getByTestId('model-qwen-7b')).getByText('1 deployment')).toBeTruthy());
     await user.click(await screen.findByRole('button', { name: `Actions for ${model.name}` }));
-    await user.click(await screen.findByRole('menuitem', { name: /delete/i }));
-    expect(await screen.findByText(/still being removed from its nodes/)).toBeTruthy();
-    expect(screen.queryByText(/Remove them on the Deployments page/)).toBeNull();
+    const item = await screen.findByRole('menuitem', { name: /delete/i });
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(within(item).getByText(reason)).toBeTruthy();
+  });
+
+  it('deletes a model without deployments after confirming', async () => {
+    const backend = fakeBackend({
+      'GET /v1/me': () => adminMe,
+      'GET /v1/models': () => ({ models: [model] }),
+      'GET /v1/deployments': () => ({ deployments: [] }),
+      'DELETE /v1/models/m1': () => new Response(null, { status: 204 }),
+    });
+    render(<ModelsPage />, backend);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: `Actions for ${model.name}` }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete model' }));
+    await waitFor(() => expect(backend.calls.some((c) => c.method === 'DELETE')).toBe(true));
   });
 
   it('offers the add action in the empty state', async () => {
@@ -910,7 +1023,7 @@ describe('DeploymentsPage', () => {
     const first = within(await screen.findByTestId('node-worker-1'));
     const badge = await first.findByRole('button', { name: /^Failed$/ });
     await userEvent.setup().hover(badge);
-    expect((await screen.findByRole('tooltip')).textContent).toContain('Model downloaded, press Retry to start it');
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Model downloaded');
   });
 
   it('computes download progress defensively', () => {
@@ -1633,6 +1746,47 @@ describe('Settings access and limits', () => {
     expect(putsTo(backend, '/v1/access/users/frank')).toHaveLength(1);
   });
 
+  it('refuses typed names that already have a saved row', async () => {
+    const backend = renderAccess(
+      accessSettings({
+        users: [
+          accessUser('alice', { granted: true, quota_override: true, token_quota: 5_000_000 }),
+          accessUser('ghost', { keys: 1, created_at: 0, updated_at: 0 }),
+        ],
+      }),
+      undefined,
+      {
+        'PUT /v1/access/users/ghost': () => accessUser('ghost', { granted: true }),
+        'PUT /v1/access/users/erin': () => accessUser('erin', { granted: true }),
+      },
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add users' }));
+    const dialog = await screen.findByRole('dialog');
+    const names = within(dialog).getByRole('textbox', { name: 'Usernames' });
+    await user.type(names, 'alice, erin, ghost');
+    await user.click(within(dialog).getByRole('button', { name: 'Add 3 users' }));
+    expect(await within(dialog).findByText(/^alice is already listed\./)).toBeTruthy();
+    expect(backend.calls.some((c) => c.method === 'PUT')).toBe(false);
+
+    // A row that only lists a key owner has no settings to overwrite.
+    await user.clear(names);
+    await user.type(names, 'erin, ghost');
+    await user.click(within(dialog).getByRole('button', { name: 'Add 2 users' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(putsTo(backend, '/v1/access/users/ghost')).toHaveLength(1);
+  });
+
+  it('promises access right away only once the policy is saved', async () => {
+    renderAccess(accessSettings({ policy: 'admins' }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: /Selected users/ }));
+    await user.click(await screen.findByRole('button', { name: 'Add users' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/applies only once you save the policy/)).toBeTruthy();
+    expect(within(dialog).queryByText(/right away\.$/)).toBeNull();
+  });
+
   it('marks administrators and explains rows that cannot be removed', async () => {
     renderAccess(
       accessSettings({
@@ -1772,6 +1926,87 @@ describe('PlaygroundPage', () => {
     render(<PlaygroundPage />, backend);
     await userEvent.setup().type(await screen.findByRole('textbox', { name: 'Message' }), 'Hi{Enter}');
     expect((await screen.findByRole('alert')).textContent).toContain('no deployment is ready');
+  });
+
+  it('leaves a failed exchange out of the next request', async () => {
+    let calls = 0;
+    const backend = fakeBackend({
+      'GET /v1/me': () => adminMe,
+      'GET /v1/overview': () => overviewBody,
+      'GET /v1/models': () => ({ models: [model] }),
+      'GET /v1/deployments': () => ({ deployments: [ready] }),
+      'POST /v1/playground/chat/completions': () =>
+        ++calls === 2
+          ? new Response(JSON.stringify({ error: { message: 'engine is busy' } }), { status: 503 })
+          : sse([{ choices: [{ delta: { content: 'Hello!' } }] }]),
+    });
+    render(<PlaygroundPage />, backend);
+    const user = userEvent.setup();
+    const input = await screen.findByRole('textbox', { name: 'Message' });
+    await user.type(input, 'one{Enter}');
+    await screen.findByRole('button', { name: 'Copy reply' });
+    await user.type(input, 'two{Enter}');
+    await screen.findByRole('alert');
+    await user.type(input, 'three{Enter}');
+    await waitFor(() => expect(screen.getAllByTestId('assistant-message')).toHaveLength(2));
+    const sent = backend.calls.filter((c) => c.path === '/v1/playground/chat/completions').map((c) => c.body);
+    // Exact, so the page's own fields (turn ids) stay out too.
+    expect((sent[2] as { messages: unknown }).messages).toEqual([
+      { role: 'user', content: 'one' },
+      { role: 'assistant', content: 'Hello!' },
+      { role: 'user', content: 'three' },
+    ]);
+  });
+
+  it.each([
+    [
+      'streamed',
+      () =>
+        sse([
+          { choices: [{ delta: { reasoning: 'Let me think' } }] },
+          { choices: [{ delta: {}, finish_reason: 'length' }] },
+        ]),
+    ],
+    [
+      'whole',
+      () => json({ choices: [{ message: { content: 'Once upon' }, finish_reason: 'length' }] }),
+    ],
+  ])('says when a %s reply hit the token limit', async (kind, answer) => {
+    const backend = fakeBackend({
+      'GET /v1/me': () => adminMe,
+      'GET /v1/overview': () => overviewBody,
+      'GET /v1/models': () => ({ models: [model] }),
+      'GET /v1/deployments': () => ({ deployments: [ready] }),
+      'POST /v1/playground/chat/completions': answer,
+    });
+    render(<PlaygroundPage />, backend);
+    const user = userEvent.setup();
+    const input = await screen.findByRole('textbox', { name: 'Message' });
+    if (kind === 'whole') {
+      await user.click(screen.getByRole('button', { name: /Parameters/ }));
+      await user.click(await screen.findByRole('switch', { name: 'Stream the answer' }));
+      await user.keyboard('{Escape}');
+    }
+    await user.type(input, 'Hi{Enter}');
+    expect(await screen.findByText('Stopped at the token limit')).toBeTruthy();
+  });
+
+  it('keeps the chat when a background poll fails', async () => {
+    let failing = false;
+    const backend = fakeBackend({
+      'GET /v1/me': () => adminMe,
+      'GET /v1/overview': () => overviewBody,
+      'GET /v1/models': () => ({ models: [model] }),
+      'GET /v1/deployments': () =>
+        failing ? errorResponse(502, 'bad_gateway', 'proxy blip') : { deployments: [ready] },
+    });
+    const { queryClient } = render(<PlaygroundPage />, backend);
+    await screen.findByRole('textbox', { name: 'Message' });
+    failing = true;
+    await act(() => queryClient.invalidateQueries());
+    expect(queryClient.getQueryCache().getAll().some((q) => q.state.status === 'error')).toBe(true);
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeTruthy();
+    expect(screen.queryByText('Could not load the models')).toBeNull();
   });
 
   it('folds the thinking away once the answer starts and keeps it out of the history', async () => {
@@ -1984,6 +2219,44 @@ describe('PlaygroundPage', () => {
     });
   });
 
+  it('scrolls to a finished decision that is out of view', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    const rect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, -900, 400, 300));
+    try {
+      const backend = fakeBackend({
+        'GET /v1/me': () => adminMe,
+        'GET /v1/overview': () => overviewBody,
+        'GET /v1/models': () => ({ models: [model, both] }),
+        'GET /v1/deployments': () => ({ deployments: [ready, readyBoth] }),
+        'POST /v1/playground/systemone': () => decisionResponse,
+      });
+      renderInHost(<PlaygroundPage />, {
+        addon: { addonId: ADDON_ID },
+        backend,
+        route: `/addons/${ADDON_ID}/playground?mode=decision`,
+      });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Triage a support ticket' }));
+      scroll.mockClear();
+      const scrolled = () =>
+        scroll.mock.contexts.filter((el) => (el as Element).getAttribute('aria-label') === 'Decision result');
+      await user.click(screen.getByRole('button', { name: 'Run' }));
+      await screen.findAllByTestId('decision-answer-card');
+      expect(scrolled()).toHaveLength(1);
+
+      // Coming back to a finished run is not a new result.
+      await user.click(screen.getByRole('tab', { name: 'Chat' }));
+      await user.click(screen.getByRole('tab', { name: 'Decision' }));
+      await screen.findAllByTestId('decision-answer-card');
+      expect(scrolled()).toHaveLength(1);
+    } finally {
+      scroll.mockRestore();
+      rect.mockRestore();
+    }
+  });
+
   it('checks the decision form before sending it', async () => {
     const backend = fakeBackend({
       'GET /v1/me': () => adminMe,
@@ -2078,6 +2351,18 @@ describe('PlaygroundPage', () => {
     render(<PlaygroundPage />, backend);
     expect(await screen.findByText('No model is ready')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Go to Deployments' })).toBeTruthy();
+  });
+
+  it('asks other users to turn to an administrator while no model is ready', async () => {
+    const backend = fakeBackend({
+      'GET /v1/me': () => memberMe,
+      'GET /v1/overview': () => overviewBody,
+      'GET /v1/models': () => ({ models: [model] }),
+      'GET /v1/deployments': () => ({ deployments: [deployment] }),
+    });
+    render(<PlaygroundPage />, backend);
+    expect(await screen.findByText(/Ask an administrator to deploy one/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Go to Deployments' })).toBeNull();
   });
 });
 

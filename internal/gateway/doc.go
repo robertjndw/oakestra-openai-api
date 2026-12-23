@@ -50,8 +50,14 @@
 // way through, as prompt_tokens and completion_tokens or, from the decision
 // endpoints, input_tokens and output_tokens; for
 // streamed chat and text completions the gateway sets
-// stream_options.include_usage itself and drops the extra usage-only chunk
-// unless the client asked for it. UsageStore owns the usage table: it writes
-// the records in batches off the request path, prunes them after
-// UsageRetention, and buckets them for the Usage page (Aggregate).
+// stream_options.include_usage itself, even over an explicit false, and drops
+// the extra usage-only chunk unless the client asked for it. For the same
+// reason a "stream" that is not a boolean is refused on those routes. A
+// stream that ends early without usage, because the client left, the engine
+// broke or the server shut down, is recorded with an estimate: one completion
+// token per event with a choice and a prompt of four characters per token. A
+// client that leaves is recorded as 499 and not counted as an error.
+// UsageStore owns the usage table: it writes the records in batches off the
+// request path, prunes them after UsageRetention, and buckets them for the
+// Usage page (Aggregate).
 package gateway

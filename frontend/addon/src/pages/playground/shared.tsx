@@ -28,7 +28,8 @@ export function useModelChoices(capability: Capability) {
   return {
     choices,
     pending: deployments.isPending || models.isPending,
-    error: deployments.error ?? models.error,
+    // Only without data: a failed poll keeps the last answer, which is still good to chat with.
+    error: [deployments, models].find((query) => query.isLoadingError)?.error ?? null,
     refetch: () => void Promise.all([deployments.refetch(), models.refetch()]),
   };
 }

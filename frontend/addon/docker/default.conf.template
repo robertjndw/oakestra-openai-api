@@ -41,7 +41,9 @@ server {
         if ($api_upstream = "") {
             return 404;
         }
-        client_max_body_size 1m;
+        # The dashboard's limit for addon APIs. The backend enforces the real ones: 1 MiB for admin
+        # requests, OAKAI_MAX_BODY_BYTES for the playground.
+        client_max_body_size 32m;
         # A variable in proxy_pass disables nginx's own prefix replacement, so the rewrite does it.
         rewrite ^/api/(.*)$ /admin/$1 break;
         proxy_pass $api_upstream;

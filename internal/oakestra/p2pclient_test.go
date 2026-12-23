@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -16,7 +17,13 @@ import (
 func p2pNetwork(t *testing.T, nodes ...oakestratest.P2PNodeSpec) (*oakestratest.P2PNode, *oakestra.P2PClient) {
 	t.Helper()
 	node := oakestratest.NewP2PNode(nodes...)
-	socket := filepath.Join(t.TempDir(), "api.sock")
+	//nolint:usetesting // t.TempDir has the test's name in it, which outgrows the 104 bytes macOS allows for a socket path.
+	dir, err := os.MkdirTemp("", "oak")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "api.sock")
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)

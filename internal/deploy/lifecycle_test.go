@@ -734,3 +734,165 @@ func TestDecisionModelSLAAndEndpoint(t *testing.T) {
 		t.Fatalf("endpoints = %+v, %v", eps, err)
 	}
 }
+
+// abstractorDown makes the system manager answer the way it does while its
+// resource abstractor is unreachable: as if nothing existed.
+func (h *harness) abstractorDown() {
+	h.fake.Fail(oakestratest.Failure{Method: http.MethodGet, Path: "/api/service/", Status: http.StatusNotFound, Message: "not found"})
+	h.fake.Fail(oakestratest.Failure{Method: http.MethodDelete, Path: "/api/service/", Status: http.StatusInternalServerError, Message: "Job not deleted"})
+	h.fake.Fail(oakestratest.Failure{Path: "/api/services/", Status: http.StatusNotFound, Message: "app not found"})
+	h.fake.Fail(oakestratest.Failure{Path: "/api/applications/", Status: http.StatusInternalServerError, Message: "error fetching user apps"})
+}
+
+func TestAbstractorOutageLosesNothing(t *testing.T) {
+	h := newHarness(t, nil)
+	ready := h.deploy(h.model("qwen"), "c1", "n1")
+	h.toReady(ready.ID)
+	scheduling := h.downloading(h.model("llama"))
+	orphan := h.deploy(h.model("gemma"), "c1", "n1")
+	for _, id := range []string{ready.ID, orphan.ID} {
+		if err := h.m.DeleteDeployment(t.Context(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	h.abstractorDown()
+	h.tick()
+	h.wantState(ready.ID, StateDeleting)
+	h.wantState(scheduling.ID, StateScheduling)
+	// Its service might exist without the id having reached the row.
+	h.wantState(orphan.ID, StateDeleting)
+
+	h.fake.ClearFailures()
+	h.tick()
+	if !h.gone(ready.ID) || !h.gone(orphan.ID) {
+		t.Error("removals did not go on after the outage")
+	}
+	if n := len(h.fake.Services()); n != 1 {
+		t.Errorf("services = %d, want only the scheduling one", n)
+	}
+	h.hold(scheduling.ID, oakestra.StatusRunning)
+	h.tick()
+	h.wantState(scheduling.ID, StateStarting)
+}
+
+// Oakestra redeploys failed instances by itself. The engine that comes out
+// of it is used, but only once it answers.
+func TestFailedRecoversWhenOakestraRedeploys(t *testing.T) {
+	h := newHarness(t, nil)
+	d := h.downloading(h.model("qwen"))
+	h.failWith(d.ID, "image pull: connection reset")
+	h.tick()
+	h.wantState(d.ID, StateFailed)
+
+	en := h.engines.at("127.0.0.1:18000")
+	en.healthy.Store(false)
+	h.hold(d.ID, oakestra.StatusRunning)
+	h.tick()
+	if r := h.wantState(d.ID, StateFailed); !strings.Contains(r.Error, "connection reset") {
+		t.Errorf("error = %q, want the reason kept", r.Error)
+	}
+
+	en.healthy.Store(true)
+	h.tick()
+	h.wantState(d.ID, StateStarting)
+	h.tick()
+	h.wantState(d.ID, StateReady)
+	if n := len(h.fake.Services()); n != 1 {
+		t.Errorf("services = %d, want 1", n)
+	}
+}
+
+// A removal Oakestra refused leaves the engine running; the row must not
+// go back into rotation.
+func TestRefusedRemovalIsNotRevived(t *testing.T) {
+	h := newHarness(t, nil)
+	d := h.deploy(h.model("qwen"), "c1", "n1")
+	h.toReady(d.ID)
+	h.fake.Fail(oakestratest.Failure{Method: http.MethodDelete, Path: "/api/service/", Status: http.StatusForbidden})
+	if err := h.m.DeleteDeployment(t.Context(), d.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.tick()
+	h.tick()
+	h.wantState(d.ID, StateFailed)
+}
+
+func TestScheduleTimeoutShowsLaterFailure(t *testing.T) {
+	h := newHarness(t, nil)
+	d := h.downloading(h.model("qwen"))
+	h.advance(h.cfg.ScheduleTimeout + time.Second)
+	h.tick()
+	if r := h.wantState(d.ID, StateFailed); !backgroundPull(r.Error) {
+		t.Fatalf("error = %q", r.Error)
+	}
+
+	h.failWith(d.ID, "NodePublishVolume: no space left on device")
+	want := "FAILED: NodePublishVolume: no space left on device"
+	if r := h.row(d.ID); r.Error != want {
+		t.Errorf("error = %q, want %q", r.Error, want)
+	}
+	// Oakestra's own redeploy resets the status; the error must stay.
+	h.engines.at("127.0.0.1:18000").healthy.Store(false)
+	h.hold(d.ID, oakestra.StatusRequested)
+	h.tick()
+	if r := h.wantState(d.ID, StateFailed); r.Error != want {
+		t.Errorf("error = %q, want it kept", r.Error)
+	}
+}
+
+// Oakestra also fails instances it lost track of. That says nothing about
+// the download, so removing the row must still block a second copy.
+func TestScheduleTimeoutKeepsDownloadGuard(t *testing.T) {
+	h := newHarness(t, nil)
+	mod := h.model("qwen")
+	d := h.downloading(mod)
+	h.advance(h.cfg.ScheduleTimeout + time.Second)
+	h.tick()
+	h.failWith(d.ID, "No suitable worker found")
+	r := h.wantState(d.ID, StateFailed)
+	if !strings.HasPrefix(r.Error, "FAILED: No suitable worker found") || !backgroundPull(r.Error) {
+		t.Fatalf("error = %q, want the reason and the download marker", r.Error)
+	}
+	if err := h.m.DeleteDeployment(t.Context(), d.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.tick()
+	if _, err := h.m.CreateDeployment(t.Context(), mod.ID, "c1", "n1"); err == nil {
+		t.Error("second copy placed while the first may still be downloading")
+	}
+}
+
+// lostDeploy accepts the deploy request but loses the answer, and like
+// Oakestra shows REQUESTED before the instance appears.
+type lostDeploy struct {
+	oakestra.Client
+	calls int
+}
+
+func (c *lostDeploy) DeployInstance(context.Context, string) error {
+	c.calls++
+	return oakestra.ErrUnavailable
+}
+
+func (c *lostDeploy) GetService(ctx context.Context, id string) (oakestra.Service, error) {
+	s, err := c.Client.GetService(ctx, id)
+	if c.calls > 0 {
+		s.Status = oakestra.StatusRequested
+	}
+	return s, err
+}
+
+func TestLostDeployAnswerDoesNotDeployTwice(t *testing.T) {
+	h := newHarness(t, nil)
+	oak := &lostDeploy{Client: h.oak}
+	h.m.oak = oak
+	d := h.deploy(h.model("qwen"), "c1", "n1")
+	h.tick()
+	h.wantState(d.ID, StatePending)
+	h.tick()
+	h.wantState(d.ID, StateScheduling)
+	if oak.calls != 1 {
+		t.Errorf("deploy requests = %d, want 1", oak.calls)
+	}
+}

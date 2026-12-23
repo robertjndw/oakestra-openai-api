@@ -10,8 +10,8 @@
 //	starting    wait for the engine to answer /health and /v1/models
 //	ready       probe; three failures in a row make it unhealthy
 //	unhealthy   probe; the first success makes it ready again
-//	failed      untouched until Retry or Delete, except for a schedule
-//	            timeout, which is still watched
+//	failed      nothing is done until Retry or Delete, but an engine that
+//	            comes up after all moves the row to starting
 //	deleting    delete the service, then the row; a refusal fails the row,
 //	            a second refusal drops it
 //
@@ -73,6 +73,12 @@
 // re-creating the model does not lift one; the node list carries the
 // current drains, and the loop deletes the ended ones.
 //
+// Two models may share a reference, so CreateDeployment also refuses one
+// while a live deployment of the other is on its way to that node: pending,
+// scheduling, or failed with a background download, the last for
+// OAKAI_SCHEDULE_TIMEOUT at most (checkSameDownload). A download seen to
+// have finished does not count, nor does an engine that has started.
+//
 // A drain only stands in for a download the addon cannot watch, so it ends
 // as soon as there is better knowledge. A download the loop last saw
 // finish records none at all (pullRunning): the model is on the node, and
@@ -90,11 +96,16 @@
 // automatically. A transient Oakestra error leaves the row in its state with
 // the error text recorded; the next tick tries again.
 //
-// A schedule timeout is the one failure the loop keeps watching. The service
-// and instance stay, so their status still comes in, and the row moves to
-// starting if the engine comes up late (reviveLate). This creates and
-// deploys nothing, so it is not a Retry: Retry deletes the service, and a
-// model pull that was only slow would start over.
+// The loop keeps watching a failed row that has a service (reviveLate). The
+// service and instance stay, and the engine may still come up: a pull can
+// outlast the schedule timeout, and Oakestra redeploys failed instances by
+// itself. The row then moves to starting. After a schedule timeout it is
+// enough that Oakestra reports the instance RUNNING; after any other failure
+// the engine must answer its probe as well, so a crash loop does not flap.
+// Nothing is created or deployed here. Retry would delete the service, and a
+// model pull that was only slow would start over. A failure
+// Oakestra reports after a schedule timeout replaces the timeout text. A
+// row whose removal was refused is not watched, since the user wants it gone.
 //
 // When Oakestra rejects a removal outright (forbidden or invalid), the row
 // goes to failed with that reason instead of being retried on every tick. In
@@ -109,7 +120,8 @@
 // The SLA depends on the node in one place: a GPU model served by vLLM on a
 // unified-memory node (GPUs but no VRAM reported, e.g. a GB10) gets a
 // --gpu-memory-utilization matching its memory_mb, unless the user set one
-// (CapUnifiedMemory). Otherwise vLLM's default share (0.92, or 1.0 with the
+// (CapUnifiedMemory; vLLM's underscore spelling of a flag counts as set,
+// here and below). Otherwise vLLM's default share (0.92, or 1.0 with the
 // extensible KV cache of vLLM 0.34) would claim nearly all of the node's RAM. Creating a service therefore waits for a node listing
 // of its cluster.
 //

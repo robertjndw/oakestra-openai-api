@@ -63,8 +63,9 @@ func typeExpr() string {
 }
 
 // genRow selects the rows OutputTPS counts. Failed requests and requests
-// without completion tokens (embeddings, clients that left early) would
-// pull the rate towards zero.
+// without completion tokens (embeddings) would pull the rate towards zero.
+// Interrupted streams have a status of 400 or more, which also keeps their
+// estimated tokens out.
 const genRow = "status < 400 AND completion_tokens > 0 AND duration_ms > 0"
 
 // UsageQuery selects what Aggregate sums.
@@ -90,7 +91,8 @@ type UsageGroup struct {
 	Requests         int64
 	PromptTokens     int64
 	CompletionTokens int64
-	Errors           int64
+	// Errors leaves out 499: a client that cancels is not a failure.
+	Errors int64
 	// AvgTTFTMs averages the requests that received a first byte.
 	AvgTTFTMs float64
 	// OutputTPS is completion tokens divided by request time, both summed
@@ -155,7 +157,7 @@ func (s *UsageStore) Aggregate(ctx context.Context, q UsageQuery) (UsageReport, 
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT (time - ?) / ? AS b, `+expr+` AS g, COUNT(*),
 			COALESCE(SUM(prompt_tokens), 0), COALESCE(SUM(completion_tokens), 0),
-			COALESCE(SUM(status >= 400), 0),
+			COALESCE(SUM(status >= 400 AND status <> 499), 0),
 			COALESCE(SUM(ttft_ms), 0), COALESCE(SUM(ttft_ms > 0), 0),
 			COALESCE(SUM(CASE WHEN `+genRow+` THEN completion_tokens END), 0),
 			COALESCE(SUM(CASE WHEN `+genRow+` THEN duration_ms END), 0)

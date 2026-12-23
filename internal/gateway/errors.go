@@ -16,6 +16,9 @@ const (
 	codeRequestTooLarge  = "request_too_large"
 	codeInvalidJSON      = "invalid_json"
 	codeMissingParameter = "missing_required_parameter"
+	codeInvalidParameter = "invalid_parameter"
+	codeNotFound         = "not_found"
+	codeUnavailable      = "unavailable"
 	codeInternal         = "internal_error"
 	// The quota error uses the same string as type and code, as OpenAI does.
 	codeInsufficientQuota = "insufficient_quota"

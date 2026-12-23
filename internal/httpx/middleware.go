@@ -69,30 +69,33 @@ func newRequestID() string {
 
 // Logging logs one line per request at the end of it. Health probes are
 // logged at debug level only, because Docker and the UI poll them
-// constantly.
+// constantly. The line is written while a panic unwinds too, so an aborted
+// stream (http.ErrAbortHandler) is not missing from the log.
 func Logging(logger *slog.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			rec := &recorder{ResponseWriter: w}
+			defer func(ctx context.Context) {
+				level := slog.LevelInfo
+				switch {
+				// A request whose context ended (client gone, shutdown) did
+				// not fail on our side.
+				case rec.status >= 500 && ctx.Err() == nil:
+					level = slog.LevelError
+				case r.URL.Path == "/healthz" || r.URL.Path == "/readyz" || r.URL.Path == "/health":
+					level = slog.LevelDebug
+				}
+				logger.LogAttrs(ctx, level, "http request",
+					slog.String("method", r.Method),
+					slog.String("path", r.URL.Path),
+					slog.Int("status", rec.status),
+					slog.Int64("bytes", rec.bytes),
+					slog.Duration("duration", time.Since(start)),
+					slog.String("request_id", RequestID(ctx)),
+				)
+			}(r.Context())
 			next.ServeHTTP(rec, r)
-			level := slog.LevelInfo
-			switch {
-			// A request whose context ended (client gone, shutdown) did
-			// not fail on our side.
-			case rec.status >= 500 && r.Context().Err() == nil:
-				level = slog.LevelError
-			case r.URL.Path == "/healthz" || r.URL.Path == "/readyz" || r.URL.Path == "/health":
-				level = slog.LevelDebug
-			}
-			logger.LogAttrs(r.Context(), level, "http request",
-				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
-				slog.Int("status", rec.status),
-				slog.Int64("bytes", rec.bytes),
-				slog.Duration("duration", time.Since(start)),
-				slog.String("request_id", RequestID(r.Context())),
-			)
 		})
 	}
 }

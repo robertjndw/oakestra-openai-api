@@ -24,8 +24,13 @@ const splitNames = (text: string): string[] => [
 ];
 
 
-/** The picker lists directory users; without the directory names are typed instead. */
-const schemaFor = (picker: boolean) =>
+const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/**
+ * The picker lists directory users; without the directory names are typed instead. `saved` holds
+ * the users with a stored row, which saving them again would overwrite.
+ */
+const schemaFor = (picker: boolean, saved: ReadonlySet<string>) =>
   z
     .object({ picked: z.array(z.string()), typed: z.string(), limit: limitSchema })
     .superRefine((value, ctx) => {
@@ -36,6 +41,7 @@ const schemaFor = (picker: boolean) =>
         return;
       }
       const names = splitNames(value.typed);
+      const listed = names.filter((n) => saved.has(n));
       if (names.length === 0) {
         ctx.addIssue({ code: 'custom', path: ['typed'], message: 'Type at least one username.' });
       } else if (names.some((n) => n.length > MAX_NAME)) {
@@ -43,6 +49,12 @@ const schemaFor = (picker: boolean) =>
           code: 'custom',
           path: ['typed'],
           message: `Names can be at most ${MAX_NAME} characters.`,
+        });
+      } else if (listed.length > 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['typed'],
+          message: `${listFormat.format(listed)} ${listed.length === 1 ? 'is' : 'are'} already listed. Change their access or limit in the list.`,
         });
       }
     });
@@ -87,10 +99,15 @@ export function AddUsersDialog({
   // Under "everyone" a row grants nothing new; it only carries a limit.
   const grants = policy !== 'everyone';
   const stored = useMemo(() => new Map(data.users.map((u) => [u.username, u])), [data.users]);
+  // Rows without an update only list a key owner and hold nothing a save could overwrite.
+  const saved = useMemo(
+    () => new Set(data.users.filter((u) => u.updated_at !== 0).map((u) => u.username)),
+    [data.users],
+  );
   const [failedNames, setFailedNames] = useState<string[]>([]);
 
   const form = useSchemaForm({
-    schema: useMemo(() => schemaFor(picker), [picker]),
+    schema: useMemo(() => schemaFor(picker, saved), [picker, saved]),
     defaultValues: {
       picked: [],
       typed: '',
@@ -139,7 +156,9 @@ export function AddUsersDialog({
       title={title}
       description={
         policy === 'granted'
-          ? 'The users you add can use the Playground and create API keys right away.'
+          ? data.policy === 'granted'
+            ? 'The users you add can use the Playground and create API keys right away.'
+            : 'These users are saved right away, but Selected users applies only once you save the policy.'
           : policy === 'admins'
             ? 'Their access takes effect once the policy is Selected users. Their limit applies now.'
             : 'Everyone already has access. Pick users to give them a limit of their own.'

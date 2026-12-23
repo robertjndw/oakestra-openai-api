@@ -250,7 +250,13 @@ func TestDrainNeverShortens(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, mod := range models {
-		ds = append(ds, h.downloading(mod))
+		d := h.downloading(mod)
+		ds = append(ds, d)
+		// Out of scheduling, so that the next copy is accepted; Delete goes
+		// by the phase, which stays downloading.
+		if _, err := h.db.ExecContext(ctx, `UPDATE deployments SET state = ? WHERE id = ?`, StateReady, d.ID); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	wantUntil := func(want time.Time) {
@@ -408,4 +414,68 @@ func TestClearDrain(t *testing.T) {
 
 	assertStatus(t, h.m.ClearDrain(ctx, "c1", "n1", mod.Reference), http.StatusNotFound)
 	assertStatus(t, h.m.ClearDrain(ctx, "c1", "nope", mod.Reference), http.StatusNotFound)
+}
+
+// sameReference creates a second model with mod's reference.
+func (h *harness) sameReference(mod Model, name string) Model {
+	h.t.Helper()
+	twin, err := h.m.CreateModel(h.t.Context(), ModelInput{Name: name, Reference: mod.Reference, MemoryMB: 1024})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return twin
+}
+
+func TestSameReferenceWaitsForLiveDownload(t *testing.T) {
+	h := newHarness(t, nil)
+	h.addNode("c1", oakestratest.NodeSpec{Name: "n2"})
+	ctx := t.Context()
+	mod := h.model("qwen")
+	twin := h.sameReference(mod, "twin")
+	refused := func(when string) {
+		t.Helper()
+		_, err := h.m.CreateDeployment(ctx, twin.ID, "c1", "n1")
+		if !wantStatus(err, http.StatusConflict) || !strings.Contains(err.Error(), `"qwen"`) {
+			t.Fatalf("%s: err = %v, want a 409 naming the other model", when, err)
+		}
+	}
+
+	d := h.deploy(mod, "c1", "n1")
+	refused("pending")
+	h.tick()
+	h.hold(d.ID, oakestra.StatusInstantiation)
+	h.tick()
+	refused("downloading")
+	h.deploy(twin, "c1", "n2")
+
+	// Two running engines may share a reference.
+	h.hold(d.ID, oakestra.StatusRunning)
+	h.tick()
+	h.wantState(d.ID, StateStarting)
+	h.deploy(twin, "c1", "n1")
+}
+
+func TestSameReferenceAllowedOnceDownloaded(t *testing.T) {
+	h := newHarness(t, withStatusPort)
+	mod := h.model("qwen")
+	twin := h.sameReference(mod, "twin")
+	d := h.downloading(mod)
+	h.pulls.set("127.0.0.1", d.ID, modelcsi.Pull{State: modelcsi.StateDone, RawState: "PULL_SUCCEEDED"})
+	h.tick()
+	h.deploy(twin, "c1", "n1")
+}
+
+// Without a readable driver a background download never counts as ended, so
+// a failed row must stop blocking on its own.
+func TestSameReferenceBlockedByFailedRowForAWhile(t *testing.T) {
+	h := newHarness(t, nil)
+	mod := h.model("qwen")
+	twin := h.sameReference(mod, "twin")
+	d := h.downloading(mod)
+	h.failWith(d.ID, publishDeadline(d.ID))
+	_, err := h.m.CreateDeployment(t.Context(), twin.ID, "c1", "n1")
+	assertStatus(t, err, http.StatusConflict)
+
+	h.advance(h.cfg.ScheduleTimeout)
+	h.deploy(twin, "c1", "n1")
 }

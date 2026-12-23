@@ -133,9 +133,12 @@ func isVLLMServe(argv []string) bool {
 	return len(argv) >= 2 && path.Base(argv[0]) == "vllm" && argv[1] == "serve"
 }
 
-// hasFlag matches both "--flag value" and "--flag=value".
+// hasFlag matches both "--flag value" and "--flag=value", and the
+// underscore spelling of either: vLLM reads --max_model_len as
+// --max-model-len, and the last one given wins.
 func hasFlag(argv []string, flag string) bool {
 	return slices.ContainsFunc(argv, func(a string) bool {
-		return a == flag || strings.HasPrefix(a, flag+"=")
+		key, _, _ := strings.Cut(a, "=")
+		return strings.HasPrefix(key, "--") && strings.ReplaceAll(key, "_", "-") == flag
 	})
 }

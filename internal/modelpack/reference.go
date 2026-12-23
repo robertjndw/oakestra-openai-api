@@ -16,21 +16,30 @@ type Reference struct {
 	Ref string
 }
 
-func (r Reference) String() string { return r.Host + "/" + r.Repository + ":" + r.Ref }
+func (r Reference) String() string {
+	sep := ":"
+	if strings.Contains(r.Ref, ":") { // a digest; tags have no colon
+		sep = "@"
+	}
+	return r.Host + "/" + r.Repository + sep + r.Ref
+}
 
 // ParseReference splits an OCI reference such as
 // ghcr.io/org/model:v1 or registry:5000/model@sha256:... into its parts.
-// A missing tag means latest.
+// A missing tag means latest. In name:tag@digest the digest wins, and the
+// tag is dropped because the registry API takes only one of them.
 func ParseReference(s string) (Reference, error) {
 	s = strings.TrimSpace(s)
 	if s == "" || strings.ContainsAny(s, " \t\r\n") || strings.Contains(s, "://") {
 		return Reference{}, fmt.Errorf("%q is not an OCI reference like registry.example.com/models/name:tag", s)
 	}
-	name, ref := s, "latest"
-	if i := strings.Index(s, "@"); i >= 0 {
-		name, ref = s[:i], s[i+1:]
-	} else if i := strings.LastIndex(s, ":"); i > strings.LastIndex(s, "/") {
-		name, ref = s[:i], s[i+1:]
+	name, digest, pinned := strings.Cut(s, "@")
+	ref := "latest"
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		name, ref = name[:i], name[i+1:]
+	}
+	if pinned {
+		ref = digest
 	}
 
 	host, repo := "docker.io", name

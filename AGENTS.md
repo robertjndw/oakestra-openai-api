@@ -122,8 +122,8 @@ Unix socket instead; its wire facts are in the same `doc.go`. The rest of the co
 - `/v1` responses carry no node or deployment details unless `OAKAI_DEBUG_HEADERS` is set.
 - Engine host ports are unique per node IP (`UNIQUE(node_ip, host_port)` is the allocator).
 - A failed deployment is never retried automatically; Retry is the user's decision. That holds when
-  the node keeps downloading in the background too. A schedule timeout only stops waiting: the
-  service stays, and the row resumes if the engine comes up late.
+  the node keeps downloading in the background too. The service stays, though, and the row resumes
+  if the engine comes up late or Oakestra redeploys it by itself.
 - Model pull progress lives in memory only and never appears on `/v1`.
 - The old names keep working, so upgraded installs keep their data and clients:
   `OOA_*` variables (one startup warning lists them; `OAKAI_*` wins), `sk-ooa-` keys, `X-OOA-*`

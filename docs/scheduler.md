@@ -66,5 +66,16 @@ gateway use `least-inflight`, and a call is cut off after 2 seconds. `Rank` must
 input.
 
 Select it by name under **Settings > Scheduler**, or set `OAKAI_SCHEDULER=tiered` before the first start
-(afterwards the stored setting wins). The strategy's JSON config is handed to the factory as `cfg`.
+(afterwards the stored setting wins). The strategy's JSON config is handed to the factory as `cfg`,
+which is JSON `null` until a config is set. Neither the Settings page nor `OAKAI_SCHEDULER` can set one; use the admin API with an admin's
+dashboard token:
+
+```sh
+curl -X PUT http://<dashboard>/addon-assets/oakai/api/v1/settings \
+  -H "Authorization: Bearer <token>" -H 'Content-Type: application/json' \
+  -d '{"scheduler":{"strategy":"tiered","config":{"classifier":"<model>"}}}'
+```
+
+Changing the strategy on the Settings page keeps the stored config.
+
 Add a test next to the file; strategies are plain functions over `Request` and `Candidate`.

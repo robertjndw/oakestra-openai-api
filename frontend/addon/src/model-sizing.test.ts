@@ -60,6 +60,17 @@ describe('model sizing', () => {
     expect(fitNodes([cpu], 60 * 1024, 0)[0]?.fits).toBe(true);
   });
 
+  it('wants the memory in RAM as well on a GPU with its own VRAM', () => {
+    const lowRam = node({ vram_mb: 81_920, memory_total_mb: 32_768, memory_mb: 30_000 });
+    expect(fitNodes([lowRam], 40 * 1024, 1)[0]).toMatchObject({
+      fits: false,
+      reason: 'has room for 32 GB of RAM',
+    });
+    expect(fitNodes([lowRam], 24 * 1024, 1)[0]?.fits).toBe(true);
+    // Unknown RAM does not rule a node out.
+    expect(fitNodes([{ ...lowRam, memory_total_mb: 0 }], 40 * 1024, 1)[0]?.fits).toBe(true);
+  });
+
   it('reads the vLLM release from an image tag', () => {
     expect(imageVersion('docker.io/vllm/vllm-openai:v0.32.1')).toEqual([0, 32, 1]);
     expect(imageVersion('registry:5000/vllm:0.33')).toEqual([0, 33, 0]);

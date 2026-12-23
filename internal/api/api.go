@@ -225,7 +225,7 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	keys, err := a.opts.Keys.Count(ctx)
+	keys, err := a.countKeys(ctx)
 	if err != nil {
 		return err
 	}
@@ -241,6 +241,20 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) error {
 	out.Oakestra = <-oak
 	httpx.WriteJSON(w, http.StatusOK, out)
 	return nil
+}
+
+// countKeys counts the keys listKeys shows the caller.
+func (a *API) countKeys(ctx context.Context) (int, error) {
+	u, _ := auth.UserFrom(ctx)
+	switch {
+	case u.Admin:
+		return a.opts.Keys.Count(ctx)
+	case u.Name == "":
+		// An empty owner marks the admin-managed keys.
+		return 0, nil
+	default:
+		return a.opts.Keys.OwnerCount(ctx, u.Name)
+	}
 }
 
 func (a *API) listModels(w http.ResponseWriter, r *http.Request) error {

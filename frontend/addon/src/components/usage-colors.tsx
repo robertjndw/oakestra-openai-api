@@ -11,6 +11,8 @@ export type SeriesColor = string;
 // it never reads as a series of its own.
 const OTHER_COLOR: SeriesColor = 'var(--muted-foreground)';
 
+const ALL_SLOTS = Array.from({ length: CHART_COLOR_COUNT }, (_, slot) => slot);
+
 /**
  * One color per series, in the report's order (also the order of its groups). A group keeps its
  * slot across refetches and filters, so colors don't jump around; `assignSeriesColors` would
@@ -22,19 +24,33 @@ export function useSeriesColors(report: UsageReport): SeriesColor[] {
   // the usual home, but refs may not be read during render.
   const [slots] = useState(() => new Map<string, number>());
   return useMemo(
-    () =>
-      report.series.map((series, i) => {
+    () => {
+      const prefix = `${report.group_by}:`;
+      // Only one grouping is on screen at a time, so the others' slots are free to reuse.
+      const used = new Set([...slots].filter(([id]) => id.startsWith(prefix)).map(([, s]) => s));
+      const shown = new Set<number>();
+      for (const series of report.series) {
+        const slot = slots.get(prefix + series.key);
+        if (series.other || slot === undefined) continue;
+        // Two groups can share a slot when one of them was gone while the other got it.
+        if (shown.has(slot)) slots.delete(prefix + series.key);
+        shown.add(slot);
+      }
+      return report.series.map((series, i) => {
         if (series.other) return OTHER_COLOR;
-        const id = `${report.group_by}:${series.key}`;
-        if (!slots.has(id)) {
-          const used = new Set(slots.values());
-          const free = Array.from({ length: CHART_COLOR_COUNT }, (_, slot) => slot).find(
-            (slot) => !used.has(slot),
-          );
-          slots.set(id, free ?? i % CHART_COLOR_COUNT);
+        const id = prefix + series.key;
+        let slot = slots.get(id);
+        if (slot === undefined) {
+          // Slots of groups that are gone are taken over only once no other is left.
+          slot = ALL_SLOTS.find((s) => !used.has(s)) ?? ALL_SLOTS.find((s) => !shown.has(s));
+          slot ??= i % CHART_COLOR_COUNT;
+          slots.set(id, slot);
+          used.add(slot);
+          shown.add(slot);
         }
-        return seriesColor(slots.get(id)!);
-      }),
+        return seriesColor(slot);
+      });
+    },
     [report.group_by, report.series, slots],
   );
 }

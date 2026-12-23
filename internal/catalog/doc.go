@@ -20,5 +20,8 @@
 //     (an hour by default), one listing costs one API request, and the files
 //     come from their download_url on raw.githubusercontent.com, which that
 //     limit does not cover. When a refresh fails, the last good list is
-//     served.
+//     served for a few minutes before the next try. A list for which a
+//     registry could not be read is kept just as briefly, with the facts of
+//     the previous list where it had them. A refresh is not tied to the
+//     request that started it, only to a time limit of its own.
 package catalog

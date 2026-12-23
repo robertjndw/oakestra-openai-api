@@ -11,11 +11,14 @@ import {
   sectionTitleClassName,
   Skeleton,
   TooltipProvider,
+  UnsavedChangesGuard,
 } from '@oakestra/ui';
 import {
   ArrowDownToLineIcon,
   CheckIcon,
   GripVerticalIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   ServerIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
@@ -43,10 +46,12 @@ import {
   routeOf,
   slotsOn,
   unassign,
+  unlistedNodes,
+  type BoardNode,
   type Plan,
 } from '../placement-plan';
 import type { Deployment, Drain, Model, Node } from '../types';
-import { Canvas } from './Canvas';
+import { Canvas, Hint } from './Canvas';
 import {
   BoardContext,
   ClusterFrame,
@@ -66,7 +71,12 @@ import {
 } from './placement-canvas';
 
 // Width of the palette plus its margin, kept clear when the canvas fits its content.
+// ApplyBar repeats it as 18rem in its classes.
 const PALETTE_INSET = 288;
+
+// Tailwind's lg. Below it the open palette covers most of the canvas, so it starts collapsed there
+// and the apply bar moves below its header (max-lg:top-20).
+const NARROW_BELOW = 1024;
 
 // Floats over the canvas, so the hairline and the card surface have to set it apart: the
 // dashboard keeps shadows at xs.
@@ -78,6 +88,8 @@ function ModelPalette({
   placed,
   admin,
   drag,
+  collapsed,
+  onToggle,
   onDragModel,
   onDragEnd,
   onDropBack,
@@ -86,6 +98,8 @@ function ModelPalette({
   placed: (model: Model) => number;
   admin: boolean;
   drag: Drag | null;
+  collapsed: boolean;
+  onToggle: () => void;
   onDragModel: (model: Model) => void;
   onDragEnd: () => void;
   onDropBack: () => void;
@@ -96,23 +110,37 @@ function ModelPalette({
   return (
     <aside
       aria-label="Models"
-      className={`${FLOATING} oakai:flex oakai:max-h-[min(28rem,60vh)] oakai:w-64 oakai:flex-col oakai:transition-[border-color,box-shadow] ${
+      className={`${FLOATING} oakai:flex oakai:max-h-[min(28rem,60vh)] ${collapsed ? '' : 'oakai:w-64'} oakai:flex-col oakai:transition-[border-color,box-shadow] ${
         target.over ? 'oakai:border-primary oakai:ring-2 oakai:ring-primary/30' : returning ? 'oakai:border-primary/50' : ''
       }`}
       {...target.handlers}
     >
-      <header className="oakai:border-b oakai:px-4 oakai:py-3">
+      <header className={`oakai:px-4 oakai:py-3 ${collapsed ? '' : 'oakai:border-b'}`}>
         <div className="oakai:flex oakai:items-center oakai:gap-2">
           <h2 className={sectionTitleClassName}>Models</h2>
           <Badge variant="secondary" className="oakai:tabular-nums">
             {models.length}
           </Badge>
+          <Hint label={collapsed ? 'Show models' : 'Hide models'}>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Model list"
+              aria-expanded={!collapsed}
+              className="oakai:-mr-1.5 oakai:ml-auto"
+              onClick={onToggle}
+            >
+              {collapsed ? <PanelLeftOpenIcon aria-hidden /> : <PanelLeftCloseIcon aria-hidden />}
+            </Button>
+          </Hint>
         </div>
-        <p className="oakai:mt-0.5 oakai:text-xs oakai:text-muted-foreground">
-          {admin ? 'Drag a model onto a node, or use + on a node.' : 'Models that can be placed.'}
-        </p>
+        {collapsed ? null : (
+          <p className="oakai:mt-0.5 oakai:text-xs oakai:text-muted-foreground">
+            {admin ? 'Drag a model onto a node, or use + on a node.' : 'Models that can be placed.'}
+          </p>
+        )}
       </header>
-      {models.length === 0 ? (
+      {collapsed ? null : models.length === 0 ? (
         <p className="oakai:p-4 oakai:text-sm oakai:text-muted-foreground">No models yet. Add one on the Models page.</p>
       ) : (
         <div className="oakai:relative oakai:flex oakai:min-h-0 oakai:flex-col">
@@ -196,12 +224,15 @@ function ApplyBar({
   plan,
   lingering,
   applying,
+  beside,
   onApply,
   onDiscard,
 }: {
   plan: Plan;
   lingering: readonly Deployment[];
   applying: boolean;
+  /** The model list is open, so on wide windows the bar centers in the space next to it. */
+  beside: boolean;
   onApply: () => void;
   onDiscard: () => void;
 }) {
@@ -227,17 +258,19 @@ function ApplyBar({
           scrolled to reach a bar at the bottom of a board taller than the window. */}
       <div
         inert={!visible}
-        className={`oakai:absolute oakai:top-4 oakai:left-1/2 oakai:-translate-x-1/2 oakai:transition-[opacity,translate] oakai:duration-200 ${
+        className={`oakai:absolute oakai:top-4 oakai:left-1/2 oakai:w-max oakai:max-w-[calc(100%-2rem)] oakai:-translate-x-1/2 oakai:max-lg:top-20 ${
+          beside ? 'oakai:lg:left-[calc(50%+9rem)] oakai:lg:max-w-[calc(100%-20rem)]' : ''
+        } oakai:transition-[opacity,translate] oakai:duration-200 ${
           visible ? 'oakai:pointer-events-auto' : 'oakai:pointer-events-none oakai:-translate-y-3 oakai:opacity-0'
         }`}
       >
-        <div className={`${FLOATING} oakai:flex oakai:items-center oakai:gap-3 oakai:py-1.5 oakai:pr-1.5 oakai:pl-4`}>
+        <div className={`${FLOATING} oakai:flex oakai:flex-wrap oakai:items-center oakai:gap-x-3 oakai:gap-y-1 oakai:py-1.5 oakai:pr-1.5 oakai:pl-4`}>
           <span className="oakai:text-sm oakai:font-medium oakai:whitespace-nowrap">Staged changes</span>
           <span className="oakai:flex oakai:items-center oakai:gap-1">
             <DiffCount kind="added" count={plan.added.length} />
             <DiffCount kind="removed" count={plan.removed.length} />
           </span>
-          <div aria-hidden className="oakai:h-5 oakai:w-px oakai:bg-border" />
+          <div aria-hidden className="oakai:h-5 oakai:w-px oakai:bg-border oakai:max-sm:hidden" />
           <span className="oakai:flex oakai:items-center oakai:gap-1">
             <Button size="sm" variant="ghost" disabled={!pending || applying} onClick={onDiscard}>
               Discard
@@ -255,10 +288,9 @@ function ApplyBar({
           >
             <TriangleAlertIcon aria-hidden className="oakai:mt-0.5 oakai:size-4 oakai:shrink-0 oakai:text-warning" />
             <span>
-              {lingering.map((d) => d.model_name).join(', ')}{' '}
-              {lingering.length === 1 ? 'is' : 'are'} still downloading. The node keeps downloading
-              until it finishes or times out, and the model cannot be placed on that node again
-              until then.
+              {lingering.map((d) => d.model_name).join(', ')} may still be downloading. The node
+              keeps downloading until it finishes or times out, and the model cannot be placed on
+              that node again until then.
             </span>
           </p>
         ) : null}
@@ -277,10 +309,14 @@ export function DeploymentsPage() {
   const [plan, setPlan] = useState<Plan>(EMPTY_PLAN);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [applying, setApplying] = useState(false);
+  // Decided before the first render, because the canvas fits its content only once.
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth < NARROW_BELOW);
 
   const nodes = useMemo(() => nodesQuery.data?.nodes ?? [], [nodesQuery.data]);
   const models = useMemo(() => modelsQuery.data ?? [], [modelsQuery.data]);
   const deployments = useMemo(() => deploymentsQuery.data ?? [], [deploymentsQuery.data]);
+  // The plan is pruned against the listed nodes only: nothing new can go on a stand-in.
+  const boardNodes = useMemo<BoardNode[]>(() => [...nodes, ...unlistedNodes(nodes, deployments)], [nodes, deployments]);
   const warnings = nodesQuery.data?.warnings ?? [];
   const drains = useMemo<Drain[]>(() => nodesQuery.data?.drains ?? [], [nodesQuery.data]);
 
@@ -296,8 +332,8 @@ export function DeploymentsPage() {
 
   // Built once per data or plan change: the layout, every card and every palette count read it.
   const slots = useMemo(
-    () => new Map(nodes.map((node) => [nodeKey(node), slotsOn(node, deployments, models, plan)])),
-    [nodes, deployments, models, plan],
+    () => new Map(boardNodes.map((node) => [nodeKey(node), slotsOn(node, deployments, models, plan)])),
+    [boardNodes, deployments, models, plan],
   );
   const slotsOfNode = useCallback((node: Node) => slots.get(nodeKey(node)) ?? [], [slots]);
   const placedCounts = useMemo(() => {
@@ -312,11 +348,11 @@ export function DeploymentsPage() {
   const layout = useMemo(
     () =>
       layoutBoard(
-        nodes,
+        boardNodes,
         (node) => slotsOfNode(node).length,
         (node) => drainsOn(node, drains).length,
       ),
-    [nodes, slotsOfNode, drains],
+    [boardNodes, slotsOfNode, drains],
   );
   const routes = useMemo(
     () =>
@@ -327,6 +363,14 @@ export function DeploymentsPage() {
       }),
     [layout, slotsOfNode],
   );
+  // The board needs all three: without one of them it would show nodes as empty that are not. A
+  // failed refresh keeps the data it had, and the shell reports it.
+  const queries = [
+    { query: nodesQuery, title: 'Could not load the nodes' },
+    { query: modelsQuery, title: 'Could not load the models' },
+    { query: deploymentsQuery, title: 'Could not load the deployments' },
+  ];
+  const failed = queries.filter(({ query }) => query.isLoadingError);
   const publicUrl = usePublicUrl().data;
   // No scheme, to save width.
   const endpoint = publicUrl ? baseUrl(publicUrl).replace(/^https?:\/\//, '') : '/v1';
@@ -384,6 +428,7 @@ export function DeploymentsPage() {
         width="full"
         fill
       >
+        <UnsavedChangesGuard when={planSize(plan) > 0} />
         {warnings.length > 0 ? (
           <Alert variant="warning">
             <TriangleAlertIcon aria-hidden />
@@ -401,15 +446,15 @@ export function DeploymentsPage() {
             </AlertDescription>
           </Alert>
         ) : null}
-        {nodesQuery.isError ? (
+        {failed[0] ? (
           <QueryErrorAlert
-            title="Could not load the nodes"
-            error={nodesQuery.error}
-            onRetry={() => void nodesQuery.refetch()}
+            title={failed[0].title}
+            error={failed[0].query.error}
+            onRetry={() => failed.forEach(({ query }) => void query.refetch())}
           />
-        ) : nodesQuery.isPending ? (
+        ) : queries.some(({ query }) => query.isPending) ? (
           <Skeleton className="oakai:h-96 oakai:w-full oakai:rounded-lg" />
-        ) : nodes.length === 0 ? (
+        ) : boardNodes.length === 0 ? (
           <EmptyState icon={<ServerIcon />} title="No worker nodes" description="Oakestra reported no nodes." />
         ) : (
           <div className="oakai:h-full oakai:min-h-96 oakai:overflow-hidden oakai:rounded-lg oakai:border oakai:bg-muted/30">
@@ -418,7 +463,7 @@ export function DeploymentsPage() {
                 label="Deployment canvas"
                 contentWidth={layout.width}
                 contentHeight={layout.height}
-                insetLeft={PALETTE_INSET}
+                insetLeft={collapsed ? 0 : PALETTE_INSET}
                 overlay={
                   <>
                     <div className="oakai:pointer-events-auto oakai:absolute oakai:top-4 oakai:left-4">
@@ -427,6 +472,8 @@ export function DeploymentsPage() {
                         placed={placed}
                         admin={editable}
                         drag={drag}
+                        collapsed={collapsed}
+                        onToggle={() => setCollapsed((current) => !current)}
                         onDragModel={(model) => setDrag({ model })}
                         onDragEnd={() => setDrag(null)}
                         onDropBack={() => {
@@ -440,6 +487,7 @@ export function DeploymentsPage() {
                         plan={plan}
                         lingering={lingeringRemovals(plan, deployments)}
                         applying={applying}
+                        beside={!collapsed}
                         onApply={() => void apply()}
                         onDiscard={() => setPlan(EMPTY_PLAN)}
                       />

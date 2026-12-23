@@ -38,9 +38,10 @@ func LoadScheduler(ctx context.Context, db *store.DB, fallback string, deps sche
 		SchedulerSetting{Strategy: scheduler.LeastInflight})
 
 	for i, c := range candidates {
+		c = normalize(c)
 		s, err := scheduler.New(c.Strategy, c.Config, deps)
 		if err == nil {
-			return s, normalize(c)
+			return s, c
 		}
 		if i < len(candidates)-1 {
 			log.Error("api: unusable scheduler strategy, falling back", "strategy", c.Strategy, "err", err)
@@ -51,6 +52,8 @@ func LoadScheduler(ctx context.Context, db *store.DB, fallback string, deps sche
 	panic("api: least-inflight strategy is not registered")
 }
 
+// normalize turns a missing config into JSON null, so a factory can always
+// unmarshal what it is given.
 func normalize(s SchedulerSetting) SchedulerSetting {
 	if len(bytes.TrimSpace(s.Config)) == 0 {
 		s.Config = json.RawMessage("null")

@@ -30,6 +30,21 @@
 //     GET /api/applications/{_id}.
 //   - Deleting a missing service answers 500, not 404; DeleteService
 //     confirms with a GET and reports success.
+//   - While its resource abstractor is unreachable the system manager
+//     answers as if nothing existed: GET /api/service/{id} and
+//     GET /api/services/{app} are 404, DELETE is the same 500 as for a
+//     missing service, and the service list is a 200 with null when only
+//     the jobs could not be read. GET /api/applications/{_id} is the one
+//     that answers 500, so HTTPClient confirms every such 404 against it
+//     and reports ErrUnavailable when it cannot.
+//   - GET /api/applications/{_id} answers 401 for any id but the logged-in
+//     user's, so a recreated account needs its id read again.
+//   - The scale-up request sets the service status to REQUESTED before it
+//     answers; the instance is appended later by a background thread.
+//   - The cluster manager redeploys FAILED, DEAD and NO_WORKER_CAPACITY
+//     instances by itself (re_deploy_dead_jobs_routine, every 15 seconds
+//     by default), under the same instance number. A failed status is
+//     therefore not final: it goes back to REQUESTED and may reach RUNNING.
 //   - Direct placement constraints match candidate_name: "cluster" is the
 //     cluster's name, "node" the node's name (hostname), not their ids.
 //   - The SLA "virtualization" value is "container"; Oakestra stores it as

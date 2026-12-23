@@ -157,3 +157,24 @@ func TestEnableDecisions(t *testing.T) {
 		})
 	}
 }
+
+// vLLM accepts underscores in flag names, so a value set that way is the
+// user's just the same.
+func TestUnderscoreFlagsCountAsSet(t *testing.T) {
+	m := Model{Name: "qwen", ContainerPort: 8000, MemoryMB: 16000, VGPUs: 1, Capabilities: []string{"decisions"},
+		EngineArgs: []string{"--gpu_memory_utilization=0.3", "--max_model_len", "8192", "--logprobs_mode=raw_logits",
+			"--enable_auto_tool_choice", "--reasoning_parser=qwen3"}}
+	argv := EngineArgv(m, "/model", "KEY")
+	got := CapUnifiedMemory(argv, m, Node{VGPUs: 1, MemoryTotalMB: 128000})
+	got = EnableDecisions(FitContextLength(got), m)
+	if !slices.Equal(got, argv) {
+		t.Errorf("argv = %q\nwant   %q", got, argv)
+	}
+	if f := Features(m); !slices.Equal(f, []string{FeatureReasoning, FeatureTools}) {
+		t.Errorf("Features = %q", f)
+	}
+	// Only the name is normalized, and a value is never mistaken for one.
+	if hasFlag([]string{"--x=--max_model_len", "max_model_len"}, maxModelLenFlag) {
+		t.Error("a value or a bare word counts as the flag")
+	}
+}

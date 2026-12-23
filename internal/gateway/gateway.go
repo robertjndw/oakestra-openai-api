@@ -164,7 +164,10 @@ func New(o Options) *Gateway {
 		g.transport = &http.Transport{
 			DialContext:         (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			MaxIdleConnsPerHost: 16,
-			IdleConnTimeout:     90 * time.Second,
+			// Below the 5 s after which vLLM closes an idle connection. If
+			// the engine closed first, a request sent at that moment would
+			// fail, and a POST is not replayed.
+			IdleConnTimeout: 4 * time.Second,
 		}
 	}
 	g.state.Store(&state{auto: map[string][]*ep{}, byModel: map[string][]*ep{}})

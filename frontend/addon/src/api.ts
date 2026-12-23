@@ -303,7 +303,8 @@ export const useDeleteDeployment = () => {
   return useAddonMutation({
     mutationFn: (d: Deployment) => client.deleteDeployment(d.id),
     errorMessage: 'Could not remove the deployment',
-    invalidate: keys('deployments', 'overview'),
+    // The nodes too: a removal can leave a drain, which arrives with the node list.
+    invalidate: keys('deployments', 'overview', 'nodes'),
     success: (_, d) => `Removing ${d.model_name} from ${d.node}`,
   });
 };

@@ -9,7 +9,8 @@ command, and how the model dialog sizes a model.
 [oakestra-modelpack-models](https://github.com/robertjndw/oakestra-modelpack-models) (set by
 `OAKAI_CATALOG_REPO`), each with its use cases, download size, the memory and GPU a node needs, its
 context length and license. A decision model is added with Serves set to Decisions. The list is read from GitHub and the model registry and cached for an
-hour; a model whose build has not been published yet is left out. "Add" opens the dialog filled in
+hour, or for five minutes when one of them could not be read; a model whose build has not been
+published yet is left out. "Add" opens the dialog filled in
 for that model, and "Add your own" opens it empty.
 
 | Field | Meaning |
@@ -65,8 +66,9 @@ A new model gets these values in every field you have not edited, and its name f
 repository. When you edit a model, or have changed a field yourself, "Use recommended" applies
 them. Below the resources the dialog lists the nodes that can run the model as entered: an active
 node with the ModelPack CSI driver, enough GPUs, and memory for it (92% of the VRAM on a GPU with
-its own, vLLM's default, and 90% of the RAM on a GPU that shares it). Only public models can be
-read; for a private one the dialog says so and leaves the fields alone.
+its own, vLLM's default, and as much RAM, or 90% of the RAM on a GPU that shares it). Only public
+models can be read; for a private one the dialog says so and drops what an earlier reference filled
+in, except in fields you have edited.
 
 ## GPUs that share memory with the host
 

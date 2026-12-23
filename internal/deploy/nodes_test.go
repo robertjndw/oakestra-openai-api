@@ -1,6 +1,8 @@
 package deploy
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -63,6 +65,33 @@ func TestNodes(t *testing.T) {
 	if err := h.m.CheckOakestra(t.Context()); err == nil {
 		t.Error("CheckOakestra passed while Oakestra is down")
 	}
+}
+
+// A caller that hangs up mid-listing must not leave an empty list behind
+// for everyone else.
+func TestCancelledListingIsNotCached(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	oak := h.m.oak
+	h.m.oak = cancelOnListNodes{oak, cancel}
+	if _, err := h.m.Nodes(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled listing: err = %v", err)
+	}
+	h.m.oak = oak
+	nl, err := h.m.Nodes(t.Context())
+	if err != nil || len(nl.Nodes) != 1 || len(nl.Warnings) != 0 {
+		t.Fatalf("next caller got %+v, %v", nl, err)
+	}
+}
+
+type cancelOnListNodes struct {
+	oakestra.Client
+	cancel context.CancelFunc
+}
+
+func (c cancelOnListNodes) ListNodes(ctx context.Context, cl oakestra.Cluster) ([]oakestra.NodeResource, error) {
+	c.cancel()
+	return c.Client.ListNodes(ctx, cl)
 }
 
 func TestTotalMemoryMB(t *testing.T) {

@@ -57,9 +57,16 @@ type env struct {
 // tests have a second strategy to switch to.
 const testStrategy = "api-test-first"
 
+const configStrategy = "api-test-config"
+
 func init() {
 	scheduler.Register(testStrategy, func(cfg json.RawMessage, _ scheduler.Deps) (scheduler.Strategy, error) {
 		return firstStrategy{}, nil
+	})
+	// Reads its config the way docs/scheduler.md shows.
+	scheduler.Register(configStrategy, func(cfg json.RawMessage, _ scheduler.Deps) (scheduler.Strategy, error) {
+		var c struct{ Classifier string }
+		return firstStrategy{}, json.Unmarshal(cfg, &c)
 	})
 }
 
@@ -457,6 +464,9 @@ func TestLoadScheduler(t *testing.T) {
 	}
 	if s, _ := LoadScheduler(t.Context(), db, testStrategy, scheduler.Deps{}, log); s.Name() != testStrategy {
 		t.Fatalf("configured fallback ignored: %s", s.Name())
+	}
+	if _, set := LoadScheduler(t.Context(), db, configStrategy, scheduler.Deps{}, log); set.Strategy != configStrategy {
+		t.Fatalf("a strategy that reads its config must start without one, got %+v", set)
 	}
 	if err := store.PutSetting(t.Context(), db, store.SettingScheduler, SchedulerSetting{Strategy: "gone"}); err != nil {
 		t.Fatal(err)

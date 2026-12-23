@@ -54,6 +54,9 @@ type Info struct {
 	// <tool_call>{...}</tool_call>, "xml" for <tool_call><function=...>,
 	// or empty when the template has no tool calls.
 	ToolCalls string `json:"tool_calls,omitempty"`
+	// Incomplete is set when a file of the artifact could not be read, so
+	// the fields it feeds may be filled by asking again.
+	Incomplete bool `json:"-"`
 }
 
 // Client inspects ModelPack artifacts.
@@ -203,6 +206,7 @@ func (c *Client) Inspect(ctx context.Context, reference string) (Info, error) {
 			info.ToolCalls = "xml"
 		}
 	}
+	info.Incomplete = s.incomplete
 	return info, nil
 }
 
@@ -245,7 +249,12 @@ func (c *Client) chatTemplate(ctx context.Context, s *session, files map[string]
 }
 
 func (s *session) blob(ctx context.Context, d descriptor) ([]byte, error) {
-	return s.get(ctx, "blobs/"+d.Digest, "", fileLimit)
+	raw, err := s.get(ctx, "blobs/"+d.Digest, "", fileLimit)
+	if _, large := errors.AsType[tooLarge](err); err != nil && !large &&
+		!errors.Is(err, ErrNotFound) && !errors.Is(err, ErrDenied) {
+		s.incomplete = true
+	}
+	return raw, err
 }
 
 func depth(p string) int { return strings.Count(path.Clean(p), "/") }
@@ -345,6 +354,10 @@ func (c hfConfig) kvBytesPerToken() int64 {
 		int64(local)*int64(heads)*int64(headDim)) * 2 * kvCacheDtypeBytes
 }
 
+// maxLayers is far above any real model. The count comes from the artifact
+// unchecked, and a bogus one would keep the loop below busy forever.
+const maxLayers = 10000
+
 // cachedLayers counts the KV caches one token takes, split into those of
 // full attention layers and of every other cached layer. Sliding window
 // layers count in full, which overestimates for long contexts and errs
@@ -362,6 +375,9 @@ func (c hfConfig) cachedLayers() (global, local int) {
 			}
 		}
 		return global, local
+	}
+	if c.NumHiddenLayers > maxLayers {
+		return 0, 0
 	}
 	if c.FullAttentionInterval > 1 {
 		return c.NumHiddenLayers / c.FullAttentionInterval, 0

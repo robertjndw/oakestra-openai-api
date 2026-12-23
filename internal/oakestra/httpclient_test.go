@@ -575,3 +575,103 @@ func TestDeployWithoutCSIDriverFailsScheduling(t *testing.T) {
 		t.Fatalf("after installing the driver: %+v, %v, OnDeploy calls %d", svc, err, deployed.Load())
 	}
 }
+
+// While its resource abstractor is down the system manager answers 404 for
+// everything. Only a 404 the application list confirms counts.
+func TestMissingIsConfirmed(t *testing.T) {
+	e := newEnv(t, oakestratest.Options{})
+	e.seed(t)
+	ctx := t.Context()
+	info, err := e.client.CreateApplication(ctx, mustApp(t, "openaiapi", "ooa"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sid, err := e.client.CreateService(ctx, info.ApplicationID, engineMicroservice(t, "qwen1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantUnavailable := func(what string, err error) {
+		t.Helper()
+		if !errors.Is(err, oakestra.ErrUnavailable) || errors.Is(err, oakestra.ErrNotFound) {
+			t.Errorf("%s: err = %v, want ErrUnavailable only", what, err)
+		}
+	}
+	notFound := func(path string) {
+		e.fake.Fail(oakestratest.Failure{Method: http.MethodGet, Path: path, Status: http.StatusNotFound, Message: "not found"})
+	}
+
+	// Only the job or application lookup failed: the list still has it.
+	notFound("/api/service/")
+	notFound("/api/services/")
+	_, err = e.client.GetService(ctx, sid)
+	wantUnavailable("GetService, still listed", err)
+	_, err = e.client.ListServices(ctx, info.ApplicationID)
+	wantUnavailable("ListServices, still listed", err)
+
+	// Nothing can be read. The list's own status must not leak through.
+	for _, status := range []int{http.StatusInternalServerError, http.StatusNotFound} {
+		e.fake.ClearFailures()
+		notFound("/api/service/")
+		notFound("/api/services/")
+		e.fake.Fail(oakestratest.Failure{Path: "/api/applications/", Status: status, Message: "error fetching user apps"})
+		e.fake.Fail(oakestratest.Failure{Method: http.MethodDelete, Path: "/api/service/", Status: http.StatusInternalServerError, Message: "Job not deleted"})
+		_, err = e.client.GetService(ctx, sid)
+		wantUnavailable("GetService, outage", err)
+		_, err = e.client.ListServices(ctx, info.ApplicationID)
+		wantUnavailable("ListServices, outage", err)
+		if err := e.client.DeleteService(ctx, sid); err == nil {
+			t.Error("DeleteService reported success during the outage")
+		}
+	}
+
+	e.fake.ClearFailures()
+	if _, err := e.client.ListServices(ctx, "missing"); !errors.Is(err, oakestra.ErrNotFound) {
+		t.Errorf("ListServices(missing) = %v, want ErrNotFound", err)
+	}
+}
+
+// The service list is null, not [], when the jobs could not be read. An
+// account recreated under the same name has a new id, and the old one is
+// answered with 401.
+func TestNullServicesAndRecreatedAccount(t *testing.T) {
+	var recreated atomic.Bool
+	uid := func() string {
+		if recreated.Load() {
+			return "u2"
+		}
+		return "u1"
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"token":"t1"}`)
+	})
+	mux.HandleFunc("GET /api/user/{name}", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"_id":"`+uid()+`"}`)
+	})
+	mux.HandleFunc("GET /api/applications/{uid}", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("uid") != uid() {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.WriteString(w, `[]`)
+	})
+	mux.HandleFunc("GET /api/services/{app}", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `null`)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	c, err := oakestra.New(oakestra.Options{API: srv.URL, User: "ooa", Password: "pw"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ListServices(t.Context(), "a1"); !errors.Is(err, oakestra.ErrUnavailable) {
+		t.Errorf("ListServices(null) = %v, want ErrUnavailable", err)
+	}
+	if _, err := c.GetApplications(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	recreated.Store(true)
+	if _, err := c.GetApplications(t.Context()); err != nil {
+		t.Errorf("GetApplications after the account was recreated: %v", err)
+	}
+}

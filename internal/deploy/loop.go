@@ -31,7 +31,7 @@ const scheduleTimeoutText = "Oakestra did not report the engine running within"
 const refusedDeleteText = "Oakestra refuses to remove service"
 
 // tick runs one step for every deployment that is not failed, and checks
-// whether one that failed on ScheduleTimeout came up after all.
+// whether a failed one came up after all.
 func (m *Manager) tick(ctx context.Context) {
 	m.tickMu.Lock()
 	defer m.tickMu.Unlock()
@@ -78,18 +78,32 @@ func (m *Manager) tick(ctx context.Context) {
 	m.publish(ctx, false)
 }
 
-// reviveLate moves a deployment that failed on ScheduleTimeout to starting
-// once Oakestra reports its engine running. The timeout leaves the service
-// in place, so a slow image or model pull can still finish; a Retry would
-// delete the service and start the pull over.
+// reviveLate moves a failed deployment to starting once its engine runs
+// after all. A failure leaves the service in place, and two things can still
+// bring the engine up: an image or model pull that only outlasted
+// ScheduleTimeout, and Oakestra, which redeploys failed instances by itself.
+// A Retry would delete that engine and start over.
+//
+// After a schedule timeout it is enough that Oakestra reports the instance
+// running. After any other failure the engine must answer a probe too, or
+// one that keeps crashing would flip between failed and starting. The probe
+// comes first because Oakestra is asked one service at a time.
 func (m *Manager) reviveLate(ctx context.Context) {
-	rows, err := m.queryRows(ctx, `WHERE d.state = ? AND d.service_id != '' AND d.error LIKE ?`,
-		StateFailed, scheduleTimeoutText+"%")
+	rows, err := m.queryRows(ctx, `WHERE d.state = ? AND d.service_id != '' AND d.error NOT LIKE ?`,
+		StateFailed, refusedDeleteText+"%")
 	if err != nil {
-		m.log.Error("deploy: list timed out deployments", "err", err)
+		m.log.Error("deploy: list failed deployments", "err", err)
 		return
 	}
+	var timedOut, others []row
 	for _, r := range rows {
+		if strings.HasPrefix(r.Error, scheduleTimeoutText) {
+			timedOut = append(timedOut, r)
+		} else {
+			others = append(others, r)
+		}
+	}
+	for _, r := range timedOut {
 		if ctx.Err() != nil {
 			return
 		}
@@ -97,10 +111,37 @@ func (m *Manager) reviveLate(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		if inst := svc.LatestInstance(); inst != nil && inst.Status == oakestra.StatusRunning {
+		if instanceRunning(svc) {
+			m.transition(ctx, r, StateStarting, "")
+		} else if reason := m.oakFailure(svc); reason != "" {
+			// Show the real reason instead of the timeout. It stays even
+			// when Oakestra resets the status. Oakestra also fails instances
+			// it lost track of, and their download may still be running, so
+			// unless the mount failed the row keeps the marker for it.
+			if backgroundPull(r.Error) && !backgroundPull(reason) &&
+				!strings.Contains(reason, "NodePublishVolume") && m.pullRunning(r.ID) {
+				reason += downloadNote
+			}
+			m.note(ctx, r, reason)
+		}
+	}
+	probes := m.probeAll(ctx, others)
+	for i, r := range others {
+		if ctx.Err() != nil {
+			return
+		}
+		if probes[i].err != nil {
+			continue
+		}
+		if svc, err := m.oak.GetService(ctx, r.serviceID); err == nil && instanceRunning(svc) {
 			m.transition(ctx, r, StateStarting, "")
 		}
 	}
+}
+
+func instanceRunning(s oakestra.Service) bool {
+	inst := s.LatestInstance()
+	return inst != nil && inst.Status == oakestra.StatusRunning
 }
 
 // step advances a deployment that is not serving; serving ones are
@@ -144,9 +185,10 @@ func (m *Manager) stepPending(ctx context.Context, r row) {
 		m.note(ctx, r, err.Error())
 		return
 	}
-	// An instance or a scheduling verdict means DeployInstance already ran
-	// before a crash; asking again would place a second engine.
-	if len(svc.InstanceList) == 0 && !isFailure(svc.Status) {
+	// An instance, a scheduling verdict or REQUESTED, which only the
+	// request itself sets, means DeployInstance already ran but its answer
+	// was lost, or we crashed; asking again would place a second engine.
+	if len(svc.InstanceList) == 0 && svc.Status != oakestra.StatusRequested && !isFailure(svc.Status) {
 		if err := m.oak.DeployInstance(ctx, r.serviceID); err != nil {
 			m.note(ctx, r, err.Error())
 			return
@@ -224,7 +266,7 @@ func (m *Manager) stepScheduling(ctx context.Context, r row) {
 		m.note(ctx, r, err.Error())
 		return
 	}
-	if inst := svc.LatestInstance(); inst != nil && inst.Status == oakestra.StatusRunning {
+	if instanceRunning(svc) {
 		m.transition(ctx, r, StateStarting, "")
 		return
 	}

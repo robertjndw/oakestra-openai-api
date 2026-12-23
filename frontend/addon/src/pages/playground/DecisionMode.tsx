@@ -203,6 +203,14 @@ export function useDecisionSession() {
 
 export type DecisionSession = ReturnType<typeof useDecisionSession>;
 
+/** Scrolls to the start of `section`, unless it already shows in the upper half of the screen. */
+function reveal(section: HTMLElement) {
+  const { top } = section.getBoundingClientRect();
+  if (top >= 0 && top < window.innerHeight / 2) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  section.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+}
+
 export function DecisionMode({
   session,
   publicUrl,
@@ -210,7 +218,18 @@ export function DecisionMode({
   session: DecisionSession;
   publicUrl: string | undefined;
 }) {
-  const { draft, setDraft, errors, model, busy } = session;
+  const { draft, setDraft, errors, model, run, busy } = session;
+
+  // Run sits at the end of a form that is often taller than the screen, so its result would show
+  // up out of view. The session outlives this component; a run that ended before it mounted must
+  // not move the page.
+  const result = useRef<HTMLElement>(null);
+  const shownRun = useRef(run);
+  useEffect(() => {
+    if (busy || run === shownRun.current) return;
+    shownRun.current = run;
+    if (run && result.current) reveal(result.current);
+  }, [run, busy]);
 
   function submit() {
     const invalid = session.start();
@@ -351,7 +370,12 @@ export function DecisionMode({
         </div>
       </form>
 
-      <section aria-label="Decision result" aria-busy={busy} className="oakai:flex oakai:min-w-0 oakai:flex-col oakai:gap-3">
+      <section
+        ref={result}
+        aria-label="Decision result"
+        aria-busy={busy}
+        className="oakai:flex oakai:min-w-0 oakai:scroll-mt-[calc(var(--oak-header-height)+1rem)] oakai:flex-col oakai:gap-3"
+      >
         <DecisionResult session={session} />
       </section>
     </div>

@@ -5,7 +5,7 @@
 #   docker buildx build --target server  -t oakai-server .
 #   docker buildx build --target fakeoak -t oakai-fakeoak .
 #
-# The addon UI image is built from frontend/addon/Dockerfile (it needs the dashboard build context).
+# The addon UI image is built from frontend/addon/Dockerfile, with frontend/addon as its build context.
 
 ARG GO_VERSION=1.27
 
